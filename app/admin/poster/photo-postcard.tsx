@@ -2,15 +2,17 @@
 
 // 📸 엽서 사진 — 내가 만든 곤충이랑 같이 찍기 (2026-12-02 Jin, 부산 촬영부스)
 //
-// 초록 화면 앞에서 직원 폰으로 아이를 찍으면 → 초록을 지우고(lib/chroma-key) → 그 아이 곤충(곤충만 오린 것, lib/cutout)과
-// 합쳐 → 캐논 셀피 **엽서 용지(100×148mm)** 크기 JPG 로 저장 → Canon PRINT 앱에서 엽서 크기로 뽑는다 (셀피 카드와 같은 길).
+// 초록 화면 앞에서 아이를 찍으면 → 초록을 지우고(lib/chroma-key) → 그 아이 곤충(곤충만 오린 것, lib/cutout)과
+// 합쳐 → 캐논 셀피 **엽서 용지(100×148mm)** 크기 JPG → Canon PRINT 앱에서 엽서 크기로 뽑는다 (셀피 카드와 같은 길).
 //
-// - 카메라 화면이 **곧 엽서 미리보기**다 (아이가 곤충 옆에 서는 자리를 보고 찍을 수 있게). 찍을 때 3·2·1.
-// - 찍은 뒤 손가락으로 아이·곤충을 끌어서 옮기고, 두 손가락으로 크기 조절. 버튼으로도 된다.
-// - 🔒 아이 사진은 이 폰 화면 안에서만 만든다. **서버로 안 보내고 저장도 안 한다** (아동 개인정보).
-//   남는 건 직원이 저장한 엽서 그림 파일뿐 → 뽑은 뒤 폰 사진첩에서 지우면 된다.
+// - 카메라 화면이 **곧 엽서 미리보기**다. **📺 큰 화면**을 누르면 모니터에 꽉 차게 → 아이가 자기 모습을 보면서
+//   세로/가로·배경을 직접 고른다 (노트북+웹캠을 모니터에 연결하거나, 폰 화면을 TV 로 미러링).
+// - 배경: 내 카드 흐리게(기본) · 내 카드 그대로 · 출신지 5곳 + 번개 (lib/photo-backgrounds).
+// - 찍은 뒤 손가락(마우스)으로 아이·곤충을 끌어 옮기고, 두 손가락으로 크기. 버튼으로도 된다.
+// - ☁️ 보호자 동의를 받고 찍으므로 **엽서를 서버에 보관**한다(/api/booth-photo, 화면에서는 못 읽는 표).
+//   다른 기기(직원 폰)에서 같은 아이를 열면 "보관된 엽서" 에 떠서 바로 셀피로 보낼 수 있다. 동의 안 하면 ☁️ 끄기.
 //
-// 크기: 엽서 세로 1200×1776 (100×148mm 에 약 305dpi) / 가로 1776×1200.
+// 크기: 엽서 세로 1200×1776 (100×148mm ≈ 305dpi) / 가로 1776×1200.
 // 셀피 테두리 없음 인쇄는 가장자리 1~2mm 가 잘린다 → 글자는 가장자리에서 4mm 안쪽에만.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,6 +25,8 @@ import { SITE_URL } from '@/lib/site';
 import { eventFor } from '@/lib/event-config';
 import { cutoutInsect } from '@/lib/cutout';
 import { chromaKey, KeyStrength } from '@/lib/chroma-key';
+import { drawPhotoBg, photoBg, PhotoBgKey, PHOTO_BGS } from '@/lib/photo-backgrounds';
+import { readAdminCode } from '@/lib/ticket-pin-client';
 
 type Orient = 'portrait' | 'landscape';
 type LayerKey = 'kid' | 'insect';
@@ -35,13 +39,27 @@ interface Layer {
   s: number;
 }
 type Layers = Record<LayerKey, Layer>;
+interface Saved {
+  id: string;
+  created_at: string;
+  orient: string;
+  image_base64: string;
+}
 
-const SIZE: Record<Orient, [number, number]> = { portrait: [1200, 1776], landscape: [1776, 1200] };
-const PREVIEW_SCALE = 0.5;
+const SIZE: Record<Orient, [number, number]> = {
+  portrait: [1200, 1776],
+  landscape: [1776, 1200],
+};
 // 아이는 아래 이름 띠 뒤로 발이 숨게(사진 아래 잘린 자리가 안 보이게), 곤충은 이름 띠 바로 위
 const DEFAULTS: Record<Orient, Layers> = {
-  portrait: { kid: { cx: 0.34, by: 1.0, s: 0.8 }, insect: { cx: 0.66, by: 0.83, s: 0.62 } },
-  landscape: { kid: { cx: 0.3, by: 1.0, s: 0.95 }, insect: { cx: 0.67, by: 0.8, s: 0.62 } },
+  portrait: {
+    kid: { cx: 0.34, by: 1.0, s: 0.8 },
+    insect: { cx: 0.66, by: 0.83, s: 0.62 },
+  },
+  landscape: {
+    kid: { cx: 0.3, by: 1.0, s: 0.95 },
+    insect: { cx: 0.67, by: 0.8, s: 0.62 },
+  },
 };
 
 interface Props {
@@ -61,20 +79,49 @@ function loadImg(src: string): Promise<HTMLImageElement> {
   });
 }
 
+function blobToBase64(b: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = reject;
+    r.readAsDataURL(b);
+  });
+}
+
+async function boothApi(payload: Record<string, unknown>) {
+  const res = await fetch('/api/booth-photo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: readAdminCode(), ...payload }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!data?.ok) throw new Error(data?.error || `서버 오류 (${res.status})`);
+  return data;
+}
+
 export default function PhotoPostcard({ insect, owner, visit, order, pin }: Props) {
   const [orient, setOrient] = useState<Orient>('portrait');
+  const [bg, setBg] = useState<PhotoBgKey>('blur');
   const [strength, setStrength] = useState<KeyStrength>('normal');
   const [layers, setLayers] = useState<Layers>(DEFAULTS.portrait);
   const [front, setFront] = useState<LayerKey>('kid');
   const [sel, setSel] = useState<LayerKey>('kid');
   const [flip, setFlip] = useState(false);
+  const [big, setBig] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, setDeviceId] = useState('');
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [live, setLive] = useState(false);
   const [count, setCount] = useState(0);
   const [msg, setMsg] = useState('');
+  const [note, setNote] = useState('');
   const [cutState, setCutState] = useState<'loading' | 'ok' | 'fail'>('loading');
   const [saving, setSaving] = useState(false);
   const [hasShot, setHasShot] = useState(false);
+  const [keep, setKeep] = useState(true); // ☁️ 서버 보관 (보호자 동의)
+  const [saved, setSaved] = useState<Saved[] | null>(null);
+  const [savedErr, setSavedErr] = useState('');
+  const [thumbs, setThumbs] = useState<Partial<Record<PhotoBgKey, string>>>({});
   const [tick, setTick] = useState(0); // 다시 그리기 신호
 
   const previewRef = useRef<HTMLCanvasElement>(null);
@@ -83,13 +130,15 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const procRef = useRef<HTMLCanvasElement | null>(null); // 카메라 한 장면(작게, 초록 지움)
   const rawRef = useRef<HTMLCanvasElement | null>(null); // 찍은 사진 원본 (세기를 바꾸면 다시 지운다)
   const kidRef = useRef<HTMLCanvasElement | null>(null); // 찍은 사진 (초록 지움, 큰 것)
-  const bgRef = useRef<HTMLCanvasElement | null>(null); // 흐린 배경
-  const fullRef = useRef<HTMLImageElement | null>(null); // 곤충 그림 통째 (오리기 실패 때)
+  const blurRef = useRef<HTMLCanvasElement | null>(null); // 흐린 배경 재료
+  const fullRef = useRef<HTMLImageElement | null>(null); // 곤충 그림 통째
   const cutRef = useRef<HTMLImageElement | null>(null);
   const markRef = useRef<HTMLImageElement | null>(null);
   const qrRef = useRef<HTMLImageElement | null>(null);
-  const stateRef = useRef({ layers, front, flip, orient, strength });
-  stateRef.current = { layers, front, flip, orient, strength };
+  const bgCache = useRef(new Map<string, HTMLCanvasElement>());
+  const fontRef = useRef('sans-serif');
+  const stateRef = useRef({ layers, front, flip, orient, strength, bg });
+  stateRef.current = { layers, front, flip, orient, strength, bg };
 
   const insectAspect = () => (cutRef.current ? cutRef.current.naturalWidth / cutRef.current.naturalHeight : 1);
   const tier = tierForVisit(visit, insect.level);
@@ -97,6 +146,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const kidName = owner?.display_name && owner.display_name !== insect.nickname ? owner.display_name : '';
   const eventName = eventFor(insect.created_at).name;
   const frameColors = (tier.frame.match(/#[0-9a-f]{6}/gi) || ['#3f4a63', '#4a5570']).slice(0, 6);
+  const previewScale = big ? 0.8 : 0.5;
+
+  useEffect(() => {
+    fontRef.current = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  }, []);
 
   // ── 곤충 그림 · 곤충만 오리기 · 로고 · QR 준비 ──
   useEffect(() => {
@@ -104,16 +158,17 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     const src = `data:${insect.mime_type || 'image/jpeg'};base64,${insect.image_base64}`;
     setCutState('loading');
     cutRef.current = null;
+    bgCache.current.clear();
     loadImg(src)
       .then((im) => {
         if (dead) return;
         fullRef.current = im;
-        // 흐린 배경 = 곤충 그림을 아주 작게 줄였다 키우기 (사파리는 canvas blur 가 안 되는 기기가 있어서)
         const tiny = document.createElement('canvas');
         tiny.width = 24;
         tiny.height = 24;
         tiny.getContext('2d')!.drawImage(im, 0, 0, 24, 24);
-        bgRef.current = tiny;
+        blurRef.current = tiny;
+        bgCache.current.clear();
         setTick((t) => t + 1);
       })
       .catch(() => {});
@@ -150,40 +205,50 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       .catch(() => {});
   }, [ticket, pin]);
 
+  // 배경 고르기 작은 그림 (곤충 그림이 오면 한 번)
+  useEffect(() => {
+    const out: Partial<Record<PhotoBgKey, string>> = {};
+    const c = document.createElement('canvas');
+    c.width = 120;
+    c.height = 160;
+    const x = c.getContext('2d')!;
+    for (const b of PHOTO_BGS) {
+      drawPhotoBg(x, 120, 160, b.key, fullRef.current, blurRef.current);
+      out[b.key] = c.toDataURL('image/jpeg', 0.8);
+    }
+    setThumbs(out);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick > 0 && !!fullRef.current]);
+
+  const bgCanvas = useCallback((key: PhotoBgKey, W: number, H: number) => {
+    const id = `${key}|${W}|${H}|${fullRef.current ? 1 : 0}`;
+    let c = bgCache.current.get(id);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      drawPhotoBg(c.getContext('2d')!, W, H, key, fullRef.current, blurRef.current);
+      if (bgCache.current.size > 12) bgCache.current.clear();
+      bgCache.current.set(id, c);
+    }
+    return c;
+  }, []);
+
   // ── 엽서 그리기 (미리보기·저장 같은 함수) ──
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D, W: number, H: number, kid: HTMLCanvasElement | null) => {
-      const { layers: L, front: fr, flip: fl } = stateRef.current;
+      const { layers: L, front: fr, flip: fl, bg: bgKey } = stateRef.current;
       const u = Math.min(W, H) / 1000;
-      const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+      const font = fontRef.current;
       ctx.clearRect(0, 0, W, H);
       // 1) 배경
-      ctx.fillStyle = '#020617';
-      ctx.fillRect(0, 0, W, H);
-      if (bgRef.current) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        const side = Math.max(W, H) * 1.15;
-        ctx.globalAlpha = 0.85;
-        ctx.drawImage(bgRef.current, (W - side) / 2, (H - side) / 2, side, side);
-        ctx.globalAlpha = 1;
-      }
-      const shade = ctx.createLinearGradient(0, 0, 0, H);
-      shade.addColorStop(0, 'rgba(2,6,23,0.25)');
-      shade.addColorStop(0.6, 'rgba(2,6,23,0.05)');
-      shade.addColorStop(1, 'rgba(2,6,23,0.55)');
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, W, H);
-      // 가운데 은은한 빛
-      const glow = ctx.createRadialGradient(W * 0.55, H * 0.45, 0, W * 0.55, H * 0.45, Math.max(W, H) * 0.6);
-      glow.addColorStop(0, 'rgba(255,255,255,0.18)');
-      glow.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(bgCanvas(bgKey, W, H), 0, 0);
 
       // 2) 아이 · 곤충 (뒤 → 앞)
+      const withInsect = photoBg(bgKey).insectLayer;
       const order: LayerKey[] = fr === 'kid' ? ['insect', 'kid'] : ['kid', 'insect'];
       for (const k of order) {
+        if (k === 'insect' && !withInsect) continue;
         const r = layerRect(k, L[k], W, H, kid, insectAspect());
         if (!r) continue;
         if (k === 'kid' && kid) {
@@ -228,8 +293,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       ctx.fillRect(0, 0, W, safe + topH + 30 * u);
       const markS = 74 * u;
       ctx.font = `900 ${52 * u}px ${font}`;
-      const title = GAME_NAME;
-      const tw = ctx.measureText(title).width;
+      const tw = ctx.measureText(GAME_NAME).width;
       const total = (markRef.current ? markS + 16 * u : 0) + tw;
       let x = (W - total) / 2;
       const ty = safe + topH / 2;
@@ -239,9 +303,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       }
       ctx.fillStyle = '#fff';
       ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
       ctx.shadowBlur = 12 * u;
-      ctx.fillText(title, x, ty);
+      ctx.fillText(GAME_NAME, x, ty);
       ctx.shadowBlur = 0;
 
       // 4) 아래 이름 띠
@@ -256,8 +321,6 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       const qrS = qrRef.current ? panelH - 20 * u : 0;
       const textW = W - safe * 2 - (qrS ? qrS + 24 * u : 0);
       ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = 'left';
-      // LV 뱃지
       const lv = `LV.${insect.level ?? 1}`;
       ctx.font = `900 ${40 * u}px ${font}`;
       const lvW = ctx.measureText(lv).width + 30 * u;
@@ -266,14 +329,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       ctx.fill();
       ctx.fillStyle = tier.ink;
       ctx.fillText(lv, safe + 15 * u, py + 50 * u);
-      // 곤충 이름
       ctx.fillStyle = '#fff';
       fitText(ctx, insect.nickname || '내 곤충', safe + lvW + 18 * u, py + 54 * u, textW - lvW - 18 * u, 64 * u, 900, font);
-      // 아이 · 종류
       ctx.fillStyle = '#e2e8f0';
       const sub = [kidName ? `${kidName}의 곤충` : null, insect.species].filter(Boolean).join(' · ');
       fitText(ctx, sub, safe, py + 128 * u, textW, 42 * u, 700, font);
-      // 행사 · 번호
       ctx.fillStyle = '#fcd34d';
       const foot = [eventName, ticket ? `No.${displayTicket(ticket)}` : null].filter(Boolean).join('  ·  ');
       fitText(ctx, foot, safe, py + (W > H ? 188 : 200) * u, textW, 34 * u, 800, font);
@@ -297,7 +357,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       ctx.restore();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [insect.id, insect.nickname, insect.level, insect.species, kidName, eventName, ticket, tier.key],
+    [insect.id, insect.nickname, insect.level, insect.species, kidName, eventName, ticket, tier.key, bgCanvas],
   );
 
   // ── 미리보기 다시 그리기 (카메라가 꺼져 있을 때) ──
@@ -306,10 +366,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     const c = previewRef.current;
     if (!c) return;
     const [W, H] = SIZE[orient];
-    c.width = Math.round(W * PREVIEW_SCALE);
-    c.height = Math.round(H * PREVIEW_SCALE);
+    c.width = Math.round(W * previewScale);
+    c.height = Math.round(H * previewScale);
     draw(c.getContext('2d')!, c.width, c.height, kidRef.current);
-  }, [live, orient, layers, front, flip, tick, draw, hasShot]);
+  }, [live, orient, layers, front, flip, bg, tick, draw, hasShot, previewScale]);
 
   // ── 카메라 ──
   const stopCamera = useCallback(() => {
@@ -319,22 +379,38 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   }, []);
   useEffect(() => stopCamera, [stopCamera]);
 
-  async function startCamera(face = facing) {
+  async function startCamera(opts: { face?: 'environment' | 'user'; device?: string } = {}) {
     setMsg('');
     stopCamera();
+    const face = opts.face ?? facing;
+    const dev = opts.device ?? deviceId;
     try {
+      const video: MediaTrackConstraints = {
+        width: { ideal: 1920 },
+        height: { ideal: 1920 },
+      };
+      if (dev) video.deviceId = { exact: dev };
+      else video.facingMode = face;
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1920 } },
+        video,
         audio: false,
       });
       streamRef.current = stream;
       const v = videoRef.current!;
       v.srcObject = stream;
       await v.play();
-      setFlip(face === 'user');
+      // 아이 쪽을 보는 카메라(앞 카메라·노트북 웹캠)는 거울처럼 — 아이가 오른손을 들면 화면도 오른쪽
+      const setting = stream.getVideoTracks()[0]?.getSettings?.();
+      const mirror = setting?.facingMode ? setting.facingMode === 'user' : dev ? true : face === 'user';
+      setFlip(mirror);
       setLive(true);
+      setHasShot(false);
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((list) => setDevices(list.filter((d) => d.kind === 'videoinput')))
+        .catch(() => {});
     } catch {
-      setMsg('카메라를 못 켰어. 주소창 옆 🔒 에서 카메라 허용을 눌러주거나, 아래 "사진 파일 고르기"로 해줘.');
+      setMsg('카메라를 못 켰어. 주소창 옆 🔒 에서 카메라 허용을 눌러주거나, "사진 파일 고르기"로 해줘.');
     }
   }
 
@@ -342,31 +418,39 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   useEffect(() => {
     if (!live) return;
     let raf = 0;
-    const c = previewRef.current!;
     const [W, H] = SIZE[orient];
-    c.width = Math.round(W * PREVIEW_SCALE);
-    c.height = Math.round(H * PREVIEW_SCALE);
-    const ctx = c.getContext('2d')!;
     if (!procRef.current) procRef.current = document.createElement('canvas');
     const p = procRef.current;
     const pctx = p.getContext('2d', { willReadFrequently: true })!;
+    const procMax = big ? 720 : 440;
     const loop = () => {
       const v = videoRef.current;
-      if (v && v.videoWidth) {
-        const k = 420 / Math.max(v.videoWidth, v.videoHeight);
-        p.width = Math.round(v.videoWidth * k);
-        p.height = Math.round(v.videoHeight * k);
-        pctx.drawImage(v, 0, 0, p.width, p.height);
-        const img = pctx.getImageData(0, 0, p.width, p.height);
+      const c = previewRef.current;
+      if (v && v.videoWidth && c) {
+        const cw = Math.round(W * previewScale);
+        const ch = Math.round(H * previewScale);
+        if (c.width !== cw || c.height !== ch) {
+          c.width = cw;
+          c.height = ch;
+        }
+        const k = procMax / Math.max(v.videoWidth, v.videoHeight);
+        const pw = Math.round(v.videoWidth * k);
+        const ph = Math.round(v.videoHeight * k);
+        if (p.width !== pw || p.height !== ph) {
+          p.width = pw;
+          p.height = ph;
+        }
+        pctx.drawImage(v, 0, 0, pw, ph);
+        const img = pctx.getImageData(0, 0, pw, ph);
         chromaKey(img, stateRef.current.strength);
         pctx.putImageData(img, 0, 0);
-        draw(ctx, c.width, c.height, p);
+        draw(c.getContext('2d')!, cw, ch, p);
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [live, orient, draw]);
+  }, [live, orient, draw, big, previewScale]);
 
   function keyRaw() {
     const raw = rawRef.current;
@@ -384,11 +468,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setTick((t) => t + 1);
   }
 
-  async function shoot() {
-    if (!live || count) return;
+  const shoot = useCallback(async () => {
+    if (!streamRef.current || count) return;
     for (let n = 3; n >= 1; n--) {
       setCount(n);
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 900));
     }
     setCount(0);
     const v = videoRef.current;
@@ -399,8 +483,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     raw.getContext('2d')!.drawImage(v, 0, 0);
     rawRef.current = raw;
     stopCamera();
+    setNote('');
     keyRaw();
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, stopCamera]);
 
   function pickFile(file: File | undefined) {
     if (!file) return;
@@ -415,6 +501,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         raw.getContext('2d')!.drawImage(im, 0, 0, raw.width, raw.height);
         rawRef.current = raw;
         setFlip(false);
+        setNote('');
         keyRaw();
       })
       .catch(() => setMsg('사진을 못 열었어. JPG·PNG 로 골라줘.'))
@@ -432,12 +519,47 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setLayers(DEFAULTS[o]);
   }
 
+  // ── 큰 화면 (모니터) ──
+  async function toggleBig(on: boolean) {
+    setBig(on);
+    try {
+      if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      if (!on && document.fullscreenElement) await document.exitFullscreen?.();
+    } catch {
+      // 전체 화면이 안 되는 기기도 화면 배치는 바뀐다
+    }
+  }
+  useEffect(() => {
+    const onFs = () => !document.fullscreenElement && setBig(false);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+  // 큰 화면에서 스페이스바 = 찍기
+  useEffect(() => {
+    if (!big) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && live) {
+        e.preventDefault();
+        shoot();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [big, live, shoot]);
+
   // ── 끌어서 옮기기 · 두 손가락 크기 ──
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const drag = useRef<{ key: LayerKey; startDist: number; startS: number } | null>(null);
+  const drag = useRef<{
+    key: LayerKey;
+    startDist: number;
+    startS: number;
+  } | null>(null);
   function toUnit(e: React.PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    return {
+      x: (e.clientX - r.left) / r.width,
+      y: (e.clientY - r.top) / r.height,
+    };
   }
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -446,7 +568,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     if (pointers.current.size === 1) {
       const [W, H] = SIZE[orient];
       const kidSrc = live ? procRef.current : kidRef.current;
-      const hit = ([front, front === 'kid' ? 'insect' : 'kid'] as LayerKey[]).find((k) => {
+      const cand: LayerKey[] = [front, front === 'kid' ? 'insect' : 'kid'];
+      const hit = cand.find((k) => {
+        if (k === 'insect' && !photoBg(bg).insectLayer) return false;
         const r = layerRect(k, layers[k], W, H, kidSrc, insectAspect());
         return r && p.x * W >= r.x && p.x * W <= r.x + r.w && p.y * H >= r.y && p.y * H <= r.y + r.h;
       });
@@ -468,11 +592,20 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     if (pointers.current.size >= 2 && drag.current.startDist > 0) {
       const [a, b] = Array.from(pointers.current.values());
       const ratio = Math.hypot(a.x - b.x, a.y - b.y) / drag.current.startDist;
-      setLayers((L) => ({ ...L, [key]: { ...L[key], s: clamp(drag.current!.startS * ratio, 0.15, 2.2) } }));
+      const s = clamp(drag.current.startS * ratio, 0.15, 2.2);
+      setLayers((L) => ({ ...L, [key]: { ...L[key], s } }));
     } else {
-      const dx = (p.x - prev.x) / (pointers.current.size || 1);
-      const dy = (p.y - prev.y) / (pointers.current.size || 1);
-      setLayers((L) => ({ ...L, [key]: { ...L[key], cx: clamp(L[key].cx + dx, -0.3, 1.3), by: clamp(L[key].by + dy, 0.2, 1.6) } }));
+      const n = pointers.current.size || 1;
+      const dx = (p.x - prev.x) / n;
+      const dy = (p.y - prev.y) / n;
+      setLayers((L) => ({
+        ...L,
+        [key]: {
+          ...L[key],
+          cx: clamp(L[key].cx + dx, -0.3, 1.3),
+          by: clamp(L[key].by + dy, 0.2, 1.6),
+        },
+      }));
     }
   }
   function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -480,7 +613,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     if (!pointers.current.size) drag.current = null;
   }
   function resize(k: number) {
-    setLayers((L) => ({ ...L, [sel]: { ...L[sel], s: clamp(L[sel].s * k, 0.15, 2.2) } }));
+    setLayers((L) => ({
+      ...L,
+      [sel]: { ...L[sel], s: clamp(L[sel].s * k, 0.15, 2.2) },
+    }));
   }
 
   // ── 저장 ──
@@ -490,173 +626,399 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     c.width = W;
     c.height = H;
     draw(c.getContext('2d')!, W, H, kidRef.current);
-    return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', 0.95));
+    return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
   }
   const fileName = `G7BB_postcard_${ticket ?? 'insect'}_${order}.jpg`;
-  async function save(share: boolean) {
+
+  async function giveFile(blob: Blob, name: string, share: boolean) {
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'G7BB 엽서' });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  const loadSaved = useCallback(async () => {
+    if (!ticket && !insect.player_id) return;
+    setSavedErr('');
+    try {
+      const data = await boothApi({
+        action: 'list',
+        ticket: ticket ?? undefined,
+        playerId: ticket ? undefined : insect.player_id,
+      });
+      setSaved(data.photos || []);
+    } catch (err: any) {
+      setSaved([]);
+      setSavedErr(err?.message || '못 불러왔어.');
+    }
+  }, [ticket, insect.player_id]);
+  useEffect(() => {
+    loadSaved();
+  }, [loadSaved]);
+
+  /** ✅ 이걸로! — 서버 보관(동의했으면) + 이 기기에 저장/공유 */
+  async function finish(share: boolean) {
     setSaving(true);
     setMsg('');
+    setNote('');
     try {
       const blob = await render();
       if (!blob) throw new Error('no blob');
-      const file = new File([blob], fileName, { type: 'image/jpeg' });
-      if (share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'G7BB 엽서' });
-        return;
+      if (keep) {
+        try {
+          await boothApi({
+            action: 'save',
+            image: await blobToBase64(blob),
+            ticket,
+            playerId: insect.player_id,
+            insectId: insect.id,
+            orient,
+            bg,
+          });
+          setNote('☁️ 서버에 보관했어! 다른 기기에서 이 아이를 열어도 아래 "보관된 엽서" 에 있어.');
+          loadSaved();
+        } catch (err: any) {
+          setMsg(`☁️ 서버 보관 실패: ${err?.message || ''} — 이 기기에는 저장할게.`);
+        }
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') setMsg('엽서 그림을 못 만들었어. 한 번 더 눌러줘.');
+      await giveFile(blob, fileName, share);
+    } catch {
+      setMsg('엽서 그림을 못 만들었어. 한 번 더 눌러줘.');
     } finally {
       setSaving(false);
     }
   }
 
+  async function removeSaved(id: string) {
+    if (!window.confirm('이 엽서를 서버에서 지울까? (보호자가 지워달라고 했을 때)')) return;
+    try {
+      await boothApi({ action: 'delete', id });
+      setSaved((s) => (s || []).filter((p) => p.id !== id));
+    } catch (err: any) {
+      setSavedErr(err?.message || '못 지웠어.');
+    }
+  }
+
+  function savedBlob(p: Saved): Blob {
+    const bytes = atob(p.image_base64);
+    const buf = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
+    return new Blob([buf], { type: 'image/jpeg' });
+  }
+
   const canShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
-  const btn = 'py-2.5 rounded-xl text-sm font-bold';
-  const chip = (on: boolean) => `${btn} ${on ? 'bg-sky-400 text-slate-900' : 'bg-slate-900'}`;
+  const insectShown = photoBg(bg).insectLayer;
+  const btn = big ? 'py-3 rounded-xl text-base font-bold' : 'py-2.5 rounded-xl text-sm font-bold';
+  const btnBg = big ? 'bg-slate-800' : 'bg-slate-900'; // 작은 화면은 상자가 slate-800 이라 한 단계 어둡게
+  const chip = (on: boolean) => `${btn} ${on ? 'bg-sky-400 text-slate-900' : btnBg}`;
 
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2 text-sm">
-        <div className="grid grid-cols-2 gap-2">
-          <button className={chip(orient === 'portrait')} onClick={() => changeOrient('portrait')}>
-            📱 세로 엽서
-          </button>
-          <button className={chip(orient === 'landscape')} onClick={() => changeOrient('landscape')}>
-            🖼️ 가로 엽서
-          </button>
+  // ── 화면 ──
+  const preview = (
+    <div
+      className={big ? 'relative flex-1 min-w-0 min-h-0 flex items-center justify-center p-3' : 'relative mx-auto w-full'}
+      style={big ? undefined : { maxWidth: orient === 'portrait' ? 380 : 560 }}
+    >
+      <canvas
+        ref={previewRef}
+        className={`rounded-lg shadow-2xl touch-none select-none ${big ? '' : 'w-full'}`}
+        style={
+          big
+            ? {
+                maxWidth: '100%',
+                maxHeight: 'calc(100vh - 24px)',
+                width: 'auto',
+                height: 'auto',
+              }
+            : undefined
+        }
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      />
+      {count > 0 && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <span className={`${big ? 'text-[16rem]' : 'text-[7rem]'} font-black text-white drop-shadow-[0_0_30px_rgba(0,0,0,0.9)]`}>{count}</span>
         </div>
-        <p className="text-[11px] text-slate-400">
-          {cutState === 'loading'
-            ? '✂️ 곤충만 오려내는 중… (이 폰에서 처음이면 30초쯤 — 그동안 카메라를 켜도 돼)'
-            : cutState === 'ok'
-              ? '✅ 곤충 오리기 끝 — 손가락으로 아이·곤충을 끌어서 옮기고, 두 손가락으로 크기를 바꿔.'
-              : '⚠️ 곤충 오리기가 안 돼서 카드 모양으로 넣었어. 그대로 뽑아도 돼.'}
-        </p>
+      )}
+      {!live && !hasShot && (
+        <div className="absolute inset-x-0 bottom-[22%] flex justify-center pointer-events-none">
+          <span className={`bg-black/60 text-white font-bold px-4 py-2 rounded-full ${big ? 'text-2xl' : 'text-sm'}`}>👇 카메라 켜고 아이를 찍어줘</span>
+        </div>
+      )}
+    </div>
+  );
+
+  const orientRow = (
+    <div className="grid grid-cols-2 gap-2">
+      <button className={chip(orient === 'portrait')} onClick={() => changeOrient('portrait')}>
+        📱 세로 엽서
+      </button>
+      <button className={chip(orient === 'landscape')} onClick={() => changeOrient('landscape')}>
+        🖼️ 가로 엽서
+      </button>
+    </div>
+  );
+
+  const bgRow = (
+    <div>
+      <p className={`${big ? 'text-base' : 'text-xs'} text-slate-300 mb-1.5 font-bold`}>🎨 배경 고르기</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {PHOTO_BGS.map((b) => (
+          <button
+            key={b.key}
+            onClick={() => setBg(b.key)}
+            className={`rounded-lg overflow-hidden border-2 ${bg === b.key ? 'border-amber-300' : 'border-transparent'} bg-slate-800`}
+            aria-label={b.label}
+          >
+            {thumbs[b.key] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={thumbs[b.key]} alt="" className="w-full aspect-[3/4] object-cover block" />
+            ) : (
+              <div className="w-full aspect-[3/4]" />
+            )}
+            <span className={`block ${big ? 'text-xs' : 'text-[10px]'} leading-tight py-1 px-0.5`}>
+              {b.emoji} {b.label}
+            </span>
+          </button>
+        ))}
       </div>
+      {!insectShown && <p className="text-[11px] text-slate-400 mt-1">🃏 카드 그대로는 곤충이 그림 안에 있어서 오린 곤충은 안 얹어.</p>}
+    </div>
+  );
 
-      <div className="relative mx-auto w-full" style={{ maxWidth: orient === 'portrait' ? 380 : 560 }}>
-        <canvas
-          ref={previewRef}
-          className="w-full rounded-lg shadow-2xl touch-none select-none"
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
-        />
-        {count > 0 && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-[7rem] font-black text-white drop-shadow-[0_0_20px_rgba(0,0,0,0.8)]">{count}</span>
-          </div>
-        )}
-        {!live && !hasShot && (
-          <div className="absolute inset-x-0 bottom-[22%] flex justify-center pointer-events-none">
-            <span className="bg-black/60 text-white text-sm font-bold px-3 py-1.5 rounded-full">👇 카메라 켜고 아이를 찍어줘</span>
-          </div>
-        )}
-        <video ref={videoRef} playsInline muted className="hidden" />
-      </div>
-
-      {msg && <p className="text-center text-sm text-red-400">{msg}</p>}
-
-      <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-        {live ? (
-          <>
-            <button onClick={shoot} disabled={!!count} className="bg-rose-500 text-white text-lg font-black py-4 rounded-xl disabled:opacity-60">
-              📸 찍기 (3·2·1)
-            </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                className={`${btn} bg-slate-900`}
-                onClick={() => {
-                  const f = facing === 'user' ? 'environment' : 'user';
-                  setFacing(f);
-                  startCamera(f);
-                }}
-              >
-                🔄 앞/뒤 카메라
-              </button>
-              <button className={`${btn} bg-slate-900`} onClick={stopCamera}>
-                ✖ 카메라 끄기
-              </button>
-            </div>
-          </>
+  const shootControls = live ? (
+    <>
+      <button
+        onClick={shoot}
+        disabled={!!count}
+        className={`bg-rose-500 text-white font-black rounded-xl disabled:opacity-60 ${big ? 'text-3xl py-6' : 'text-lg py-4'}`}
+      >
+        📸 찍기 (3·2·1){big ? ' · 스페이스바' : ''}
+      </button>
+      <div className="grid grid-cols-2 gap-2">
+        {devices.length > 1 ? (
+          <select
+            className={`${btnBg} rounded-xl px-2 text-sm`}
+            value={deviceId}
+            onChange={(e) => {
+              setDeviceId(e.target.value);
+              startCamera({ device: e.target.value });
+            }}
+          >
+            <option value="">📷 카메라 고르기</option>
+            {devices.map((d, i) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || `카메라 ${i + 1}`}
+              </option>
+            ))}
+          </select>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => startCamera()} className="col-span-2 bg-rose-500 text-white text-lg font-black py-4 rounded-xl">
-              {hasShot ? '🔁 다시 찍기' : '📷 카메라 켜기'}
-            </button>
-            <label className={`${btn} bg-slate-900 text-center cursor-pointer col-span-2`}>
-              🖼️ 사진 파일 고르기 <span className="font-normal text-slate-400">(카메라가 안 켜질 때)</span>
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
-            </label>
-          </div>
+          <button
+            className={`${btn} ${btnBg}`}
+            onClick={() => {
+              const f = facing === 'user' ? 'environment' : 'user';
+              setFacing(f);
+              setDeviceId('');
+              startCamera({ face: f, device: '' });
+            }}
+          >
+            🔄 앞/뒤 카메라
+          </button>
         )}
+        <button className={`${btn} ${btnBg}`} onClick={stopCamera}>
+          ✖ 카메라 끄기
+        </button>
+      </div>
+    </>
+  ) : (
+    <div className="grid grid-cols-2 gap-2">
+      <button onClick={() => startCamera()} className={`col-span-2 bg-rose-500 text-white font-black rounded-xl ${big ? 'text-2xl py-5' : 'text-lg py-4'}`}>
+        {hasShot ? '🔁 다시 찍기' : '📷 카메라 켜기'}
+      </button>
+      {!big && (
+        <label className={`${btn} ${btnBg} text-center cursor-pointer col-span-2`}>
+          🖼️ 사진 파일 고르기 <span className="font-normal text-slate-400">(카메라가 안 켜질 때)</span>
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => pickFile(e.target.files?.[0])} />
+        </label>
+      )}
+    </div>
+  );
 
-        <p className="text-xs text-slate-400 mt-1">🟩 초록 지우기</p>
-        <div className="grid grid-cols-3 gap-2">
-          {(['weak', 'normal', 'strong'] as const).map((k) => (
-            <button key={k} className={chip(strength === k)} onClick={() => setStrength(k)}>
-              {k === 'weak' ? '약하게' : k === 'normal' ? '보통' : '세게'}
-            </button>
-          ))}
-        </div>
+  const finishControls = hasShot && !live && (
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={() => finish(canShare && !big)}
+        disabled={saving}
+        className={`bg-emerald-500 text-slate-900 font-black rounded-xl disabled:opacity-50 ${big ? 'text-2xl py-5' : 'text-lg py-4'}`}
+      >
+        {saving ? '만드는 중…' : `✅ 이걸로! 엽서 만들기`}
+      </button>
+      <label className={`flex items-center gap-2 ${big ? 'text-base' : 'text-xs'} text-slate-300`}>
+        <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="w-5 h-5" />
+        ☁️ 서버에 보관 (보호자 동의 받음) — 동의 안 하면 끄기
+      </label>
+    </div>
+  );
+
+  const fineControls = (
+    <>
+      <p className={`${big ? 'text-sm' : 'text-xs'} text-slate-400`}>🟩 초록 지우기</p>
+      <div className="grid grid-cols-3 gap-2">
+        {(['weak', 'normal', 'strong'] as const).map((k) => (
+          <button key={k} className={chip(strength === k)} onClick={() => setStrength(k)}>
+            {k === 'weak' ? '약하게' : k === 'normal' ? '보통' : '세게'}
+          </button>
+        ))}
+      </div>
+      {!big && (
         <p className="text-[11px] text-slate-400 leading-relaxed">
           옷·머리가 같이 지워지면 <b>약하게</b>, 초록이 남으면 <b>세게</b>. 초록 옷을 입은 친구는 옷이 지워져 — 겉옷을 벗거나 다른 색 옷으로.
         </p>
-
-        <p className="text-xs text-slate-400 mt-1">
-          ✋ 고른 것: <b className="text-white">{sel === 'kid' ? '🧒 아이' : '🐞 곤충'}</b> (사진에서 누르면 바뀜)
-        </p>
-        <div className="grid grid-cols-4 gap-2">
-          <button className={`${btn} bg-slate-900`} onClick={() => resize(1 / 1.1)}>
-            ➖ 작게
-          </button>
-          <button className={`${btn} bg-slate-900`} onClick={() => resize(1.1)}>
-            ➕ 크게
-          </button>
-          <button className={`${btn} bg-slate-900`} onClick={() => setFront((f) => (f === 'kid' ? 'insect' : 'kid'))}>
-            {front === 'kid' ? '🐞 앞으로' : '🧒 앞으로'}
-          </button>
-          <button className={`${btn} bg-slate-900`} onClick={() => setFlip((f) => !f)}>
-            ↔️ 아이 뒤집기
-          </button>
-        </div>
-        <button className={`${btn} bg-slate-900`} onClick={() => setLayers(DEFAULTS[orient])}>
-          ↩️ 자리 처음대로
+      )}
+      <p className={`${big ? 'text-sm' : 'text-xs'} text-slate-400`}>
+        ✋ 고른 것: <b className="text-white">{sel === 'kid' ? '🧒 아이' : '🐞 곤충'}</b> (사진에서 누르면 바뀜 · 끌어서 옮기기)
+      </p>
+      <div className="grid grid-cols-4 gap-2">
+        <button className={`${btn} ${btnBg}`} onClick={() => resize(1 / 1.1)}>
+          ➖ 작게
+        </button>
+        <button className={`${btn} ${btnBg}`} onClick={() => resize(1.1)}>
+          ➕ 크게
+        </button>
+        <button className={`${btn} ${btnBg}`} onClick={() => setFront((f) => (f === 'kid' ? 'insect' : 'kid'))}>
+          {front === 'kid' ? '🐞 앞으로' : '🧒 앞으로'}
+        </button>
+        <button className={`${btn} ${btnBg}`} onClick={() => setFlip((f) => !f)}>
+          ↔️ 거울
         </button>
       </div>
+      <button className={`${btn} ${btnBg}`} onClick={() => setLayers(DEFAULTS[orient])}>
+        ↩️ 자리 처음대로
+      </button>
+    </>
+  );
 
-      <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2">
-        <div className={`grid ${canShare ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
-          {canShare && (
-            <button onClick={() => save(true)} disabled={saving || live} className="bg-emerald-500 text-slate-900 font-black py-3 rounded-xl disabled:opacity-50">
-              📤 사진에 저장 · 셀피로 보내기
-            </button>
-          )}
-          <button
-            onClick={() => save(false)}
-            disabled={saving || live}
-            className={`${canShare ? 'bg-slate-900 border-2 border-emerald-500' : 'bg-emerald-500 text-slate-900'} font-black py-3 rounded-xl disabled:opacity-50`}
-          >
-            {saving ? '만드는 중…' : '⬇️ 엽서 그림 저장'}
-          </button>
+  const status = (
+    <>
+      <p className={`${big ? 'text-sm' : 'text-[11px]'} text-slate-400`}>
+        {cutState === 'loading'
+          ? '✂️ 곤충만 오려내는 중… (이 기기에서 처음이면 30초쯤 — 그동안 카메라를 켜도 돼)'
+          : cutState === 'ok'
+            ? '✅ 곤충 준비 끝'
+            : '⚠️ 곤충 오리기가 안 돼서 카드 모양으로 넣었어. 그대로 뽑아도 돼.'}
+      </p>
+      {msg && <p className="text-sm text-red-400">{msg}</p>}
+      {note && <p className="text-sm text-emerald-300">{note}</p>}
+    </>
+  );
+
+  // 카메라(video)는 화면 배치가 바뀌어도 같은 자리에 두어야 끊기지 않는다
+  const video = <video ref={videoRef} playsInline muted className="hidden" />;
+  if (big) {
+    return (
+      <>
+        {video}
+        <div className="fixed inset-0 z-[60] bg-slate-950 flex" style={{ wordBreak: 'keep-all' }}>
+          {preview}
+          <aside className="w-[24rem] max-w-[40vw] shrink-0 overflow-y-auto bg-slate-900 p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <p className="font-black text-lg">
+                📸 {insect.nickname} <span className="text-sm font-normal text-slate-400">{kidName}</span>
+              </p>
+              <button className="text-sm bg-slate-800 px-3 py-1.5 rounded-lg" onClick={() => toggleBig(false)}>
+                ✖ 작은 화면
+              </button>
+            </div>
+            {shootControls}
+            {finishControls}
+            {orientRow}
+            {bgRow}
+            {fineControls}
+            {status}
+          </aside>
         </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          캐논 셀피 <b>엽서 용지(100×148mm)</b> 크기 JPG ({SIZE[orient].join('×')}). Canon PRINT 앱에서 용지 <b>엽서 크기</b>로 뽑으면 돼.
-          {canShare ? ' 📤 를 누르면 공유 화면에서 "이미지 저장" 이나 Canon PRINT 를 바로 고를 수 있어.' : ''}
-          <br />🔒 아이 사진은 서버에 안 올라가. 뽑은 뒤엔 폰 사진첩에서 지워줘.
-        </p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {video}
+      <div className="flex flex-col gap-3">
+        <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2 text-sm">
+          <button onClick={() => toggleBig(true)} className="bg-violet-500 text-white font-black py-3 rounded-xl">
+            📺 큰 화면으로 (모니터 · 아이가 보면서 고르기)
+          </button>
+          {orientRow}
+          {status}
+        </div>
+
+        {preview}
+
+        <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+          {shootControls}
+          {finishControls}
+          {bgRow}
+          {fineControls}
+        </div>
+
+        <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <p className="font-bold text-sm">☁️ 보관된 엽서 {saved ? `(${saved.length}장)` : ''}</p>
+            <button className="text-xs bg-slate-900 px-3 py-1.5 rounded-lg" onClick={loadSaved}>
+              🔄 새로고침
+            </button>
+          </div>
+          {savedErr && <p className="text-xs text-red-400">{savedErr}</p>}
+          {saved && !saved.length && !savedErr && <p className="text-xs text-slate-400">아직 없어. 찍고 "✅ 이걸로!" 를 누르면 여기 생겨.</p>}
+          <div className="grid grid-cols-3 gap-2">
+            {(saved || []).map((p, i) => (
+              <div key={p.id} className="bg-slate-900 rounded-lg p-1.5 flex flex-col gap-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`data:image/jpeg;base64,${p.image_base64}`} alt="" className="w-full rounded" />
+                <span className="text-[10px] text-slate-400 text-center">
+                  {new Date(p.created_at).toLocaleString('ko-KR', {
+                    month: 'numeric',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <button
+                  className="text-xs bg-emerald-500 text-slate-900 font-bold rounded py-1"
+                  onClick={() => giveFile(savedBlob(p), `G7BB_postcard_${ticket ?? 'insect'}_${i + 1}.jpg`, true)}
+                >
+                  {canShare ? '📤 셀피로' : '⬇️ 받기'}
+                </button>
+                <button className="text-[10px] text-slate-400 underline" onClick={() => removeSaved(p.id)}>
+                  🗑️ 지우기
+                </button>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            캐논 셀피 <b>엽서 용지(100×148mm)</b> 크기 JPG. Canon PRINT 앱에서 용지 <b>엽서 크기</b>로 뽑으면 돼. 노트북(큰 화면)으로 찍었으면 직원 폰에서 같은
+            아이를 열고 여기서 📤 → Canon PRINT.
+            <br />
+            🔒 보관된 엽서는 직원 암호로만 볼 수 있어 (아이 화면에서는 안 보임).
+          </p>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

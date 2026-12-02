@@ -148,3 +148,24 @@ alter table hearts disable row level security;
 
 -- 운영자가 정한 예쁜 곤충 순위 (1~4위). 정하지 않았으면 비어 있습니다.
 alter table insects add column if not exists judge_rank int;
+
+-- =====================================================================
+-- 📸 촬영부스 엽서 사진 보관 (2026-12-02, 부산 행사)
+-- 보호자 동의를 받고 찍은 엽서(아이 + 곤충) JPG 를 보관했다가, 다시 받고 싶다고 하면 보내준다.
+-- ⚠️ 아이 얼굴 사진이라 RLS 를 **켜고 정책을 안 만든다** → 화면(anon 키)으로는 읽기·쓰기 모두 막힘.
+--    서버(app/api/booth-photo, service_role 키)만 드나든다. Vercel 에 SUPABASE_SERVICE_ROLE_KEY 를 넣어야 동작.
+-- 아이(players)나 곤충을 지우면 사진도 같이 지워진다.
+-- SQL Editor에서 실행해주세요. (여러 번 실행해도 안전합니다.)
+-- =====================================================================
+create table if not exists booth_photos (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid references players(id) on delete cascade,
+  insect_id uuid references insects(id) on delete cascade,
+  ticket_code text,
+  orient text,
+  bg text,
+  image_base64 text not null,
+  created_at timestamptz not null default now()
+);
+alter table booth_photos enable row level security;
+create index if not exists booth_photos_ticket on booth_photos (ticket_code, created_at desc);

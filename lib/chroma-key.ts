@@ -32,6 +32,11 @@ export function chromaKey(img: ImageData, strength: KeyStrength = 'normal', soft
     const score = (diff * 255) / (g > 80 ? g : 80); // 아주 어두운 곳(머리카락)은 80 으로 나눠 잡티가 안 지워지게
     if (score <= t0) continue;
     const a = score >= t1 ? 0 : 255 * (1 - (score - t0) / span);
+    // 거의 투명한 초록 얼룩은 깨끗이 지우기 (배경에 뿌옇게 남는 것 막기)
+    if (a < 60) {
+      d[i + 3] = 0;
+      continue;
+    }
     if (a < d[i + 3]) d[i + 3] = a;
   }
   if (soften) softenAlpha(img);
