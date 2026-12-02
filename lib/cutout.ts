@@ -86,7 +86,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function runCut(src: string): Promise<Cutout> {
+async function runCut(src: string, outMax: number): Promise<Cutout> {
   const im = await loadImage(src);
   const c = document.createElement('canvas');
   c.width = SIZE;
@@ -151,7 +151,7 @@ async function runCut(src: string): Promise<Cutout> {
   }
   const cw = x1 - x0 + 1;
   const ch2 = y1 - y0 + 1;
-  const k = Math.min(1, OUT_MAX / Math.max(cw, ch2));
+  const k = Math.min(1, outMax / Math.max(cw, ch2));
   const out = document.createElement('canvas');
   out.width = Math.round(cw * k);
   out.height = Math.round(ch2 * k);
@@ -159,14 +159,18 @@ async function runCut(src: string): Promise<Cutout> {
   return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
 }
 
-/** 곤충 하나 오려내기 — 저장돼 있으면 바로, 아니면 차례를 기다려 오린다. 실패하면 null. */
-export async function cutoutInsect(id: string, src: string): Promise<Cutout | null> {
-  const saved = await savedCutout(id);
+/**
+ * 곤충 하나 오려내기 — 저장돼 있으면 바로, 아니면 차례를 기다려 오린다. 실패하면 null.
+ * @param outMax 결과 긴 변(px). 필드는 360, 📸 엽서 사진(인쇄)은 1024 — 크기마다 따로 저장한다.
+ */
+export async function cutoutInsect(id: string, src: string, outMax: number = OUT_MAX): Promise<Cutout | null> {
+  const key = outMax === OUT_MAX ? id : `${id}@${outMax}`;
+  const saved = await savedCutout(key);
   if (saved) return saved;
   const job = chain
-    .then(() => runCut(src))
+    .then(() => runCut(src, outMax))
     .then((c) => {
-      void saveCutout(id, c);
+      void saveCutout(key, c);
       return c;
     })
     .catch(() => null);

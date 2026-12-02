@@ -14,6 +14,7 @@ import { BrandMark } from '@/app/brand-logo';
 import AdminGate from '../admin-gate';
 import InsectCard, { InsectCardData } from '@/app/card/insect-card';
 import SelphyCard from '@/app/card/selphy-card';
+import PhotoPostcard from './photo-postcard';
 import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
 import { eventFor } from '@/lib/event-config';
@@ -83,7 +84,7 @@ function PosterDesk() {
       .catch(() => setPin(null));
   }, [pickedTicket]);
   const [opening, setOpening] = useState<string | null>(null);
-  const [mode, setMode] = useState<'poster' | 'image' | 'card'>('poster');
+  const [mode, setMode] = useState<'poster' | 'image' | 'card' | 'photo'>('poster');
   // 고화질 그림 끼우기 (2026-10-01 인쇄소: "A3 로는 화질이 부족해").
   // 저장된 그림은 1024px 이라 A3 에서 약 90dpi. 4배로 키운 그림(4096px ≈ 350dpi)을 PC 에서 골라 끼우면
   // 인쇄할 때만 그걸 쓴다. **DB 에는 저장하지 않는다** (용량 16배 + 아이 화면엔 필요 없음).
@@ -145,6 +146,10 @@ function PosterDesk() {
   useEffect(() => {
     search('');
   }, [search]);
+  // 직원 메뉴 "📸 촬영부스" 로 오면 엽서 탭부터
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mode') === 'photo') setMode('photo');
+  }, []);
 
   async function open(row: ListRow) {
     setOpening(row.id);
@@ -329,7 +334,9 @@ function PosterDesk() {
                 ⬇️ 원본 그림 받기
                 <span className="block text-[11px] font-normal text-slate-400">글자 없는 그림 (피규어용)</span>
               </button>
-              {mode === 'card' ? (
+              {mode === 'photo' ? (
+                <div className="bg-slate-900 rounded-xl py-3 text-center text-xs text-slate-400">📸 엽서 저장은 아래에서</div>
+              ) : mode === 'card' ? (
                 <button onClick={saveCard} disabled={savingCard} className="bg-emerald-500 text-slate-900 font-bold py-3 rounded-xl disabled:opacity-60">
                   {savingCard ? '만드는 중...' : cardKind === 'selphy' ? '🖨️ 셀피 카드용 저장' : '🃏 앱 카드 그림 저장'}
                   <span className="block text-[11px] font-semibold opacity-80">
@@ -344,16 +351,17 @@ function PosterDesk() {
               )}
             </div>
             <div className="flex gap-2 text-sm">
-              {(['poster', 'image', 'card'] as const).map((m) => (
+              {(['poster', 'image', 'card', 'photo'] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
                   className={`flex-1 py-2 rounded-xl ${mode === m ? 'bg-amber-400 text-slate-900 font-bold' : 'bg-slate-900'}`}
                 >
-                  {m === 'poster' ? '꾸민 포스터' : m === 'image' ? '그림만' : '🃏 카드'}
+                  {m === 'poster' ? '꾸민 포스터' : m === 'image' ? '그림만' : m === 'card' ? '🃏 카드' : '📸 엽서'}
                 </button>
               ))}
             </div>
+            {mode !== 'photo' && (
             <label className="bg-slate-900 border-2 border-dashed border-amber-400/60 rounded-xl px-4 py-3 text-sm cursor-pointer">
               <span className="font-bold text-amber-300">🔍 고화질 그림 끼우기</span>
               <span className="block text-[11px] text-slate-400 mt-0.5">
@@ -363,6 +371,7 @@ function PosterDesk() {
               </span>
               <input type="file" accept="image/*" className="hidden" onChange={(e) => pickHiRes(e.target.files?.[0])} />
             </label>
+            )}
             {mode === 'card' && (
               <div className="flex gap-2 text-sm">
                 {(['selphy', 'app'] as const).map((k) => (
@@ -376,7 +385,12 @@ function PosterDesk() {
                 ))}
               </div>
             )}
-            {mode === 'card' && cardKind === 'selphy' ? (
+            {mode === 'photo' ? (
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                📸 <b>초록 화면 앞</b>에서 아이를 찍으면 초록을 지우고 이 곤충이랑 합쳐서 <b>셀피 엽서(100×148mm)</b>로 저장해.
+                카메라 화면이 곧 엽서 미리보기라, 아이가 곤충 옆 빈자리에 서게 하고 찍으면 돼.
+              </p>
+            ) : mode === 'card' && cardKind === 'selphy' ? (
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 캐논 셀피 <b>카드 크기(54×86mm)</b> 용지에 딱 맞는 모양이야. 저장한 PNG 를 셀피 앱(Canon PRINT)에서
                 용지 <b>카드 크기</b>로 그대로 뽑으면 잘리는 데가 없어. QR 은 <b>{SITE_URL}</b> 로 연결돼.
@@ -394,7 +408,9 @@ function PosterDesk() {
             )}
           </div>
 
-          {mode === 'card' && cardKind === 'selphy' ? (
+          {mode === 'photo' ? (
+            <PhotoPostcard key={picked.insect.id} insect={picked.insect} owner={picked.owner} visit={picked.visit} order={picked.order} pin={pin} />
+          ) : mode === 'card' && cardKind === 'selphy' ? (
             <div className="overflow-x-auto">
               <div ref={cardRef} className="mx-auto" style={{ width: 540 }}>
                 <SelphyCard data={cardData(picked, hiRes?.url, pin)} />
