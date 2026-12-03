@@ -116,6 +116,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const [live, setLive] = useState(false);
   const [count, setCount] = useState(0);
   const [msg, setMsg] = useState('');
+  const [dark, setDark] = useState(false); // 카메라 영상이 새까맘 (폰에서 허락 안 누름·다른 앱이 카메라 사용 중·카메라 끄기 키)
   const [note, setNote] = useState('');
   const [cutState, setCutState] = useState<'loading' | 'ok' | 'fail'>('loading');
   const [saving, setSaving] = useState(false);
@@ -133,6 +134,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const previewRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cropRef = useRef<Box | null>(null); // 카메라 영상에서 검은 띠를 뺀 진짜 화면 자리
   const procRef = useRef<HTMLCanvasElement | null>(null); // 카메라 한 장면(작게, 초록 지움)
   const rawRef = useRef<HTMLCanvasElement | null>(null); // 찍은 사진 원본 (세기를 바꾸면 다시 지운다)
   const kidRef = useRef<HTMLCanvasElement | null>(null); // 찍은 사진 (초록 지움, 큰 것)
@@ -433,10 +435,22 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     const p = procRef.current;
     const pctx = p.getContext('2d', { willReadFrequently: true })!;
     const procMax = big ? 720 : 440;
+    let darkRun = 0;
+    let darkShown = false;
+    let frame = 0;
+    cropRef.current = null;
     const loop = () => {
       const v = videoRef.current;
       const c = previewRef.current;
       if (v && v.videoWidth && c) {
+        // 폰 연결 카메라는 세로 영상을 가로 틀에 넣고 남는 자리를 검게 채워 보낸다 → 0.5초마다 검은 띠를 재서 잘라낸다
+        if (frame++ % 30 === 0) {
+          const box = findContent(v, v.videoWidth, v.videoHeight);
+          const old = cropRef.current;
+          if (box && (!old || Math.abs(old.x - box.x) + Math.abs(old.y - box.y) + Math.abs(old.w - box.w) + Math.abs(old.h - box.h) > 8)) cropRef.current = box;
+          if (!box && !old) cropRef.current = null;
+        }
+        const cb = cropRef.current ?? { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
         const cw = Math.round(W * previewScale);
         const ch = Math.round(H * previewScale);
         if (c.width !== cw || c.height !== ch) {
@@ -444,15 +458,27 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           c.height = ch;
         }
         const r = stateRef.current.rot;
-        const k = procMax / Math.max(v.videoWidth, v.videoHeight);
-        const pw = Math.round((r % 180 ? v.videoHeight : v.videoWidth) * k);
-        const ph = Math.round((r % 180 ? v.videoWidth : v.videoHeight) * k);
+        const k = procMax / Math.max(cb.w, cb.h);
+        const pw = Math.round((r % 180 ? cb.h : cb.w) * k);
+        const ph = Math.round((r % 180 ? cb.w : cb.h) * k);
         if (p.width !== pw || p.height !== ph) {
           p.width = pw;
           p.height = ph;
         }
-        drawRotated(pctx, v, v.videoWidth, v.videoHeight, r, pw, ph);
+        drawRotated(pctx, v, cb.w, cb.h, r, pw, ph, cb.x, cb.y);
         const img = pctx.getImageData(0, 0, pw, ph);
+        // 새까만 영상인지 (듬성듬성 재기) — 1.5초쯤 계속 까마면 안내
+        let sum = 0;
+        let n = 0;
+        for (let i = 0; i < img.data.length; i += 4 * 97) {
+          sum += img.data[i] + img.data[i + 1] + img.data[i + 2];
+          n++;
+        }
+        const isDark = n > 0 && sum / n / 3 < 10;
+        darkRun = isDark ? darkRun + 1 : 0;
+        if (darkRun === 90) setDark(true);
+        if (darkRun === 0 && darkShown) setDark(false);
+        darkShown = darkRun >= 90;
         chromaKey(img, stateRef.current.strength);
         pctx.putImageData(img, 0, 0);
         draw(c.getContext('2d')!, cw, ch, p);
@@ -460,7 +486,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      setDark(false);
+    };
   }, [live, orient, draw, big, previewScale]);
 
   function keyRaw() {
@@ -489,10 +518,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
     const r = stateRef.current.rot;
+    const cb = findContent(v, v.videoWidth, v.videoHeight) ?? cropRef.current ?? { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight };
     const raw = document.createElement('canvas');
-    raw.width = r % 180 ? v.videoHeight : v.videoWidth;
-    raw.height = r % 180 ? v.videoWidth : v.videoHeight;
-    drawRotated(raw.getContext('2d')!, v, v.videoWidth, v.videoHeight, r, raw.width, raw.height);
+    raw.width = r % 180 ? cb.h : cb.w;
+    raw.height = r % 180 ? cb.w : cb.h;
+    drawRotated(raw.getContext('2d')!, v, cb.w, cb.h, r, raw.width, raw.height, cb.x, cb.y);
     rawRef.current = raw;
     stopCamera();
     setNote('');
@@ -1001,6 +1031,15 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
             ? '✅ 곤충 준비 끝'
             : '⚠️ 곤충 오리기가 안 돼서 카드 모양으로 넣었어. 그대로 뽑아도 돼.'}
       </p>
+      {live && dark && (
+        <div className="rounded-lg border border-amber-400 bg-amber-950/70 p-2 text-sm text-amber-100" style={{ wordBreak: 'keep-all' }}>
+          <b>⬛ 카메라 화면이 새까매!</b> 카메라가 켜지긴 했는데 영상이 안 들어오고 있어.
+          <br />① 폰을 연결했으면 <b>폰 잠금을 풀고</b> 알림의 <b>&quot;카메라 사용 시작&quot;</b> 누르기
+          <br />② 폰·노트북에서 <b>카메라 앱·미러링·영상통화</b>가 켜져 있으면 끄기 (카메라는 한 곳만 쓸 수 있어)
+          <br />③ 갤럭시북 내장 카메라면 <b>카메라 끄기 키(Fn+F10)</b> 풀기
+          <br />④ 위 <b>카메라 고르기</b>에서 다른 카메라로 바꿔보기
+        </div>
+      )}
       {msg && <p className="text-sm text-red-400">{msg}</p>}
       {note && <p className="text-sm text-emerald-300">{note}</p>}
     </>
@@ -1106,14 +1145,60 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
 
 // ── 그리기 도우미 ──
 /** src(sw×sh)를 rot(0·90·180·270)도 돌려 outW×outH 캔버스에 꽉 차게 그린다 */
-function drawRotated(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, rot: number, outW: number, outH: number) {
+function drawRotated(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, rot: number, outW: number, outH: number, sx = 0, sy = 0) {
   ctx.save();
   ctx.translate(outW / 2, outH / 2);
   ctx.rotate((rot * Math.PI) / 180);
   const dw = rot % 180 ? outH : outW;
   const dh = rot % 180 ? outW : outH;
-  ctx.drawImage(src, 0, 0, sw, sh, -dw / 2, -dh / 2, dw, dh);
+  ctx.drawImage(src, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+let probe: HTMLCanvasElement | null = null;
+/**
+ * 영상 둘레의 **완전히 까만 띠**(레터박스)를 빼고 진짜 화면이 있는 자리를 찾는다.
+ * 줄(세로줄·가로줄)마다 제일 밝은 점이 아주 어두우면(24 미만) 띠로 본다 — 어두운 진짜 장면도 밝은 점이 하나쯤은 있어서 안 잘린다.
+ * 전부 까마면 null (그때는 "카메라 화면이 새까매" 안내가 뜬다). 띠가 없으면 영상 전체.
+ */
+function findContent(src: CanvasImageSource, sw: number, sh: number): Box | null {
+  const S = 160;
+  const k = S / Math.max(sw, sh);
+  const w = Math.max(1, Math.round(sw * k));
+  const h = Math.max(1, Math.round(sh * k));
+  if (!probe) probe = document.createElement('canvas');
+  probe.width = w;
+  probe.height = h;
+  const x = probe.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  const colMax = new Uint8Array(w);
+  const rowMax = new Uint8Array(h);
+  for (let yy = 0; yy < h; yy++)
+    for (let xx = 0; xx < w; xx++) {
+      const i = (yy * w + xx) * 4;
+      const v = Math.max(d[i], d[i + 1], d[i + 2]);
+      if (v > colMax[xx]) colMax[xx] = v;
+      if (v > rowMax[yy]) rowMax[yy] = v;
+    }
+  const T = 24;
+  let x0 = 0;
+  while (x0 < w && colMax[x0] < T) x0++;
+  let x1 = w - 1;
+  while (x1 > x0 && colMax[x1] < T) x1--;
+  let y0 = 0;
+  while (y0 < h && rowMax[y0] < T) y0++;
+  let y1 = h - 1;
+  while (y1 > y0 && rowMax[y1] < T) y1--;
+  if (x0 >= w || y0 >= h || x1 - x0 < w * 0.15 || y1 - y0 < h * 0.15) return null;
+  // 가장자리 흐린 줄 한 칸씩 더 안쪽으로
+  const bx = Math.min(sw, Math.round((x0 + (x0 > 0 ? 1 : 0)) / k));
+  const by = Math.min(sh, Math.round((y0 + (y0 > 0 ? 1 : 0)) / k));
+  const ex = Math.max(bx + 1, Math.round((x1 + 1 - (x1 < w - 1 ? 1 : 0)) / k));
+  const ey = Math.max(by + 1, Math.round((y1 + 1 - (y1 < h - 1 ? 1 : 0)) / k));
+  return { x: bx, y: by, w: Math.min(sw, ex) - bx, h: Math.min(sh, ey) - by };
 }
 
 function clamp(v: number, lo: number, hi: number) {
