@@ -125,6 +125,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   // 그래서 만들고 바로 보여준 뒤, 공유·저장은 직원이 버튼을 새로 눌러서 한다.
   const [result, setResult] = useState<{ blob: Blob; url: string } | null>(null);
   const [hasShot, setHasShot] = useState(false);
+  // 🧪 테스트용: 곤충 자리에 인터넷에서 받은 그림 넣기 (화면에서만, DB 곤충은 그대로)
+  const [override, setOverride] = useState<{ src: string; key: string; name: string } | null>(null);
   const [keep, setKeep] = useState(true); // ☁️ 서버 보관 (보호자 동의)
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [savedErr, setSavedErr] = useState('');
@@ -163,7 +165,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   // ── 곤충 그림 · 곤충만 오리기 · 로고 · QR 준비 ──
   useEffect(() => {
     let dead = false;
-    const src = `data:${insect.mime_type || 'image/jpeg'};base64,${insect.image_base64}`;
+    const src = override?.src ?? `data:${insect.mime_type || 'image/jpeg'};base64,${insect.image_base64}`;
+    const cutKey = override?.key ?? insect.id;
     setCutState('loading');
     cutRef.current = null;
     bgCache.current.clear();
@@ -180,7 +183,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         setTick((t) => t + 1);
       })
       .catch(() => {});
-    cutoutInsect(insect.id, src, 1024)
+    cutoutInsect(cutKey, src, 1024)
       .then(async (c) => {
         if (dead) return;
         if (!c) return setCutState('fail');
@@ -198,7 +201,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     return () => {
       dead = true;
     };
-  }, [insect.id, insect.image_base64, insect.mime_type]);
+  }, [insect.id, insect.image_base64, insect.mime_type, override]);
 
   useEffect(() => {
     qrRef.current = null;
@@ -529,6 +532,24 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     keyRaw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count, stopCamera]);
+
+  /** 곤충 자리에 넣을 그림 파일 (테스트용) — 너무 크면 긴 변 1600px 로 줄여서 */
+  function pickInsectFile(file: File | undefined) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    loadImg(url)
+      .then((im) => {
+        const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k);
+        c.height = Math.round(im.naturalHeight * k);
+        c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
+        setOverride({ src: c.toDataURL('image/png'), key: `file-${file.name}-${file.size}-${file.lastModified}`, name: file.name });
+        setMsg('');
+      })
+      .catch(() => setMsg('그 그림 파일을 못 읽었어. JPG·PNG 로 해줘.'))
+      .finally(() => URL.revokeObjectURL(url));
+  }
 
   function pickFile(file: File | undefined) {
     if (!file) return;
@@ -1031,6 +1052,20 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
             ? '✅ 곤충 준비 끝'
             : '⚠️ 곤충 오리기가 안 돼서 카드 모양으로 넣었어. 그대로 뽑아도 돼.'}
       </p>
+      <div className={`flex flex-wrap items-center gap-2 ${big ? 'text-sm' : 'text-xs'}`}>
+        <label className="cursor-pointer bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold px-3 py-1.5 rounded-lg">
+          🧪 곤충 자리에 다른 그림 넣기
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => (pickInsectFile(e.target.files?.[0]), (e.target.value = ''))} />
+        </label>
+        {override && (
+          <>
+            <span className="text-amber-300 break-all">지금: {override.name} (테스트용 · 곤충 기록은 그대로)</span>
+            <button className="bg-slate-700 px-3 py-1.5 rounded-lg font-bold" onClick={() => setOverride(null)}>
+              ↩️ 원래 곤충으로
+            </button>
+          </>
+        )}
+      </div>
       {live && dark && (
         <div className="rounded-lg border border-amber-400 bg-amber-950/70 p-2 text-sm text-amber-100" style={{ wordBreak: 'keep-all' }}>
           <b>⬛ 카메라 화면이 새까매!</b> 카메라가 켜지긴 했는데 영상이 안 들어오고 있어.
