@@ -24,6 +24,7 @@ import { GAME_NAME } from '@/lib/brand';
 import { SITE_URL } from '@/lib/site';
 import { eventFor } from '@/lib/event-config';
 import { cutoutInsect } from '@/lib/cutout';
+import { openBoothChannel, saveBoothPhoto, kstDay, type BoothMsg } from '@/lib/booth-screen';
 import { chromaKey, KeyStrength } from '@/lib/chroma-key';
 import { drawPhotoBg, photoBg, PhotoBgKey, PHOTO_BGS } from '@/lib/photo-backgrounds';
 import { readAdminCode } from '@/lib/ticket-pin-client';
@@ -128,6 +129,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   // 🧪 테스트용: 곤충 자리에 인터넷에서 받은 그림 넣기 (화면에서만, DB 곤충은 그대로)
   const [override, setOverride] = useState<{ src: string; key: string; name: string } | null>(null);
   const [keep, setKeep] = useState(true); // ☁️ 서버 보관 (보호자 동의)
+  const [onScreen, setOnScreen] = useState(true); // 📺 부스 모니터 갤러리에 보이기 (보호자 동의)
+  const [screenSeen, setScreenSeen] = useState(false); // 부스 모니터 창이 열려 있나
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [savedErr, setSavedErr] = useState('');
   const [thumbs, setThumbs] = useState<Partial<Record<PhotoBgKey, string>>>({});
@@ -136,6 +139,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const previewRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const qrBoxRef = useRef<Box | null>(null); // 엽서의 QR 자리 (0~1 비율)
   const cropRef = useRef<Box | null>(null); // 카메라 영상에서 검은 띠를 뺀 진짜 화면 자리
   const procRef = useRef<HTMLCanvasElement | null>(null); // 카메라 한 장면(작게, 초록 지움)
   const rawRef = useRef<HTMLCanvasElement | null>(null); // 찍은 사진 원본 (세기를 바꾸면 다시 지운다)
@@ -348,9 +352,12 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       ctx.fillStyle = '#fcd34d';
       const foot = [eventName, ticket ? `No.${displayTicket(ticket)}` : null].filter(Boolean).join('  ·  ');
       fitText(ctx, foot, safe, py + (W > H ? 188 : 200) * u, textW, 34 * u, 800, font);
+      qrBoxRef.current = null;
       if (qrRef.current && qrS) {
         const qx = W - safe - qrS;
         const qy = py + 10 * u;
+        // 부스 모니터에는 이 자리를 가린다 (QR 에 번호·비밀번호가 들어 있어서)
+        qrBoxRef.current = { x: (qx - 8 * u) / W, y: (qy - 8 * u) / H, w: (qrS + 16 * u) / W, h: (qrS + 16 * u) / H };
         ctx.fillStyle = '#fff';
         roundRect(ctx, qx - 6 * u, qy - 6 * u, qrS + 12 * u, qrS + 12 * u, 10 * u);
         ctx.fill();
@@ -598,6 +605,68 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setLayers(DEFAULTS[o]);
   }
 
+  // ── 📺 부스 모니터 창으로 보내기 (lib/booth-screen.ts) ──
+  const chanRef = useRef<BroadcastChannel | null>(null);
+  const helloAt = useRef(0);
+  useEffect(() => {
+    const ch = openBoothChannel();
+    chanRef.current = ch;
+    if (!ch) return;
+    ch.onmessage = (e: MessageEvent<BoothMsg>) => {
+      if (e.data?.type === 'hello') {
+        helloAt.current = Date.now();
+        setScreenSeen(true);
+      }
+    };
+    const t = window.setInterval(() => setScreenSeen(Date.now() - helloAt.current < 6000), 3000);
+    return () => {
+      window.clearInterval(t);
+      ch.close();
+      chanRef.current = null;
+    };
+  }, []);
+  // 미리보기를 JPEG 로 보내기 — 카메라 켜짐 1초 8장, 아니면 1초 1장. 모니터 창이 없으면 안 만든다.
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  useEffect(() => {
+    let busy = false;
+    let last = 0;
+    const t = window.setInterval(() => {
+      const ch = chanRef.current;
+      const c = previewRef.current;
+      if (!ch || !c || !c.width || busy || Date.now() - helloAt.current > 6000) return;
+      const gap = liveRef.current ? 120 : 900;
+      if (Date.now() - last < gap) return;
+      last = Date.now();
+      busy = true;
+      maskQr(c).toBlob(
+        (blob) => {
+          busy = false;
+          if (blob) {
+            try {
+              ch.postMessage({ type: 'frame', blob, live: liveRef.current, name: insect.nickname || '' } satisfies BoothMsg);
+            } catch {
+              // 창이 닫혔으면 그냥 넘어간다
+            }
+          }
+        },
+        'image/jpeg',
+        0.72,
+      );
+    }, 60);
+    return () => window.clearInterval(t);
+  }, [insect.nickname]);
+  useEffect(() => {
+    try {
+      chanRef.current?.postMessage({ type: 'count', n: count } satisfies BoothMsg);
+    } catch {
+      // 없어도 된다
+    }
+  }, [count]);
+  function openScreen() {
+    window.open('/admin/booth-screen', 'g7bb-booth-screen', 'popup,width=1280,height=760');
+  }
+
   // ── 큰 화면 (모니터) ──
   async function toggleBig(on: boolean) {
     setBig(on);
@@ -699,13 +768,37 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   }
 
   // ── 저장 ──
-  async function render(): Promise<Blob | null> {
+  function renderCanvas(): HTMLCanvasElement {
     const [W, H] = SIZE[orient];
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     draw(c.getContext('2d')!, W, H, kidRef.current);
-    return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
+    return c;
+  }
+  /** 부스 모니터용: QR 자리를 가린 복사본 (지나가는 사람이 찍어서 그 아이로 들어가지 못하게) */
+  function maskQr(src: HTMLCanvasElement): HTMLCanvasElement {
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    const x = out.getContext('2d')!;
+    x.drawImage(src, 0, 0);
+    const b = qrBoxRef.current;
+    if (b) {
+      const rx = b.x * out.width;
+      const ry = b.y * out.height;
+      const rw = b.w * out.width;
+      const rh = b.h * out.height;
+      x.fillStyle = '#0f172a';
+      roundRect(x, rx, ry, rw, rh, Math.min(rw, rh) * 0.1);
+      x.fill();
+      x.fillStyle = '#94a3b8';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.font = `800 ${Math.round(rh * 0.2)}px ${fontRef.current}`;
+      x.fillText('🔒 QR', rx + rw / 2, ry + rh / 2);
+    }
+    return out;
   }
   const fileName = `G7BB_postcard_${ticket ?? 'insect'}_${order}.jpg`;
 
@@ -754,12 +847,30 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setMsg('');
     setNote('');
     try {
-      const blob = await render();
+      const canvas = renderCanvas();
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
       if (!blob) throw new Error('no blob');
       setResult((old) => {
         if (old) URL.revokeObjectURL(old.url);
         return { blob, url: URL.createObjectURL(blob) };
       });
+      const screenBlob = onScreen ? await new Promise<Blob | null>((resolve) => maskQr(canvas).toBlob((b) => resolve(b), 'image/jpeg', 0.85)) : null;
+      if (screenBlob) {
+        const photo = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          day: kstDay(),
+          at: Date.now(),
+          name: [insect.nickname, kidName].filter(Boolean).join(' · '),
+          blob: screenBlob,
+        };
+        void saveBoothPhoto(photo).then(() => {
+          try {
+            chanRef.current?.postMessage({ type: 'done', photo } satisfies BoothMsg);
+          } catch {
+            // 모니터 창이 없어도 된다 (다음에 열면 보임)
+          }
+        });
+      }
       if (keep) {
         try {
           await boothApi({
@@ -955,6 +1066,17 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     </div>
   );
 
+  const screenLink = (
+    <div className={`flex flex-wrap items-center gap-2 ${big ? 'text-sm' : 'text-xs'}`}>
+      <button onClick={openScreen} className="bg-sky-700 hover:bg-sky-600 text-white font-bold px-3 py-1.5 rounded-lg">
+        📺 부스 모니터 화면 열기
+      </button>
+      <span className={screenSeen ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
+        {screenSeen ? '● 모니터에 실시간으로 보내는 중' : '새 창을 모니터로 끌어다 놓고 그 창에서 F11 (전체 화면)'}
+      </span>
+    </div>
+  );
+
   const kakaoBanner = inKakao && (
     <div className="bg-amber-300 text-slate-900 rounded-xl p-3 flex flex-col gap-2 text-sm">
       <p className="font-black">💬 카카오톡 안에서 열었어 — 여기선 엽서 저장이 막혀!</p>
@@ -977,6 +1099,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       <label className={`flex items-center gap-2 ${big ? 'text-base' : 'text-xs'} text-slate-300`}>
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="w-5 h-5" />
         ☁️ 서버에 보관 (보호자 동의 받음) — 동의 안 하면 끄기
+      </label>
+      <label className={`flex items-center gap-2 ${big ? 'text-base' : 'text-xs'} text-slate-300`}>
+        <input type="checkbox" checked={onScreen} onChange={(e) => setOnScreen(e.target.checked)} className="w-5 h-5" />
+        📺 부스 모니터 &quot;오늘 찍은 엽서&quot; 에 보이기 — 보호자가 싫다고 하면 끄기
       </label>
       {result && (
         <div className="bg-slate-950/60 border-2 border-emerald-500 rounded-xl p-3 flex flex-col gap-2">
@@ -1104,6 +1230,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
             {bgRow}
             {fineControls}
             {status}
+            {screenLink}
           </aside>
         </div>
       </>
@@ -1119,6 +1246,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           <button onClick={() => toggleBig(true)} className="bg-violet-500 text-white font-black py-3 rounded-xl">
             📺 큰 화면으로 (모니터 · 아이가 보면서 고르기)
           </button>
+          {screenLink}
           {orientRow}
           {status}
         </div>
