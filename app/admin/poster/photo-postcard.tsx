@@ -119,6 +119,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const [note, setNote] = useState('');
   const [cutState, setCutState] = useState<'loading' | 'ok' | 'fail'>('loading');
   const [saving, setSaving] = useState(false);
+  // ✅ 이걸로! 로 만든 엽서 — 화면에 띄워두고 📤·⬇️·꾹 눌러 저장 (12/3 Jin: 폰에서 "다운로드할 수 없는 형식")
+  // 서버에 올리는 동안 기다리면 폰이 "버튼을 누른 순간"을 잊어서 공유 창이 막히고, 다운로드로 넘어가 실패했다.
+  // 그래서 만들고 바로 보여준 뒤, 공유·저장은 직원이 버튼을 새로 눌러서 한다.
+  const [result, setResult] = useState<{ blob: Blob; url: string } | null>(null);
   const [hasShot, setHasShot] = useState(false);
   const [keep, setKeep] = useState(true); // ☁️ 서버 보관 (보호자 동의)
   const [saved, setSaved] = useState<Saved[] | null>(null);
@@ -407,6 +411,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       setFlip(mirror);
       setLive(true);
       setHasShot(false);
+      setResult((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return null;
+      });
       navigator.mediaDevices
         .enumerateDevices()
         .then((list) => setDevices(list.filter((d) => d.kind === 'videoinput')))
@@ -652,7 +660,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
 
   async function giveFile(blob: Blob, name: string, share: boolean) {
     const file = new File([blob], name, { type: 'image/jpeg' });
-    if (share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    if (share && canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'G7BB 엽서' });
         return;
@@ -697,6 +705,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     try {
       const blob = await render();
       if (!blob) throw new Error('no blob');
+      setResult((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return { blob, url: URL.createObjectURL(blob) };
+      });
       if (keep) {
         try {
           await boothApi({
@@ -711,10 +723,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           setNote('☁️ 서버에 보관했어! 다른 기기에서 이 아이를 열어도 아래 "보관된 엽서" 에 있어.');
           loadSaved();
         } catch (err: any) {
-          setMsg(`☁️ 서버 보관 실패: ${err?.message || ''} — 이 기기에는 저장할게.`);
+          setMsg(`☁️ 서버 보관 실패: ${err?.message || ''} — 아래 버튼으로 이 기기에 저장해줘.`);
         }
       }
-      await giveFile(blob, fileName, share);
+      void share;
     } catch {
       setMsg('엽서 그림을 못 만들었어. 한 번 더 눌러줘.');
     } finally {
@@ -739,7 +751,21 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     return new Blob([buf], { type: 'image/jpeg' });
   }
 
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function';
+  // 💬 카카오톡 안 브라우저는 만든 그림 파일 저장을 막는다 ("지원하지 않는 파일 형식", 12/3 Jin) → 크롬으로 열게 안내
+  const inKakao = typeof navigator !== 'undefined' && /KAKAOTALK/i.test(navigator.userAgent);
+  const openOutside = () => {
+    try {
+      window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(window.location.href)}`;
+    } catch {
+      // 안 되면 안내 글대로 직접 연다
+    }
+  };
+  // 공유 화면은 폰·태블릿에서만 (PC 는 파일로 바로 받기)
+  const canShare =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.canShare === 'function' &&
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches;
   const insectShown = photoBg(bg).insectLayer;
   const btn = big ? 'py-3 rounded-xl text-base font-bold' : 'py-2.5 rounded-xl text-sm font-bold';
   const btnBg = big ? 'bg-slate-800' : 'bg-slate-900'; // 작은 화면은 상자가 slate-800 이라 한 단계 어둡게
@@ -878,6 +904,16 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     </div>
   );
 
+  const kakaoBanner = inKakao && (
+    <div className="bg-amber-300 text-slate-900 rounded-xl p-3 flex flex-col gap-2 text-sm">
+      <p className="font-black">💬 카카오톡 안에서 열었어 — 여기선 엽서 저장이 막혀!</p>
+      <p className="text-xs">찍고 서버에 보관하는 건 되는데, 이 폰에 저장·셀피로 보내기는 크롬(또는 삼성 인터넷)에서만 돼.</p>
+      <button onClick={openOutside} className="bg-slate-900 text-amber-300 font-black rounded-lg py-2.5">
+        🌐 크롬으로 열기
+      </button>
+      <p className="text-[11px]">버튼이 안 되면: 오른쪽 위 ⋮ → "다른 브라우저로 열기"</p>
+    </div>
+  );
   const finishControls = hasShot && !live && (
     <div className="flex flex-col gap-2">
       <button
@@ -891,6 +927,27 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="w-5 h-5" />
         ☁️ 서버에 보관 (보호자 동의 받음) — 동의 안 하면 끄기
       </label>
+      {result && (
+        <div className="bg-slate-950/60 border-2 border-emerald-500 rounded-xl p-3 flex flex-col gap-2">
+          <p className={`font-black text-emerald-300 ${big ? 'text-lg' : ''}`}>🎉 엽서 완성!</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={result.url} alt="완성된 엽서" className="w-full rounded-lg" style={{ maxHeight: big ? '40vh' : undefined, objectFit: 'contain' }} />
+          <div className={`grid ${canShare ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+            {canShare && (
+              <button className="bg-emerald-500 text-slate-900 font-black rounded-xl py-3" onClick={() => giveFile(result.blob, fileName, true)}>
+                📤 셀피로 · 사진첩
+              </button>
+            )}
+            <button className={`${btnBg} border-2 border-emerald-500 font-black rounded-xl py-3`} onClick={() => giveFile(result.blob, fileName, false)}>
+              ⬇️ 파일로 받기
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            {inKakao ? <b className="text-amber-300">💬 카카오톡 안이라 저장이 막혀 — 위 노란 상자의 "크롬으로 열기"를 눌러줘. </b> : null}안 되면 위 엽서
+            그림을 <b>꾹 눌러서 "이미지 저장"</b>. 카카오톡 안에서 연 화면이면 저장이 막힐 수 있어 → 크롬이나 삼성 인터넷으로 열어줘.
+          </p>
+        </div>
+      )}
     </div>
   );
 
@@ -966,6 +1023,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
                 ✖ 작은 화면
               </button>
             </div>
+            {kakaoBanner}
             {shootControls}
             {finishControls}
             {orientRow}
@@ -983,6 +1041,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       {video}
       <div className="flex flex-col gap-3">
         <div className="bg-slate-800 rounded-2xl p-3 flex flex-col gap-2 text-sm">
+          {kakaoBanner}
           <button onClick={() => toggleBig(true)} className="bg-violet-500 text-white font-black py-3 rounded-xl">
             📺 큰 화면으로 (모니터 · 아이가 보면서 고르기)
           </button>
