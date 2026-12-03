@@ -107,6 +107,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const [front, setFront] = useState<LayerKey>('kid');
   const [sel, setSel] = useState<LayerKey>('kid');
   const [flip, setFlip] = useState(false);
+  // ↻ 카메라 영상 돌리기 (폰을 세로로 세웠는데 영상이 옆으로 누워 들어올 때, 12/3 Jin)
+  const [rot, setRot] = useState(0);
   const [big, setBig] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState('');
@@ -137,8 +139,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const qrRef = useRef<HTMLImageElement | null>(null);
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
   const fontRef = useRef('sans-serif');
-  const stateRef = useRef({ layers, front, flip, orient, strength, bg });
-  stateRef.current = { layers, front, flip, orient, strength, bg };
+  const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot });
+  stateRef.current = { layers, front, flip, orient, strength, bg, rot };
 
   const insectAspect = () => (cutRef.current ? cutRef.current.naturalWidth / cutRef.current.naturalHeight : 1);
   const tier = tierForVisit(visit, insect.level);
@@ -433,14 +435,15 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           c.width = cw;
           c.height = ch;
         }
+        const r = stateRef.current.rot;
         const k = procMax / Math.max(v.videoWidth, v.videoHeight);
-        const pw = Math.round(v.videoWidth * k);
-        const ph = Math.round(v.videoHeight * k);
+        const pw = Math.round((r % 180 ? v.videoHeight : v.videoWidth) * k);
+        const ph = Math.round((r % 180 ? v.videoWidth : v.videoHeight) * k);
         if (p.width !== pw || p.height !== ph) {
           p.width = pw;
           p.height = ph;
         }
-        pctx.drawImage(v, 0, 0, pw, ph);
+        drawRotated(pctx, v, v.videoWidth, v.videoHeight, r, pw, ph);
         const img = pctx.getImageData(0, 0, pw, ph);
         chromaKey(img, stateRef.current.strength);
         pctx.putImageData(img, 0, 0);
@@ -477,10 +480,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setCount(0);
     const v = videoRef.current;
     if (!v || !v.videoWidth) return;
+    const r = stateRef.current.rot;
     const raw = document.createElement('canvas');
-    raw.width = v.videoWidth;
-    raw.height = v.videoHeight;
-    raw.getContext('2d')!.drawImage(v, 0, 0);
+    raw.width = r % 180 ? v.videoHeight : v.videoWidth;
+    raw.height = r % 180 ? v.videoWidth : v.videoHeight;
+    drawRotated(raw.getContext('2d')!, v, v.videoWidth, v.videoHeight, r, raw.width, raw.height);
     rawRef.current = raw;
     stopCamera();
     setNote('');
@@ -513,6 +517,22 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     if (rawRef.current && !live) keyRaw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strength]);
+
+  /** ↻ 90° 돌리기 — 카메라가 켜져 있으면 영상을, 찍은 뒤면 찍은 사진을 돌린다 */
+  function rotate() {
+    if (live) {
+      setRot((r) => (r + 90) % 360);
+      return;
+    }
+    const raw = rawRef.current;
+    if (!raw) return;
+    const out = document.createElement('canvas');
+    out.width = raw.height;
+    out.height = raw.width;
+    drawRotated(out.getContext('2d')!, raw, raw.width, raw.height, 90, out.width, out.height);
+    rawRef.current = out;
+    keyRaw();
+  }
 
   function changeOrient(o: Orient) {
     setOrient(o);
@@ -892,6 +912,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       <p className={`${big ? 'text-sm' : 'text-xs'} text-slate-400`}>
         ✋ 고른 것: <b className="text-white">{sel === 'kid' ? '🧒 아이' : '🐞 곤충'}</b> (사진에서 누르면 바뀜 · 끌어서 옮기기)
       </p>
+      <button className={`${btn} ${btnBg}`} onClick={rotate} disabled={!live && !hasShot}>
+        ↻ 사진이 옆으로 누웠으면 돌리기 (90°){rot ? ` · 지금 ${rot}°` : ''}
+      </button>
       <div className="grid grid-cols-4 gap-2">
         <button className={`${btn} ${btnBg}`} onClick={() => resize(1 / 1.1)}>
           ➖ 작게
@@ -1023,6 +1046,17 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
 }
 
 // ── 그리기 도우미 ──
+/** src(sw×sh)를 rot(0·90·180·270)도 돌려 outW×outH 캔버스에 꽉 차게 그린다 */
+function drawRotated(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, rot: number, outW: number, outH: number) {
+  ctx.save();
+  ctx.translate(outW / 2, outH / 2);
+  ctx.rotate((rot * Math.PI) / 180);
+  const dw = rot % 180 ? outH : outW;
+  const dh = rot % 180 ? outW : outH;
+  ctx.drawImage(src, 0, 0, sw, sh, -dw / 2, -dh / 2, dw, dh);
+  ctx.restore();
+}
+
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
