@@ -61,6 +61,8 @@ export interface SavedLadder {
   quizMid?: boolean;
   quizFinal?: 'right' | 'wrong';
   extraRound?: boolean;
+  /** 이번 게임에서 맞힌 퀴즈 수 (랭킹 점수 보너스, lib/quiz/record.ts quizScoreMultiplier) */
+  quizRight?: number;
 }
 
 /** 이 게임의 랭킹 도전 판 수 (마지막 퀴즈를 맞추면 한 판 더) */

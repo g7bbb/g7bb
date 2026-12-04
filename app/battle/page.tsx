@@ -47,7 +47,7 @@ import { LevelUpIntroPopup, LoseLevelPopup, levelTipSeen, levelUpUpsell, markLev
 import BonusStage from './bonus-stage';
 import QuizPopup from '@/app/quiz/quiz-popup';
 import { QUIZ_EASY, QUIZ_HARD, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
-import { needStartQuiz, readQuizLog, saveQuizAnswer, seenQuizIds, type QuizLogEntry, type QuizStage } from '@/lib/quiz/record';
+import { needStartQuiz, quizScoreMultiplier, QUIZ_SCORE_BONUS, readQuizLog, saveQuizAnswer, seenQuizIds, type QuizLogEntry, type QuizStage } from '@/lib/quiz/record';
 import { RhythmGame, SapGame } from './chance-games';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
 
@@ -195,6 +195,7 @@ interface LadderState {
   quizMid?: boolean;
   quizFinal?: 'right' | 'wrong';
   extraRound?: boolean;
+  quizRight?: number;
 }
 
 /** 배틀 화면에서 쓰는 효과음 — 시작 버튼을 누를 때 미리 받아둡니다 */
@@ -306,6 +307,8 @@ export default function BattlePage() {
   const [phase, setPhase] = useState<FightPhase | null>(null);
   const [battle, setBattle] = useState<BattleResult | null>(null);
   const [xpGained, setXpGained] = useState(0);
+  // 🧠 이번 판 랭킹 점수에 붙은 퀴즈 보너스 (결과 화면에 보여주기)
+  const [quizBonus, setQuizBonus] = useState<{ right: number; points: number } | null>(null);
   const [leveledUp, setLeveledUp] = useState(false);
   // ✨ 레벨을 달성해 카드 테두리가 반짝이기 시작했을 때 (10/4 Jin) — 결과를 잠깐 본 뒤 크게 보여준다
   const [frameUp, setFrameUp] = useState<{ tier: CardTierStyle; level: number } | null>(null);
@@ -584,10 +587,10 @@ export default function BattlePage() {
     const p = playerRef.current;
     const cur = ladderRef.current;
     if (!p || !cur) return;
-    let next: LadderState = cur;
-    if (e.stage === 'mid') next = { ...cur, quizMid: true };
+    let next: LadderState = e.correct ? { ...cur, quizRight: (cur.quizRight ?? 0) + 1 } : cur;
+    if (e.stage === 'mid') next = { ...next, quizMid: true };
     if (e.stage === 'final') {
-      next = { ...cur, quizFinal: e.correct ? 'right' : 'wrong', extraRound: e.correct };
+      next = { ...next, quizFinal: e.correct ? 'right' : 'wrong', extraRound: e.correct };
       // 1위까지 다 이겼으면 한 판 더는 꼭대기 상대와 한 번 더
       if (e.correct && next.index >= next.targets.length && next.targets.length) {
         next = { ...next, targets: [...next.targets, next.targets[next.targets.length - 1]] };
@@ -1339,7 +1342,11 @@ export default function BattlePage() {
     const rankTarget = rankRuleRef.current.target;
     const takeOver = !!rankTarget && final.winner === 'A';
     const theirBest = rankTarget ? Math.max(rankTarget.playerBest ?? 0, rankTarget.bestScore) : 0;
-    const recordScore = takeOver ? Math.max(final.a.score, theirBest + 1) : final.a.score;
+    // 🧠 이번 게임에서 맞힌 퀴즈 1개마다 랭킹 점수 +5% (12/4 Jin "퀴즈 맞힌 사람이랑 못 맞힌 사람 점수 차이") — 랭킹 도전만
+    const quizRight = !practiceRef.current && !bossRef.current ? ladderRef.current?.quizRight ?? 0 : 0;
+    const quizScore = Math.round(final.a.score * quizScoreMultiplier(quizRight));
+    setQuizBonus(quizRight > 0 ? { right: quizRight, points: quizScore - Math.round(final.a.score) } : null);
+    const recordScore = takeOver ? Math.max(quizScore, theirBest + 1) : quizScore;
     if (takeOver && !bossRef.current) setTookRank(rankTarget!.rank);
 
     try {
@@ -1435,6 +1442,11 @@ export default function BattlePage() {
       const claimed = await claimSlot(player.id, 'ladder', run as SavedLadder);
       playerRef.current = claimed; // 시작 퀴즈를 낼지 이 게임 수로 본다
       setPlayer(claimed);
+      // 🏆 처음 온 아이는 시작 퀴즈를 /start 에서 이미 풀었다 → 맞혔으면 이번 게임 점수 보너스에 넣는다
+      if (!needStartQuiz(claimed)) {
+        const lastStart = [...readQuizLog(claimed)].reverse().find((q) => q.stage === 'start');
+        run.quizRight = lastStart?.correct ? 1 : 0;
+      }
       clearGameOver(); // 더 하는 중이니 자동 로그아웃 시계를 멈춘다
     } catch (err: any) {
       setError(err.message || '지금은 랭킹 도전을 할 수 없어.');
@@ -1919,6 +1931,12 @@ export default function BattlePage() {
             <p className="text-sm text-emerald-400">
               +{xpGained} XP{practiceRef.current ? ' (연습 50%)' : ''}{leveledUp ? ' · 🆙 레벨업!' : ''}
             </p>
+            {/* 🧠 퀴즈를 맞힌 만큼 랭킹 점수가 더 붙었어 (12/4 Jin) */}
+            {quizBonus && !practiceRef.current && opponent?.id !== BOSS_ID && (
+              <p className="rounded-xl bg-violet-500/20 border border-violet-300/60 px-3 py-1.5 text-sm font-black text-violet-200" style={{ wordBreak: 'keep-all' }}>
+                🧠 퀴즈 {quizBonus.right}개 맞힌 보너스! 랭킹 점수 +{Math.round(QUIZ_SCORE_BONUS * 100 * quizBonus.right)}% (+{quizBonus.points}점)
+              </p>
+            )}
             {practiceRef.current && (
               <p className="text-xs text-sky-300" style={{ wordBreak: 'keep-all' }}>🎯 연습 게임은 랭킹 점수는 안 남고, 경험치는 본게임의 절반이야!</p>
             )}

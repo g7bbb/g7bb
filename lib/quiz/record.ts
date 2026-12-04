@@ -9,6 +9,17 @@ import { readGameState } from '@/lib/game-state';
 
 export type QuizStage = 'start' | 'mid' | 'final';
 
+/**
+ * 🏆 퀴즈를 맞힌 아이와 못 맞힌 아이의 **랭킹 점수 차이** (12/4 Jin).
+ * 이번 게임에서 맞힌 퀴즈 1개마다 랭킹 도전 점수 × (1 + 0.05). 한 게임 최대 3개 = +15%.
+ * 배틀 점수가 중심이고 퀴즈는 보조 (11/29 Jin "배틀 점수 비중이 더 크다"). 숫자는 여기 한 곳.
+ */
+export const QUIZ_SCORE_BONUS = 0.05;
+
+export function quizScoreMultiplier(rightCount: number): number {
+  return 1 + QUIZ_SCORE_BONUS * Math.max(0, Math.min(3, rightCount || 0));
+}
+
 export interface QuizLogEntry {
   id: string;
   stage: QuizStage;
