@@ -68,6 +68,8 @@ export default function QuizPopup({
           <div className="w-full rounded-3xl border-2 border-amber-300 bg-amber-300/10 px-5 py-5 animate-pop">
             <p className="text-2xl font-black text-white">퀴즈를 맞추면</p>
             <p className="mt-1 text-[2rem] leading-tight font-black text-amber-300">🆙 레벨이 1씩 올라!</p>
+            <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 곤충들을 밀어내고</p>
+            <p className="text-xl font-black text-orange-300">🏆 높은 순위를 차지할 수 있어!!!</p>
           </div>
           <div className="w-full rounded-2xl bg-slate-800 px-5 py-4">
             <p className="text-lg font-bold text-slate-100">어렵진 않으니까</p>
@@ -129,6 +131,9 @@ export default function QuizPopup({
                 <p className="mt-1 text-xl font-black text-amber-300">
                   🆙 레벨 +1!{stage === 'final' ? ' 그리고 한 판 더!! 🎁' : ''}
                 </p>
+              )}
+              {right && (
+                <p className="mt-1 text-base font-bold text-orange-200">레벨이 높아야 다른 곤충들을 밀어내고 높은 순위를 차지할 수 있어!!! 🏆</p>
               )}
               {!right && question.wrongNote?.[picked!] && <p className="mt-2 text-slate-200">{question.wrongNote[picked!]}</p>}
               <p className="mt-2 text-slate-200">{question.explain}</p>
