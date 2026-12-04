@@ -4,7 +4,7 @@
 // 대신 랭킹·배틀 상대·순위판·TOP3·승리 팁·갤러리·심사는 **이번 행사 시작 날짜 이후** 기록만 본다.
 // 그래야 인천 아이들이 레벨 높은 대전 1~3위를 상대로 시작하지 않는다.
 //
-// 다음 행사 때는 CURRENT_EVENT 의 이름·날짜만 바꾸고, 지금 것을 PAST_EVENT 로 옮기면 된다.
+// 다음 행사 때는 CURRENT_EVENT 의 이름·날짜만 바꾸고, 지금 것을 PAST_EVENT 로 옮기면 된다. (12/4 부산: 대전·인천·부산 3개)
 // 날짜는 UTC 로 적는다 (한국 시간 0시 = 전날 15:00Z).
 
 export interface EventInfo {
@@ -18,35 +18,51 @@ export interface EventInfo {
   to?: string;
 }
 
-/** 지난 행사 — 순위표 옆 "대전 1~10위" 에 쓴다 */
-export const PAST_EVENT: EventInfo = {
+/** 대전 (10/3~4) — 첫 행사 */
+export const DAEJEON_EVENT: EventInfo = {
   name: '2026 대전 곤충박람회',
   short: '대전',
   from: '2026-10-02T15:00:00Z', // 10/3 0시 (한국)
   to: '2026-10-05T15:00:00Z', // 10/6 0시 (한국)
 };
 
+/** 인천 (11/21~22) */
+export const INCHEON_EVENT: EventInfo = {
+  name: '2026 인천 G7BB 배틀',
+  short: '인천',
+  from: '2026-11-20T15:00:00Z', // 11/21 0시 (한국)
+  to: '2026-11-22T15:00:00Z', // 11/23 0시 (한국)
+};
+
+/** 지난 행사 — 순위표 옆 "지난 ○○ 행사 TOP 10" 에 쓴다 (부산부터 = 인천) */
+export const PAST_EVENT: EventInfo = INCHEON_EVENT;
+
 /**
- * 이번 행사.
- * ⚠️ 이름은 Jin 이 정식 이름을 주면 바꿀 것. Vercel 환경변수 `NEXT_PUBLIC_EVENT_NAME` 으로도 덮을 수 있다.
- * 시작 시각은 행사 첫날(11/21) 0시 — 그 전 기록(대전·리허설·개발 테스트)은 이번 랭킹에 안 들어간다.
- * 테스트 번호(900번대)는 원래 따로 노니까 리허설 기록이 진짜 랭킹에 섞이지는 않는다.
+ * 이번 행사 = 🌊 부산 벡스코 (12/5~6, 2026-12-04 Jin 정식 이름).
+ * Vercel 환경변수 `NEXT_PUBLIC_EVENT_NAME` · `NEXT_PUBLIC_SEASON_FROM` 이 있으면 그게 이긴다.
+ * 시작 시각은 행사 첫날(12/5) 0시 — 그 전 기록(대전·인천·체험 교실·리허설)은 이번 랭킹·배틀 상대·N번째 손님에 안 들어간다.
+ * 다음 행사 때: 지금 것을 PAST_EVENT 쪽으로 옮기고(EVENTS 에도 추가) 이름·날짜만 바꾸면 된다.
  */
 export const CURRENT_EVENT: EventInfo = {
-  name: process.env.NEXT_PUBLIC_EVENT_NAME || '2026 인천 G7BB 배틀',
-  short: '인천',
-  // 🔁 11/20 밤: 행사 첫날 0시로 옮김 — 오늘(리허설) 진짜 번호로 시험한 기록이 인천 랭킹·N번째 손님에 안 섞이게
-  from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-11-20T15:00:00Z', // 11/21 0시 (한국)
+  name: process.env.NEXT_PUBLIC_EVENT_NAME || '2026 벡스코 파동행사 G7BB 퀴즈배틀',
+  short: '부산',
+  from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-04T15:00:00Z', // 12/5 0시 (한국)
 };
+
+/** 시작 순서대로 — 곤충을 만든 시각이 어느 행사인지 찾을 때 (그 행사 시작 ~ 다음 행사 시작 전) */
+const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, CURRENT_EVENT];
 
 /** 이번 행사 기록만 쓰는 기준 시각 (supabase `.gte('created_at', SEASON_FROM)`) */
 export const SEASON_FROM = CURRENT_EVENT.from;
 
-/** 이 시각(created_at)의 행사 — 이번 행사 시작 전이면 지난 행사(대전). 뱃지·포스터 꼬리에 쓴다. */
+/** 이 시각(created_at)의 행사 — 그 시각 전에 시작한 행사 중 가장 늦은 것 (대전 아이=대전, 인천 아이=인천). 뱃지·포스터·엽서 꼬리에 쓴다. */
 export function eventFor(createdAt: string | null | undefined): EventInfo {
   if (!createdAt) return CURRENT_EVENT;
   const t = Date.parse(createdAt);
-  return Number.isFinite(t) && t < Date.parse(SEASON_FROM) ? PAST_EVENT : CURRENT_EVENT;
+  if (!Number.isFinite(t)) return CURRENT_EVENT;
+  let hit = EVENTS[0];
+  for (const ev of EVENTS) if (t >= Date.parse(ev.from)) hit = ev;
+  return hit;
 }
 
 /** 이 시각(created_at)이 이번 행사 안인가 */

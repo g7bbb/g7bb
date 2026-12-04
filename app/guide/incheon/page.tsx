@@ -3,7 +3,7 @@ import { GAME_TITLE } from '@/lib/brand';
 import { TIERS, SELL_ORDER } from '@/lib/tiers';
 import { DRAWING_CONTEST_REWARDS, INCHEON_COMMON_LAST, INCHEON_COMMON_REWARDS, INCHEON_PRIZE_LAST, INCHEON_RANKING_REWARDS } from '@/lib/survey';
 import { BADGE_MILESTONES } from '@/lib/badges';
-import { CURRENT_EVENT, PAST_EVENT } from '@/lib/event-config';
+import { CURRENT_EVENT, DAEJEON_EVENT, INCHEON_EVENT } from '@/lib/event-config';
 
 // 📖 인천 행사 보호자 안내 (2026-11-20 Jin: "대전 안내는 그대로 두고 인천용 페이지 하나 더").
 // 대전용은 /guide. 존댓말 (보호자가 읽는 화면).
@@ -48,7 +48,7 @@ export default function IncheonGuidePage() {
       <div className="flex flex-col items-center gap-2 text-center">
         <BrandLogo size={88} />
         <h1 className="text-2xl font-black">{GAME_TITLE}</h1>
-        <p className="font-bold text-amber-300">{CURRENT_EVENT.name}</p>
+        <p className="font-bold text-amber-300">{INCHEON_EVENT.name}</p>
         <p className="text-slate-300">보호자분들을 위한 게임 설명이에요 🙂</p>
       </div>
 
@@ -103,8 +103,8 @@ export default function IncheonGuidePage() {
 
       <section className="bg-amber-400/15 border border-amber-400/40 rounded-2xl p-4 text-sm leading-relaxed">
         <p className="font-black text-amber-200">👑 지역 챔피언 배틀 (예정)</p>
-        <p className="mt-1">{PAST_EVENT.short}·{CURRENT_EVENT.short} 등 <b>각 지역 1위끼리</b> 따로 겨루는 챔피언 배틀 이벤트를 준비하고 있어요. 자세한 내용은 카카오톡 채널로 알려드릴게요.</p>
-        <p className="mt-2">📺 부스 순위판에는 인천 순위와 함께 <b>지난 {PAST_EVENT.short} 행사 TOP 10</b>(공격력)도 보여요.</p>
+        <p className="mt-1">{DAEJEON_EVENT.short}·{INCHEON_EVENT.short}·{CURRENT_EVENT.short} 등 <b>각 지역 1위끼리</b> 따로 겨루는 챔피언 배틀 이벤트를 준비하고 있어요. 자세한 내용은 카카오톡 채널로 알려드릴게요.</p>
+        <p className="mt-2">📺 부스 순위판에는 이번 행사 순위와 함께 <b>지난 행사 TOP 10</b>(공격력)도 보여요.</p>
       </section>
 
       <section className="bg-slate-800/80 rounded-2xl p-4">
