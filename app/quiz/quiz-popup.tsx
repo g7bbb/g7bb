@@ -95,9 +95,10 @@ export default function QuizPopup({
   if (!mounted) return null;
   return createPortal(
     <div data-quiz data-quiz-open={timing ? '' : undefined} className="fixed inset-0 z-[95] overflow-y-auto overflow-x-hidden text-white" style={{ wordBreak: 'keep-all', background: STAGE_BG[showIntro ? 'start' : stage] }}>
-      {/* 🌟 정답이면 골드·다이아 카드처럼 뒤에서 빛이 돈다 (12/4 Jin "골드카드 실버카드 뒤에서 빛나는 것처럼") — 마지막 퀴즈는 더 크게 */}
+      {/* 🌟 정답이면 골드·다이아 카드처럼 뒤에서 빛이 돈다 (12/4 Jin "골드카드 실버카드 뒤에서 빛나는 것처럼") — 마지막 퀴즈는 더 크게.
+          🔅 같은 날 "너무 반짝여, 30% 줄여줘" → 햇살·반짝이 70%, 후광도 30% 약하게 (globals.css quiz-aura-*) */}
       {right && (
-        <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden>
+        <div className="fixed inset-0 overflow-hidden pointer-events-none" style={{ opacity: 0.7 }} aria-hidden>
           <div className="bonus-rays" style={{ top: '38%' }} />
           {QUIZ_SPARKLES.map((p, i) => (
             <span
