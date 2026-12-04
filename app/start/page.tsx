@@ -100,7 +100,6 @@ function StartInner() {
     const d = readDraft<Record<string, string>>(draftKey);
     if (d) {
       if (d.nickname) setNickname(d.nickname);
-      if (d.insectName) setInsectName(d.insectName);
       if (d.favorite) setFavorite(d.favorite);
       if (d.favoriteOther) setFavoriteOther(d.favoriteOther);
       if (d.prize) setPrize(d.prize);
@@ -468,21 +467,7 @@ function friendlyError(message?: string): string {
         />
       </section>
 
-      {/* 곤충 이름 — 아이 닉네임과 따로 (2026-09-30 Jin).
-          여기서 적으면 곤충 만들기 화면에 미리 채워지고, 거기서 또 바꿀 수 있습니다.
-          12자 제한은 카드에서 이름이 잘리지 않게 하려는 것입니다. */}
-      <section className="flex flex-col gap-2">
-        <label className="text-sm text-slate-400">
-          내 곤충 닉네임 <span className="text-slate-500">(게임이나 순위에 나타나는 곤충 이름이야)</span>
-        </label>
-        <input
-          className="bg-slate-800 rounded-xl px-4 py-3 text-lg"
-          placeholder={nickname.trim() ? `비우면 "${nickname.trim()}"` : '예: 황금턱'}
-          value={insectName}
-          maxLength={12}
-          onChange={(e) => setInsectName(e.target.value.slice(0, 12))}
-        />
-      </section>
+      {/* ✂️ 곤충 닉네임 칸은 뺐다 (12/4 Jin "내 닉네임만 정하기로"). 곤충 이름은 곤충 만들기 화면에서 (비우면 아이 닉네임). */}
 
       <Question title="1. 제일 좋아하는 곤충은?">
         <ChoiceGrid
