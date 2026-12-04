@@ -96,7 +96,7 @@
 - 🧠 **게임 속 퀴즈 3번 + 맞추면 한 판 더** (12/4 Jin, 위 "시작 퀴즈 2문제" 를 대신함):
   처음 온 아이: 종이 QR → 이름·설문 3개 → **시작 퀴즈 1문제** → 곤충 만들기. 랭킹 도전(1게임): 1판 → **쉬어가는 퀴즈** → 2판 → **중간보스/보너스(늘 2판 뒤)** → 3판 →
   **🔥 마지막 퀴즈(어려움)** → 맞추면 **한 판 더**(4판째, 1위까지 다 이겼으면 1위와 한 번 더), 틀리면 그대로 게임 끝. 다음 게임부터는 시작 퀴즈를 랭킹 도전 시작 때.
-  - 문제 `lib/quiz/insect.ts`: `QUIZ_EASY`(Jin 2문제 + 곤충·공룡 10개, 정답 1·2·3번 4개씩) · `QUIZ_HARD`(8개, 마지막 퀴즈) · `pickQuiz`(안 본 문제부터). 설명 문장은 Claude 초안.
+  - 문제 `lib/quiz/insect.ts`: `QUIZ_EASY`(Jin 2문제 + 곤충·공룡 13개 = 15, 정답 1·2·3번 5개씩) · `QUIZ_HARD`(곤충 5 + 공룡 8 = 13, 마지막 퀴즈) — 12/4 공룡 쉬운 3 · 어려운 5 추가 · `pickQuiz`(안 본 문제부터). 설명 문장은 Claude 초안.
   - 기록 `players.survey.quiz.log[{id, stage, picked, correct, at}]` (`lib/quiz/record.ts`, 마이그레이션 없음). 시작 퀴즈는 "시작 퀴즈 수 < 연 게임 수" 일 때(`needStartQuiz`).
   - 판 기록 `ladderRun.quizFlow·quizMid·quizFinal·extraRound` (`lib/game-state.ts` `ladderLimit`·`finalQuizPending`). 마지막 퀴즈 전에 나가면 다시 와서 퀴즈부터.
     옛 기록(quizFlow 없음)은 예전처럼 3판에서 끝. 퀴즈 창 `app/quiz/quiz-popup.tsx`(body 에 portal, z-95). 옛 `entry-quiz.tsx` 는 안 씀.
