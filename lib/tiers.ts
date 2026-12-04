@@ -60,9 +60,11 @@ export interface Tier {
 export const TIERS: Record<TierKey, Tier> = {
   // 🔁 2026-11-20 인천 Jin: 5천원 3판 · 1만원 하루 9판 · 10만원 무제한(매회 보너스). 5만원은 안 판다(옛 C 아이 표시용으로만 남김).
   // 🔁 2026-11-21 인천 행사 당일 Jin: 1만원 3게임(9판) → **5게임(15판)**. 이미 1만원으로 올려준 아이도 바로 5게임이 된다(금액만 저장하고 게임 수는 여기서 읽음).
+  // 🔁 2026-12-04 부산 Jin: **1만원이 기본 = 1게임(3판)** · **5만원 = 무제한 + 매번 보너스게임**. 이 둘만 판다(SELL_ORDER).
+  //    B(인천 1만원 레벨업권)·D(10만원)는 옛 아이 표시용으로만 남김.
   A: {
     key: 'A',
-    price: '5천원',
+    price: '1만원',
     name: '참가권',
     emoji: '🎟️',
     games: 1,
@@ -92,24 +94,19 @@ export const TIERS: Record<TierKey, Tier> = {
     ],
   },
   C: {
+    // 🔁 12/4 부산 Jin: 5만원 = 게임 무제한 + 매번 보너스게임 (대전 때는 하루 6게임이었음)
     key: 'C',
     price: '5만원',
     name: '골드',
     emoji: '🥇',
-    games: 6,
-    oneDay: true,
+    games: Infinity,
+    label: '게임 무제한',
     eventChance: 1,
     levelUpOnce: true,
     continuous: true,
+    bonusAlways: true,
     card: 'gold',
-    perks: [
-      '하루 6게임(18판) 참여',
-      '랭킹 상품 도전 (랭킹 선물은 별도)',
-      '내 곤충 카드 발급',
-      '내 곤충 피규어·포스터 선물 배송',
-      '게임 데이터 계속 보관 (시즌1 이후에도 QR만 있으면 참여 가능)',
-      '게임 속 금장식 카드 업적',
-    ],
+    perks: ['게임 무제한', '매회 보너스게임', '기다림 없이 연달아', '첫 카드부터 금장식 카드', '내 곤충 카드 제작'],
   },
   D: {
     key: 'D',
@@ -136,7 +133,7 @@ export const TIERS: Record<TierKey, Tier> = {
 
 export const TIER_ORDER: TierKey[] = ['A', 'B', 'C', 'D'];
 /** 지금 파는 참가권 (직원 화면·안내·인쇄 버튼) — 11/20 인천부터 5만원(C)은 안 판다. 옛 C 아이는 표시만 그대로. */
-export const SELL_ORDER: TierKey[] = ['A', 'B', 'D'];
+export const SELL_ORDER: TierKey[] = ['A', 'C']; // 12/4 부산: 1만원 · 5만원
 
 /**
  * 종이 번호 → 등급. 번호 앞 글자로 정한다.

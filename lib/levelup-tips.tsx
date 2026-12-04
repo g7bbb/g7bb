@@ -21,7 +21,7 @@ export const LEVELUP_WAYS = [
 /** 1.5만원 아이에게만: 레벨업권(2만원) 안내 (Jin: "2만원 게임을 할 수밖에 없게") */
 export function levelUpUpsell(player: { ticket_code?: string | null; survey?: unknown } | null | undefined): string | null {
   if (!player) return null;
-  return tierForPlayer(player).key === 'A' ? '⬆️ 레벨업권이면 레벨업 보너스 게임이 무조건 나와! 선생님께 물어봐' : null;
+  return tierForPlayer(player).key === 'A' ? '🥇 5만원권이면 게임 무제한 + 매번 보너스 게임이 나와! 선생님께 물어봐' : null;
 }
 
 const SEEN_KEY = 'g7bb-levelup-tip:';

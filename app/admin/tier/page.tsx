@@ -172,7 +172,7 @@ function TierDesk() {
       <AdminBack />
       <h1 className="text-xl font-bold text-center">💰 참가권 올려주기 (직원용)</h1>
       <p className="text-xs text-slate-400 text-center">
-        종이는 모두 {TIERS.A.price}({gamesLabel(TIERS.A)})으로 시작해요. {TIERS.B.price} 이상 낸 아이만 번호를 치고 금액을 눌러 주세요.
+        종이는 모두 {TIERS.A.price}({gamesLabel(TIERS.A)})으로 시작해요. {TIERS[SELL_ORDER[1]].price} 낸 아이만 번호를 치고 금액을 눌러 주세요.
       </p>
 
       <form onSubmit={lookup} className="flex gap-2">
