@@ -12,8 +12,8 @@ import type { QuizLogEntry, QuizStage } from '@/lib/quiz/record';
 import { playSound, unlockAudio } from '@/lib/sfx';
 
 const HEAD: Record<QuizStage, { title: string; sub: string }> = {
-  start: { title: '🧠 시작 퀴즈!', sub: '맞추면 레벨 +1! 천천히 읽어봐' },
-  mid: { title: '🧠 쉬어가는 퀴즈!', sub: '맞추면 레벨 +1! 다음 배틀 전에 한 문제' },
+  start: { title: '🎓 시작 퀴즈!', sub: '맞추면 레벨 +1! 천천히 읽어봐' },
+  mid: { title: '🎓 쉬어가는 퀴즈!', sub: '맞추면 레벨 +1! 다음 배틀 전에 한 문제' },
   final: { title: '🔥 마지막 퀴즈!', sub: '조금 어려워! 맞추면 레벨 +1 에 한 판 더!' },
 };
 
@@ -63,7 +63,7 @@ export default function QuizPopup({
       {showIntro ? (
         // 📣 맨 처음 퀴즈 전 안내 (12/4 Jin)
         <div className="max-w-md mx-auto min-h-full px-6 py-8 flex flex-col justify-center items-center gap-5 text-center">
-          <p className="text-7xl">🧠</p>
+          <p className="text-7xl">🎓</p>
           <h2 className="text-[1.75rem] leading-tight font-black text-amber-300">이제 곤충 퀴즈가 나와!</h2>
           <div className="w-full rounded-3xl border-2 border-amber-300 bg-amber-300/10 px-5 py-5 animate-pop">
             <p className="text-2xl font-black text-white">퀴즈를 맞추면</p>

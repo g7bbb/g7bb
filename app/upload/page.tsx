@@ -8,7 +8,7 @@ import { effectiveVisit } from '@/lib/card';
 import { tierForPlayer } from '@/lib/tiers';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getCurrentPlayer, readInsectName, rememberInsectName } from '@/lib/session';
+import { getCurrentPlayer, rememberInsectName } from '@/lib/session';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { supabase } from '@/lib/supabaseClient';
 import { markQuizLevelsApplied, pendingQuizLevels } from '@/lib/quiz/record';
@@ -158,7 +158,6 @@ export default function UploadPage() {
         if (d.origin) setOrigin(d.origin);
         if (d.ageStage) setAgeStage(d.ageStage);
         if (d.bodyParts) setBodyParts(d.bodyParts);
-        if (typeof d.insectName === 'string') setInsectName(d.insectName);
         if (typeof d.color === 'string') setColor(d.color);
         if (typeof d.mood === 'string') setMood(d.mood);
         if (typeof d.friendInput === 'string') setFriendInput(d.friendInput);
@@ -176,9 +175,6 @@ export default function UploadPage() {
       setDraftReady(true);
       // 👫 나를 먼저 친구로 적어둔 형제·친구가 있으면 나도 버프 (10/3 Jin)
       void adoptFriendLinks(p).then((q) => q !== p && setPlayer(q));
-      // 첫 화면에서 곤충 이름을 지어왔으면 채워둡니다. 여기서 바꿔도 됩니다.
-      const fromStart = readInsectName();
-      if (fromStart) setInsectName((current) => current || fromStart);
       // 이미 만들어둔 곤충 개수를 세어 카드 등급(회차)을 미리 맞춰둡니다.
       // 실패해도 0 이 돌아와 첫 카드로 보일 뿐이라 체험은 막히지 않습니다.
       countInsectsForPlayer(p.id).then((n) => {
@@ -426,24 +422,7 @@ export default function UploadPage() {
 
           {/* 📄 종이 찍어서 자동 입력(OMR) 버튼은 뺐다 (2026-10-02 Jin: "자동으로 안 되는 것 같아").
               읽는 코드(lib/sheet-read.ts, app/api/read-sheet)는 남겨뒀다 — 다시 켜려면 git 기록에서 이 자리를 되살리면 된다. */}
-          {/* 곤충 이름 — 아이 이름과 따로 짓습니다. 안 지어도 됩니다.
-              종이에는 넣지 않았습니다: 손글씨는 종이 읽기(OMR)가 못 읽고,
-              종이에 쓰고 앱에 또 치면 아이가 헷갈립니다. */}
-          <div>
-            <p className="text-sm text-slate-400 mb-2 break-keep">
-              곤충 이름 <span className="text-slate-500">(게임이나 순위에 나타나는 곤충 이름이야)</span>
-            </p>
-            <input
-              id="insect-name"
-              type="text"
-              value={insectName}
-              onChange={(e) => setInsectName(e.target.value.slice(0, 12))}
-              placeholder={player?.display_name ? `비우면 "${player.display_name}"` : '예: 황금턱'}
-              maxLength={12}
-              className="w-full bg-slate-800 rounded-xl px-4 py-3 text-base font-bold placeholder:font-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
-            />
-          </div>
-
+          {/* ✂️ 곤충 이름 칸은 뺐다 (12/4 Jin "내 닉네임만") — 곤충 이름 = 아이 닉네임 */}
           {/* 친구·가족 버프 (2026-10-01 Jin) — 친구 번호를 알면 적는다. 같이 시작 안 했어도 된다. */}
           <div className="bg-pink-500/10 border-2 border-pink-400/40 rounded-2xl p-3" style={{ wordBreak: 'keep-all' }}>
             {/* 11/20 Jin: 한 줄로 */}
