@@ -14,6 +14,9 @@
 
 export const BONUS_SHARE = 0.4;
 
+/** 중간보스·보너스 스테이지가 뜨는 때 (이 판이 끝난 뒤) — 12/4 부산부터 늘 2판 뒤 (예전엔 1판 또는 2판 무작위) */
+export const EVENT_AFTER_ROUND = 2;
+
 export type BonusKey = 'level' | 'hp' | 'def';
 
 export const BONUS_REWARDS: { key: BonusKey; emoji: string; title: string; desc: string; amount: number; color: string }[] = [
@@ -34,7 +37,8 @@ export function planLadderEvent(
   rand: () => number = Math.random
 ): { bossAfter: number | null; bonus: boolean; bonusLevel: boolean } {
   if (rand() >= tier.eventChance) return { bossAfter: null, bonus: false, bonusLevel: false };
-  const bossAfter = 1 + Math.floor(rand() * 2);
+  // 🧠 12/4 Jin(부산 퀴즈 흐름): 시작 퀴즈 → 1판 → 퀴즈 → 2판 → **중간보스·보너스** → 3판 → 마지막 퀴즈. 그래서 늘 2판 뒤.
+  const bossAfter = EVENT_AFTER_ROUND;
   if (tier.levelUpOnce && !hadBonusBefore) return { bossAfter, bonus: true, bonusLevel: true };
   // 🎁 10만원: 매 게임 보너스 스테이지 무조건 (중간보스 대신, 11/20 Jin)
   if (tier.bonusAlways) return { bossAfter, bonus: true, bonusLevel: false };

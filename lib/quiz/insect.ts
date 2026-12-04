@@ -1,8 +1,13 @@
 // 🧠 곤충 주제 퀴즈 (2026-12-04 Jin, 부산 "G7BB 퀴즈배틀"부터)
 //
-// 뼈대·주제 분리 원칙: 퀴즈 화면(app/quiz/entry-quiz.tsx)은 어느 주제에나 쓰고, **문제는 주제별 파일**에 둔다.
+// 뼈대·주제 분리 원칙: 퀴즈 화면(app/quiz/*)은 어느 주제에나 쓰고, **문제는 주제별 파일**에 둔다.
 // 공룡·어류… 버전을 만들면 lib/quiz/dino.ts 처럼 같은 모양으로 하나 더 만들면 된다.
 // ⚠️ 정답·설명은 Jin(또는 전문 선생님)이 검수한 것만 쓴다. 설명 문장(explain)은 Claude 초안 — Jin 확인 필요.
+//
+// 🔁 12/4 Jin: 게임 한 판 흐름에 퀴즈 3번 —
+//   ① 시작 퀴즈(처음 온 아이는 이름·설문 뒤, 다음 게임부터는 랭킹 도전 시작 때) · ② 1판 뒤 · ③ 3판 뒤 **마지막 퀴즈(어려움)**
+//   → 마지막 퀴즈를 맞추면 **한 판 더**. ①②는 QUIZ_EASY, ③은 QUIZ_HARD 에서 낸다 (같은 아이에게 되도록 안 겹치게).
+//   정답 자리는 1·2·3번에 고르게 나눴다 (Jin "정답이 한 번호에 몰리지 않게").
 
 export interface QuizQuestion {
   id: string;
@@ -16,7 +21,7 @@ export interface QuizQuestion {
   wrongNote?: Record<number, string>;
 }
 
-/** 🚪 처음 시작할 때 푸는 퀴즈 — "곤충을 조금이라도 아는지" 알아보기 (Jin 문항 그대로) */
+/** 🚪 Jin 이 낸 시작 문제 2개 ("곤충을 조금이라도 아는지" 알아보기, Jin 문항 그대로) */
 export const ENTRY_QUIZ: QuizQuestion[] = [
   {
     id: 'what-is-insect',
@@ -34,3 +39,149 @@ export const ENTRY_QUIZ: QuizQuestion[] = [
     explain: '사슴벌레는 집게 같은 큰 턱, 장수풍뎅이는 머리에 멋진 뿔이 있어! (둘 다 다리는 6개야)',
   },
 ];
+
+/** 🙂 기본 퀴즈 (시작 · 1판 뒤) — Jin 문제 2개 + 곤충·공룡 10개. 정답 1번 4개 · 2번 4개 · 3번 4개 */
+export const QUIZ_EASY: QuizQuestion[] = [
+  ...ENTRY_QUIZ,
+  {
+    id: 'legs-on-thorax',
+    question: '곤충의 다리 6개는 몸의 어디에 붙어 있을까?',
+    options: ['머리', '배', '가슴'],
+    answer: 2,
+    explain: '다리 6개는 전부 가슴에 붙어 있어! 날개도 가슴에 붙어 있지.',
+  },
+  {
+    id: 'butterfly-pupa',
+    question: '나비 애벌레는 어른 나비가 되기 전에 무엇이 될까?',
+    options: ['번데기', '올챙이', '다시 알'],
+    answer: 0,
+    explain: '알 → 애벌레 → 번데기 → 어른 나비! 번데기 안에서 몸이 완전히 바뀌어.',
+  },
+  {
+    id: 'rhino-horn',
+    question: '장수풍뎅이의 멋진 뿔은 누구에게 있을까?',
+    options: ['암컷에게만', '수컷에게만', '수컷·암컷 모두'],
+    answer: 1,
+    explain: '뿔은 수컷만 있어! 암컷은 뿔이 없고 몸이 더 둥글둥글해.',
+  },
+  {
+    id: 'firefly-light',
+    question: '반딧불이는 왜 반짝반짝 빛을 낼까?',
+    options: ['몸이 뜨거워서', '짝에게 신호를 보내려고', '전기를 먹어서'],
+    answer: 1,
+    explain: '반딧불이는 빛을 깜빡여서 짝을 찾아! 이 빛은 뜨겁지 않은 \'차가운 빛\'이야.',
+  },
+  {
+    id: 'dragonfly-eyes',
+    question: '잠자리의 커다란 눈은 무엇으로 되어 있을까?',
+    options: ['커다란 눈 1개', '투명한 껍데기만', '아주 작은 눈 수만 개가 모인 겹눈'],
+    answer: 2,
+    explain: '작은 눈이 수만 개나 모여 있어서 거의 모든 방향을 한꺼번에 볼 수 있어!',
+  },
+  {
+    id: 'cicada-underground',
+    question: '매미 애벌레는 어른 매미가 되기 전에 어디에서 오래 살까?',
+    options: ['물속', '땅속', '구름 위'],
+    answer: 1,
+    explain: '땅속에서 나무뿌리 즙을 먹으며 몇 년 동안 살다가 밖으로 나와 어른 매미가 돼!',
+  },
+  {
+    id: 'insects-first',
+    question: '곤충과 공룡, 누가 지구에 먼저 나타났을까?',
+    options: ['공룡', '둘이 같은 날', '곤충'],
+    answer: 2,
+    explain: '곤충은 약 4억 년 전, 공룡은 약 2억 3천만 년 전에 나타났어. 곤충이 대선배야!',
+  },
+  {
+    id: 'meganeura',
+    question: '공룡보다도 옛날에 살았던 큰 잠자리 \'메가네우라\'. 날개를 쫙 펴면 얼마나 컸을까?',
+    options: ['어른 팔 하나 길이쯤 (약 70cm)', '손가락만큼', '버스만큼'],
+    answer: 0,
+    explain: '지금 잠자리보다 훨씬 커서 날개를 펴면 70cm 정도였어. 아주 옛날(약 3억 년 전) 이야기야!',
+  },
+  {
+    id: 'birds-are-dinos',
+    question: '지금 살아 있는 동물 중에서 공룡의 후손은 누구일까?',
+    options: ['고양이', '새', '개구리'],
+    answer: 1,
+    explain: '과학자들은 새가 공룡에서 나왔다고 봐. 마당의 참새도 공룡의 먼 친척이야!',
+  },
+  {
+    id: 'triceratops-horns',
+    question: '\'트리케라톱스\'는 \'뿔이 ○개 있는 얼굴\'이라는 뜻이야. 뿔은 몇 개일까?',
+    options: ['3개', '1개', '10개'],
+    answer: 0,
+    explain: '눈 위에 긴 뿔 2개, 코 위에 짧은 뿔 1개, 그래서 3개야!',
+  },
+];
+
+/** 🔥 마지막 퀴즈 (3판 뒤, 맞추면 한 판 더) — 기본보다 조금 어렵게. 정답 1번 3개 · 2번 2개 · 3번 3개 */
+export const QUIZ_HARD: QuizQuestion[] = [
+  {
+    id: 'exoskeleton',
+    question: '곤충은 몸 안에 뼈가 없어. 그럼 무엇이 몸을 단단하게 지켜줄까?',
+    options: ['몸 안의 물주머니', '몸 밖의 단단한 껍데기 (외골격)', '보송보송한 털'],
+    answer: 1,
+    explain: '곤충은 몸 바깥의 단단한 껍데기(외골격)가 갑옷처럼 몸을 지켜줘! 그래서 자랄 때는 껍질을 벗는 \'허물벗기\'를 해.',
+  },
+  {
+    id: 'dragonfly-nymph',
+    question: '잠자리 애벌레(학배기)는 어디에서 살까?',
+    options: ['물속', '땅속', '나무 꼭대기'],
+    answer: 0,
+    explain: '잠자리 애벌레는 연못·개울 물속에서 살면서 작은 물속 동물을 잡아먹어. 다 자라면 물 밖으로 나와 날개를 펴!',
+  },
+  {
+    id: 'no-pupa',
+    question: '다음 중 번데기 시기가 없는 곤충은 누구일까?',
+    options: ['나비', '장수풍뎅이', '메뚜기'],
+    answer: 2,
+    explain: '메뚜기는 알 → 애벌레 → 어른으로 번데기 없이 자라 (안갖춘탈바꿈). 나비·장수풍뎅이는 번데기를 거쳐 (갖춘탈바꿈)!',
+  },
+  {
+    id: 'antenna-smell',
+    question: '곤충은 주로 어디로 냄새를 맡을까?',
+    options: ['다리', '날개', '더듬이'],
+    answer: 2,
+    explain: '곤충은 더듬이로 냄새를 맡아! 재미있게도 나비는 발로 맛을 볼 수 있어.',
+  },
+  {
+    id: 'bee-dance',
+    question: '꿀벌은 친구들에게 꽃이 있는 곳을 어떻게 알려줄까?',
+    options: ['노래를 불러서', '엉덩이를 흔드는 춤을 춰서', '땅에 지도를 그려서'],
+    answer: 1,
+    explain: '꿀벌은 엉덩이를 흔들며 8자 모양으로 춤을 춰서 꽃까지의 방향과 거리를 알려줘!',
+  },
+  {
+    id: 'archaeopteryx',
+    question: '아주 오래된 새로 유명한 \'시조새\'는 지금의 새와 뭐가 달랐을까?',
+    options: ['날개에 발톱이 있고 입에 이빨이 있었어', '다리가 6개였어', '물속에서만 살았어'],
+    answer: 0,
+    explain: '시조새는 깃털 달린 날개가 있었지만, 날개 끝에 발톱이 있고 입에 이빨이 있었어. 공룡과 새의 중간 모습이야!',
+  },
+  {
+    id: 'trex-fingers',
+    question: '티라노사우루스의 짧은 앞발에는 손가락이 몇 개 있었을까?',
+    options: ['10개', '5개', '2개'],
+    answer: 2,
+    explain: '티라노사우루스는 몸은 엄청 큰데 앞발은 짧고, 손가락이 2개뿐이었어!',
+  },
+  {
+    id: 'dino-extinction',
+    question: '커다란 공룡들이 사라진 까닭으로 많은 과학자가 꼽는 것은 뭘까?',
+    options: ['아주 큰 운석(소행성)이 지구에 부딪혀서', '사람들이 사냥해서', '공룡끼리 싸우다가'],
+    answer: 0,
+    explain: '약 6600만 년 전 아주 큰 운석이 지구에 부딪혀 날씨가 크게 바뀌었어. 사람은 그보다 훨씬 나중에 나타났어!',
+  },
+];
+
+/** 안 본 문제 중에서 하나 (다 봤으면 아무거나) */
+export function pickQuiz(pool: QuizQuestion[], seen: string[], rand: () => number = Math.random): QuizQuestion {
+  const fresh = pool.filter((q) => !seen.includes(q.id));
+  const from = fresh.length ? fresh : pool;
+  return from[Math.floor(rand() * from.length)];
+}
+
+export function findQuiz(id: string): QuizQuestion | undefined {
+  return [...QUIZ_EASY, ...QUIZ_HARD].find((q) => q.id === id);
+}

@@ -69,7 +69,8 @@ export const TIERS: Record<TierKey, Tier> = {
     emoji: '🎟️',
     games: 1,
     label: '3판',
-    eventChance: 0.15,
+    // 🧠 12/4 부산: 2판 뒤 중간보스·보너스 스테이지가 **늘** 나온다 (Jin 퀴즈 흐름). 인천 때는 15%.
+    eventChance: 1,
     card: 'normal',
     perks: ['3판 (1게임)', '앱에서 사용 불가능', '내 곤충 카드 제작'],
   },

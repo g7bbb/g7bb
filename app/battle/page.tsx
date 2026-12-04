@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { SEASON_FROM, inSeason } from '@/lib/event-config';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { ORIGIN_EFFECTS, MATCHUP_BONUS, weakTo } from '@/lib/origins';
-import { awardBadges, blockedMessage, canContinueNow, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
+import { awardBadges, blockedMessage, canContinueNow, finalQuizPending, ladderLimit, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
 import { BADGES, BadgeMilestone, badgePerks, countBadges, earnedBadges, heldBadges, milestonesCrossed, speciesBeatKey } from '@/lib/badges';
 import { BadgeSnapshot, loadBadgeSnapshot } from '@/lib/badge-state';
 import { PerkChips } from '@/app/badges/perk-chips';
@@ -45,6 +45,9 @@ import { BonusKey, bonusInfo, planLadderEvent, readBonus, rollBonus } from '@/li
 import { tierForPlayer } from '@/lib/tiers';
 import { LevelUpIntroPopup, LoseLevelPopup, levelTipSeen, levelUpUpsell, markLevelTipSeen } from '@/lib/levelup-tips';
 import BonusStage from './bonus-stage';
+import QuizPopup from '@/app/quiz/quiz-popup';
+import { QUIZ_EASY, QUIZ_HARD, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
+import { needStartQuiz, readQuizLog, saveQuizAnswer, seenQuizIds, type QuizLogEntry, type QuizStage } from '@/lib/quiz/record';
 import { RhythmGame, SapGame } from './chance-games';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
 
@@ -187,6 +190,11 @@ interface LadderState {
   bonus?: boolean;
   /** 🎁 보너스 상품이 무조건 레벨 1 업인지 (2만원 이상 첫 보너스) */
   bonusLevel?: boolean;
+  /** 🧠 퀴즈 흐름 (12/4 Jin) — lib/game-state.ts SavedLadder 와 같은 칸 */
+  quizFlow?: boolean;
+  quizMid?: boolean;
+  quizFinal?: 'right' | 'wrong';
+  extraRound?: boolean;
 }
 
 /** 배틀 화면에서 쓰는 효과음 — 시작 버튼을 누를 때 미리 받아둡니다 */
@@ -195,8 +203,14 @@ const BATTLE_SOUNDS: SoundName[] = [
   'spAttack', 'spDefense', 'spCommonAttack', 'spCommonDefense', 'dodge',
 ];
 
+/** 이번 게임 랭킹 도전 판을 다 쳤는지 (마지막 퀴즈를 맞추면 한 판 더 → ladderLimit) */
 function ladderFinished(ladder: LadderState): boolean {
-  return ladder.used >= LADDER_BATTLES || ladder.index >= ladder.targets.length;
+  return ladder.used >= ladderLimit(ladder) || ladder.index >= ladder.targets.length;
+}
+
+/** 🧠 판을 다 쳤고 마지막 퀴즈도 끝났는지 = 이번 게임 진짜 끝 (12/4 Jin) */
+function ladderOver(ladder: LadderState): boolean {
+  return ladderFinished(ladder) && !finalQuizPending(ladder);
 }
 
 type FightPhase = 'intro' | 'round' | 'chance' | 'final' | 'done';
@@ -265,6 +279,8 @@ export default function BattlePage() {
   // 🆙 레벨업 안내 (10/4 Jin) — 처음 한 번 팝업 / 졌을 때 팝업 (lib/levelup-tips.tsx)
   const [levelIntro, setLevelIntro] = useState(false);
   const [losePopup, setLosePopup] = useState(false);
+  // 🧠 퀴즈 창 (12/4 Jin: 시작 · 1판 뒤 · 3판 뒤 마지막 퀴즈) — 다 풀면 then 을 부른다
+  const [quizAsk, setQuizAsk] = useState<{ stage: QuizStage; q: QuizQuestion; intro: boolean } | null>(null);
   // 게임을 시작하면(claimSlot) player 가 바뀌는데, 배틀 함수 안에서는 옛 값이 보여서 최신 값을 따로 들고 있는다.
   const playerRef = useRef<Player | null>(null);
   useEffect(() => {
@@ -486,14 +502,16 @@ export default function BattlePage() {
     // 연습 게임은 랭킹 도전까지 끝났을 때만 '게임 끝' (10/3 Jin "연습만 하면 게임이 끝나버려" — 연습을 먼저 한 1만원 아이)
     const over = practiceRef.current
       ? !!playerRef.current && gameIsOver(playerRef.current)
-      : ladder ? ladderFinished(ladder) : false;
+      : ladder ? ladderOver(ladder) : false;
+    // 🧠 3판째(마지막 퀴즈가 남음)도 "레벨업이 필요해" 는 안 띄운다 — 곧 마지막 퀴즈가 뜬다
+    const lastRound = !practiceRef.current && !!ladder && ladderFinished(ladder);
     if (battle.winner === 'A') playSound('win');
     else if (battle.winner === 'B') {
       playSound('lose');
       // 😢 "레벨업이 필요해..ㅠ" (10/4 Jin) — 결과를 잠깐 본 뒤에.
       //    게임 마지막 판이면 안 띄운다 (곧 "이번 게임 업적" 화면이 떠서 두 번 눌러야 함 — 10/4 Jin "마지막 판은 빼줘")
       // 테두리가 반짝이게 됐으면 그게 더 기쁜 소식이라 "레벨업이 필요해" 는 안 띄운다
-      if (!over && !frameUpPending.current) window.setTimeout(() => setLosePopup(true), 900);
+      if (!over && !lastRound && !frameUpPending.current) window.setTimeout(() => setLosePopup(true), 900);
     }
     if (leveledUp) playSound('levelUp', (at += 1000));
     if (frameUpPending.current) {
@@ -501,20 +519,108 @@ export default function BattlePage() {
       frameUpPending.current = null;
       window.setTimeout(() => setFrameUp(up), at + 700);
     }
-    if (over) {
-      playSound('gameOver', at + 1300);
-      // ⏩ 2만원 이상이고 게임이 남았으면 로그아웃하지 않는다 → "다음 게임 바로 시작!" (10/4 Jin)
-      const p = playerRef.current;
-      const keepGoing = !!p && tierForPlayer(p).continuous && playStatus(p).canStartNew;
-      if (!keepGoing) markGameOver(); // 90초 뒤 자동 로그아웃 (부스 태블릿에 앞 아이가 남지 않게, app/session-guard.tsx)
-    }
+    if (over) finishGame(at);
+  }, [phase, battle, ladder, leveledUp]);
+
+  /** 🏁 이번 게임 끝 — 게임 끝 소리 · 자동 로그아웃 시계 · 이번 게임 업적 정리 (마지막 퀴즈를 틀렸을 때도 부름) */
+  function finishGame(at = 0) {
+    playSound('gameOver', at + 1300);
+    // ⏩ 2만원 이상이고 게임이 남았으면 로그아웃하지 않는다 → "다음 게임 바로 시작!" (10/4 Jin)
+    const p = playerRef.current;
+    const keepGoing = !!p && tierForPlayer(p).continuous && playStatus(p).canStartNew;
+    if (!keepGoing) markGameOver(); // 90초 뒤 자동 로그아웃 (부스 태블릿에 앞 아이가 남지 않게, app/session-guard.tsx)
     // 게임이 끝났으면 이번 게임에서 모은 업적을 하나씩 보여준다
-    if (over && (gameBadges.current.keys.length || gameBadges.current.milestones.length)) {
+    if (gameBadges.current.keys.length || gameBadges.current.milestones.length) {
       const got = { ...gameBadges.current, shown: 0 };
       gameBadges.current = { keys: [], milestones: [] };
       window.setTimeout(() => setRecap(got), at + 2600);
     }
-  }, [phase, battle, ladder, leveledUp]);
+  }
+
+  // ── 🧠 퀴즈 (12/4 Jin) ──────────────────────────────
+  // 퀴즈를 다 풀면 → (맞췄으면 레벨 +1 을 곧바로 화면 상태에 넣고) → 다음 그림에서 afterQuiz 효과가 이어서 진행한다.
+  // 이어서 할 일을 함수로 들고 있으면 옛 곤충 레벨을 본 채로 배틀이 시작돼, 배틀 저장이 퀴즈 레벨을 덮어쓴다.
+  function askQuiz(stage: QuizStage) {
+    const p = playerRef.current;
+    const q = pickQuiz(stage === 'final' ? QUIZ_HARD : QUIZ_EASY, seenQuizIds(p));
+    setLosePopup(false);
+    setQuizAsk({ stage, q, intro: readQuizLog(p).length === 0 && !(p?.survey as any)?.quiz?.entry });
+  }
+
+  /** 랭킹 도전 다음 판을 시작하기 전에 풀 퀴즈가 있으면 먼저 (시작 퀴즈 · 1판 뒤 퀴즈) */
+  function battleWithQuiz(run: LadderState) {
+    const p = playerRef.current;
+    if (run.quizFlow && p) {
+      if (run.used === 0 && needStartQuiz(p)) return askQuiz('start');
+      if (run.used === 1 && !run.quizMid) return askQuiz('mid');
+    }
+    startBattle(run.targets[run.index]);
+  }
+
+  /** 🔥 3판 뒤 마지막 퀴즈 — 맞추면 한 판 더, 틀리면 이번 게임 끝 */
+  function askFinalQuiz() {
+    const run = ladderRef.current;
+    if (!run || !playerRef.current || !finalQuizPending(run) || quizAsk) return;
+    askQuiz('final');
+  }
+
+  /** 퀴즈 창에서 답을 고르고 버튼을 눌렀을 때 */
+  function onQuizDone(e: QuizLogEntry) {
+    setQuizAsk(null);
+    // 🆙 맞추면 레벨 +1 (12/4 Jin) — 화면 상태를 먼저 바꾸고(곧 시작할 배틀이 새 레벨을 보게) 저장은 뒤에서
+    if (e.correct && myInsect) {
+      const gain = addXp(myInsect.level, myInsect.xp, 1);
+      setMyInsect({ ...myInsect, xp: gain.xp, level: gain.level });
+      void supabase.from('insects').update({ xp: gain.xp, level: gain.level }).eq('id', myInsect.id);
+    }
+    setAfterQuiz({ ...e, leveled: e.correct ? true : undefined });
+  }
+
+  const [afterQuiz, setAfterQuiz] = useState<QuizLogEntry | null>(null);
+  useEffect(() => {
+    if (!afterQuiz) return;
+    const e = afterQuiz;
+    setAfterQuiz(null);
+    const p = playerRef.current;
+    const cur = ladderRef.current;
+    if (!p || !cur) return;
+    let next: LadderState = cur;
+    if (e.stage === 'mid') next = { ...cur, quizMid: true };
+    if (e.stage === 'final') {
+      next = { ...cur, quizFinal: e.correct ? 'right' : 'wrong', extraRound: e.correct };
+      // 1위까지 다 이겼으면 한 판 더는 꼭대기 상대와 한 번 더
+      if (e.correct && next.index >= next.targets.length && next.targets.length) {
+        next = { ...next, targets: [...next.targets, next.targets[next.targets.length - 1]] };
+      }
+    }
+    if (next !== cur) {
+      ladderRef.current = next;
+      setLadder(next);
+    }
+    // 같은 줄(survey)을 고치는 저장 두 개라 차례로 (동시에 하면 하나가 지워질 수 있음)
+    void (async () => {
+      const a = await saveQuizAnswer(p.id, e);
+      const b = next !== cur ? await saveLadderRun(p.id, next as SavedLadder) : null;
+      const np = b ?? a;
+      if (np) setPlayer(np);
+    })();
+    if (e.stage === 'final' && !e.correct) {
+      finishGame(0);
+      return;
+    }
+    unlockAudio(BATTLE_SOUNDS);
+    startBattle(next.targets[next.index]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [afterQuiz]);
+
+  // 3판이 끝나 결과를 잠깐 보면 마지막 퀴즈가 저절로 뜬다 (다른 축하 창이 떠 있으면 닫힌 뒤에)
+  const finalDue = phase === 'done' && !!ladder && !practiceRef.current && finalQuizPending(ladder) && !bossRef.current;
+  useEffect(() => {
+    if (!finalDue || quizAsk || frameUp || bonusOpen || bossAlert) return;
+    const id = window.setTimeout(() => askFinalQuiz(), 2200);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalDue, quizAsk, frameUp, bonusOpen, bossAlert]);
 
   // 🛟 준비 화면에서 더 할 수 있는 게 없으면(게임 다 씀 · 30분 대기) 자동 로그아웃 시계를 켠다 (10/3 Jin "로그아웃이 안 돼")
   useEffect(() => {
@@ -1308,7 +1414,12 @@ export default function BattlePage() {
       };
       ladderRef.current = run;
       setLadder(run);
-      startBattle(targets[index]);
+      // 🧠 마지막 퀴즈를 안 풀고 나갔으면 퀴즈부터, 아니면 (1판 뒤 퀴즈가 남았으면 퀴즈 →) 배틀
+      if (finalQuizPending(run)) {
+        askFinalQuiz();
+        return;
+      }
+      battleWithQuiz(run);
       return;
     }
 
@@ -1318,9 +1429,12 @@ export default function BattlePage() {
     //    참가권마다 확률이 다르다 (10/4 Jin: 1.5만원 15% · 2만원 이상 무조건 + 첫 보너스는 레벨 1 업) — lib/bonus-stage.ts
     const hadBonus = readGameState(player).sessions.some((s) => s.ladderRun?.bonus);
     const { bossAfter, bonus, bonusLevel } = planLadderEvent(tierForPlayer(player), hadBonus);
-    const run: LadderState = { targets, index: 0, used: 0, log: [], bossAfter, bossDone: false, bonus, bonusLevel };
+    // 🧠 quizFlow: 시작 퀴즈 → 1판 → 퀴즈 → 2판 → 보스·보너스 → 3판 → 마지막 퀴즈(맞추면 한 판 더) (12/4 Jin)
+    const run: LadderState = { targets, index: 0, used: 0, log: [], bossAfter, bossDone: false, bonus, bonusLevel, quizFlow: true };
     try {
-      setPlayer(await claimSlot(player.id, 'ladder', run as SavedLadder));
+      const claimed = await claimSlot(player.id, 'ladder', run as SavedLadder);
+      playerRef.current = claimed; // 시작 퀴즈를 낼지 이 게임 수로 본다
+      setPlayer(claimed);
       clearGameOver(); // 더 하는 중이니 자동 로그아웃 시계를 멈춘다
     } catch (err: any) {
       setError(err.message || '지금은 랭킹 도전을 할 수 없어.');
@@ -1331,7 +1445,7 @@ export default function BattlePage() {
     // 상대가 3명보다 적으면 있는 만큼만 도전합니다. (행사 초반에는 참가자가 몇 명 없습니다.)
     ladderRef.current = run;
     setLadder(run);
-    startBattle(targets[0]);
+    battleWithQuiz(run);
   }
 
   /** 랭커와 연습 게임 — 게임당 1판, 기록은 안 남습니다 (Jin 요청 2026-10-01). */
@@ -1359,12 +1473,13 @@ export default function BattlePage() {
 
   function nextLadderBattle() {
     if (!ladder || ladderFinished(ladder)) return;
-    unlockAudio();
+    unlockAudio(BATTLE_SOUNDS);
     bossRef.current = false;
     setBossAlert(false);
     // 여기서 화면을 비우면 상대 그림을 받아오는 동안 준비 화면이 한 번 번쩍입니다.
     // 결과 카드를 띄워둔 채로 다음 상대를 불러오고, 연출은 runFight 가 알아서 초기화합니다.
-    startBattle(ladder.targets[ladder.index]);
+    // 🧠 1판 뒤면 쉬어가는 퀴즈 먼저 (12/4 Jin)
+    battleWithQuiz(ladderRef.current ?? ladder);
   }
 
   /** 🎁 보너스 스테이지 상자를 열었을 때 — 상품 하나를 무작위로 주고 바로 저장 (판 수에 안 셈) */
@@ -1549,11 +1664,11 @@ export default function BattlePage() {
             {/* 10/3 Jin: "총 3판인지 잘 모르는 것 같아" → 몇 판째 · 남은 판을 크게 */}
             <span className="flex items-center gap-2 shrink-0">
               <span className="text-base font-black text-amber-300 whitespace-nowrap">
-                ⚔️ {Math.min(phase === 'done' ? ladder.used : ladder.used + 1, LADDER_BATTLES)}판째
-                <span className="text-xs font-bold text-slate-400"> / 총 {LADDER_BATTLES}판</span>
+                ⚔️ {Math.min(phase === 'done' ? ladder.used : ladder.used + 1, ladderLimit(ladder))}판째
+                <span className="text-xs font-bold text-slate-400"> / 총 {ladderLimit(ladder)}판</span>
               </span>
               <span className="flex gap-1">
-                {Array.from({ length: LADDER_BATTLES }, (_, i) => (
+                {Array.from({ length: ladderLimit(ladder) }, (_, i) => (
                   <span
                     key={i}
                     className={`w-3 h-3 rounded-full ${i < (phase === 'done' ? ladder.used : ladder.used + 1) ? 'bg-amber-300' : 'bg-slate-600'}`}
@@ -1836,16 +1951,22 @@ export default function BattlePage() {
                   ))}
                 </ol>
 
-                {ladderFinished(ladder) ? (
+                {finalQuizPending(ladder) ? (
+                  <p className="text-xl font-black text-orange-300 mt-1" style={{ wordBreak: 'keep-all' }}>
+                    🔥 {LADDER_BATTLES}판 끝! 마지막 퀴즈를 맞추면 한 판 더!
+                  </p>
+                ) : ladderFinished(ladder) ? (
                   <p className="text-sm font-bold text-amber-300 mt-1">
-                    {ladder.index >= ladder.targets.length
+                    {ladder.extraRound
+                      ? `🎁 보너스 한 판까지 끝! 총 ${ladderLimit(ladder)}판 다 했어`
+                      : ladder.index >= ladder.targets.length
                       ? '👑 전부 이겼다! 최고 기록이야'
                       : `🏁 도전 끝! ${LADDER_BATTLES}판 다 했어`}
                   </p>
                 ) : (
                   <>
                   <p className="text-xl font-black text-amber-300 mt-1">
-                    🎯 남은 판: {LADDER_BATTLES - ladder.used}판! <span className="text-sm text-slate-400">(총 {LADDER_BATTLES}판)</span>
+                    🎯 남은 판: {ladderLimit(ladder) - ladder.used}판! <span className="text-sm text-slate-400">(총 {ladderLimit(ladder)}판)</span>
                   </p>
                   <p className="text-sm text-slate-300">
                     {bossRef.current
@@ -1860,7 +1981,7 @@ export default function BattlePage() {
             )}
 
             {/* ⏩ 2만원 이상: 3판이 끝났고 게임이 남았으면 바로 다음 게임 (10/4 Jin "연달아 다 할 수 있게") */}
-            {ladder && ladderFinished(ladder) && !bossDue && !practiceRef.current && player &&
+            {ladder && ladderOver(ladder) && !bossDue && !practiceRef.current && player &&
               tierForPlayer(player).continuous && playStatus(player, now).canStartNew && (
               <button
                 onClick={() => router.push('/next-game')}
@@ -1875,7 +1996,7 @@ export default function BattlePage() {
             )}
             {/* 🎯 랭킹 도전 3판이 끝나면 연습 1판을 눈에 띄게 (10/3 Jin: "3만원 이상도 연습 1판, 자기가 고르는 곤충이랑")
                 연습은 모든 참가권에 게임마다 1판씩 있다. 전에는 준비 화면 아래 접힌 글자라 다들 몰랐다. */}
-            {ladder && ladderFinished(ladder) && !bossDue && player && playStatus(player, now).canPractice && (
+            {ladder && ladderOver(ladder) && !bossDue && player && playStatus(player, now).canPractice && (
               <button
                 onClick={() => {
                   backToSetup();
@@ -1904,6 +2025,14 @@ export default function BattlePage() {
                 >
                   ⚠️ 뭔가 다가온다…
                 </button>
+              ) : ladder && finalQuizPending(ladder) && !practiceRef.current ? (
+                <button
+                  onClick={askFinalQuiz}
+                  className="flex-1 btn-sparkle relative overflow-hidden text-slate-900 font-black py-3 rounded-xl"
+                  style={{ wordBreak: 'keep-all' }}
+                >
+                  🔥 마지막 퀴즈 도전!
+                </button>
               ) : ladder && !ladderFinished(ladder) ? (
                 <button
                   onClick={nextLadderBattle}
@@ -1928,7 +2057,7 @@ export default function BattlePage() {
               </button>
             </div>
             {/* 🏁 게임(랭킹 도전 3판 · 연습)이 끝나면 내 카드 · 승리 팁도 (10/4 Jin) */}
-            {(ladder ? ladderFinished(ladder) && !bossDue : true) && (
+            {(ladder ? ladderOver(ladder) && !bossDue : true) && (
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => router.push('/card')} className="bg-slate-700 font-bold py-3 rounded-xl">
                   🃏 내 카드
@@ -1943,6 +2072,9 @@ export default function BattlePage() {
 
         {/* 🎁 보너스 스테이지 (lib/bonus-stage.ts) */}
         {bonusOpen && <BonusStage onClaim={claimBonus} onClose={() => setBonusOpen(false)} />}
+
+        {/* 🧠 퀴즈 (12/4 Jin) */}
+        {quizAsk && <QuizPopup key={quizAsk.q.id + quizAsk.stage} question={quizAsk.q} stage={quizAsk.stage} intro={quizAsk.intro} onDone={onQuizDone} />}
 
         {/* 🎯 연습했던 상대를 만났을 때 (10/4 Jin) — 누르는 것을 막지 않게 pointer-events 없음 */}
         {practiceToast && phase !== 'done' && typeof document !== 'undefined' &&
@@ -1972,7 +2104,7 @@ export default function BattlePage() {
         )}
 
         {/* 😢 졌을 때 "레벨업이 필요해..ㅠ" (10/4 Jin) */}
-        {losePopup && phase === 'done' && !bossDue && <LoseLevelPopup upsell={levelUpUpsell(player)} onClose={() => setLosePopup(false)} />}
+        {losePopup && phase === 'done' && !bossDue && !quizAsk && <LoseLevelPopup upsell={levelUpUpsell(player)} onClose={() => setLosePopup(false)} />}
 
         {/* 👹 중간보스 경고 (lib/bots.ts) */}
         {bossAlert && bossDue && !ladder?.bonus && myInsect && typeof document !== 'undefined' &&
@@ -2013,10 +2145,12 @@ export default function BattlePage() {
   const status = player ? playStatus(player, now) : null;
   // 🛟 중간에 나갔다 온 랭킹 도전 (남은 판이 있으면 이어서)
   const resume = ladderToResume(player);
-  const resumeLeft = resume ? LADDER_BATTLES - resume.used : 0;
+  const resumeLeft = resume ? Math.max(0, ladderLimit(resume) - resume.used) : 0;
 
   return (
     <main className="max-w-md mx-auto min-h-screen flex flex-col gap-6 px-6 py-10">
+      {/* 🧠 랭킹 도전을 누르자마자 뜨는 시작 퀴즈 · 이어하기의 마지막 퀴즈는 이 화면 위에 뜬다 */}
+      {quizAsk && <QuizPopup key={quizAsk.q.id + quizAsk.stage} question={quizAsk.q} stage={quizAsk.stage} intro={quizAsk.intro} onDone={onQuizDone} />}
       <h1 className="text-2xl font-bold text-center"><BrandMark size={32} className="mr-2 -mt-1" />G7BB 배틀</h1>
 
       {/* 뱃지 버프 (2026-10-01 Jin) — 몇 개 모았고 지금 어떤 버프를 받는지 */}
@@ -2130,7 +2264,11 @@ export default function BattlePage() {
         <div>
           <p className="font-bold text-emerald-300">🏆 랭킹 도전</p>
           <p className="mt-1 text-xl font-black text-amber-300" style={{ wordBreak: 'keep-all' }}>
-            {resume ? `🔁 이어서 하자! 남은 판: ${resumeLeft}판` : `⚔️ 이번 게임은 ${LADDER_BATTLES}판 할 수 있어!`}
+            {resume && finalQuizPending(resume)
+              ? '🔥 마지막 퀴즈가 남았어! 맞추면 한 판 더!'
+              : resume
+                ? `🔁 이어서 하자! 남은 판: ${resumeLeft}판`
+                : `⚔️ 이번 게임은 ${LADDER_BATTLES}판 + 퀴즈를 맞추면 한 판 더!`}
           </p>
           <p className="text-sm text-amber-200 mt-1" style={{ wordBreak: 'keep-all' }}>
             {myBestRank === 1

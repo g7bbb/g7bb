@@ -52,6 +52,25 @@ export interface SavedLadder {
   bonus?: boolean;
   /** 보너스 스테이지 상품을 무조건 "레벨 1 업" 으로 (2만원 이상 첫 보너스, lib/bonus-stage.ts planLadderEvent) */
   bonusLevel?: boolean;
+  /**
+   * 🧠 퀴즈 흐름으로 시작한 게임인지 (12/4 Jin, 부산부터). true 면:
+   * 1판 뒤 쉬어가는 퀴즈(quizMid) · 3판 뒤 마지막 퀴즈(quizFinal) — 마지막 퀴즈를 맞추면 extraRound = 한 판 더.
+   * 이 칸이 없는 옛 기록은 예전처럼 3판에서 끝.
+   */
+  quizFlow?: boolean;
+  quizMid?: boolean;
+  quizFinal?: 'right' | 'wrong';
+  extraRound?: boolean;
+}
+
+/** 이 게임의 랭킹 도전 판 수 (마지막 퀴즈를 맞추면 한 판 더) */
+export function ladderLimit(run: Pick<SavedLadder, 'extraRound'> | null | undefined): number {
+  return ROUNDS_PER_GAME + (run?.extraRound ? 1 : 0);
+}
+
+/** 3판을 다 했는데 마지막 퀴즈를 아직 안 풀었는지 */
+export function finalQuizPending(run: Pick<SavedLadder, 'quizFlow' | 'quizFinal' | 'used'> | null | undefined): boolean {
+  return !!run?.quizFlow && run.used >= ROUNDS_PER_GAME && !run.quizFinal;
 }
 
 /** 랭킹 도전 한 게임의 판 수 */
@@ -62,7 +81,8 @@ export function ladderComplete(s: PlaySession | undefined): boolean {
   if (!s?.ladder) return false;
   const run = s.ladderRun;
   if (!run) return true;
-  return run.used >= LADDER_ROUNDS || (run.targets.length > 0 && run.index >= run.targets.length);
+  if (finalQuizPending(run)) return false; // 🧠 마지막 퀴즈가 남았으면 아직 (다시 오면 퀴즈부터)
+  return run.used >= ladderLimit(run) || (run.targets.length > 0 && run.index >= run.targets.length);
 }
 
 /** 이어서 할 랭킹 도전 (시작했는데 아직 판이 남은 것) */
