@@ -49,6 +49,13 @@ import { isTestTicket } from '@/lib/ticket';
 const MAX_ATTEMPTS = 3;
 
 /** 만들어진 곤충 이미지 한 장. 여러 번 만들면 전부 남겨두고 아이가 고르게 합니다. */
+/**
+ * ✨ 특별 진화 칸 (큰턱·날개·다리·더듬이·발톱 개수) — 12/4 Jin: "아예 없애고 바로 신체 부위 강화로" → 화면에서 뺐다.
+ * 새 곤충은 진화 없음(그 종의 정상 개수)으로 저장된다. 옛 곤충의 진화 기록·능력치는 그대로(lib/mutations.ts).
+ * 다시 보이려면 true 로.
+ */
+const SHOW_MUTATIONS = false;
+
 interface Attempt {
   image: string;
   mime: string;
@@ -143,7 +150,7 @@ export default function UploadPage() {
       const d = readDraft<UploadDraft>(`upload:${p.ticket_code}`);
       if (d) {
         if (typeof d.species === 'string') setSpecies(d.species);
-        if (d.mutations) setMutations(d.mutations);
+        if (d.mutations && SHOW_MUTATIONS) setMutations(d.mutations);
         if (typeof d.customSpecies === 'string') setCustomSpecies(d.customSpecies);
         if (typeof d.customLook === 'string') setCustomLook(d.customLook);
         if (typeof d.customScene === 'string') setCustomScene(d.customScene);
@@ -656,6 +663,7 @@ export default function UploadPage() {
             <AgeExplain ageStage={ageStage} />
           </div>
 
+          {SHOW_MUTATIONS && (
           <div>
             {/* 아이가 상상으로 더 그린 부위를 그대로 살리되, 얻는 만큼 잃게 합니다. */}
             <p className="text-sm text-slate-400 mb-1">✨ 특별 진화</p>
@@ -699,6 +707,7 @@ export default function UploadPage() {
               </p>
             )}
           </div>
+          )}
 
           <div className="flex flex-col gap-3">
             <p className="text-sm text-slate-400">신체 부위 강화 (1~5점)</p>

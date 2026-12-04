@@ -76,6 +76,8 @@ export interface SurveyAnswersRecord {
   favoriteInsect?: string;
   wantsCollecting?: string;
   wantsGame?: string;
+  /** 🧠 퀴즈 기록 (12/4 부산부터) — entry = 처음 시작할 때 푼 퀴즈 (app/quiz/entry-quiz.tsx) */
+  quiz?: { entry?: { answers: Record<string, number>; correct: number; total: number; at: string } };
 }
 
 // 특별 진화 개수. lib/mutations.ts 와 순환 참조가 생기지 않도록 여기에 형태만 적어둡니다.

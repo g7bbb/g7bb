@@ -34,6 +34,8 @@ export interface BadgeDef {
   paid?: boolean;
   /** 🎊 N번째 손님 뱃지 — 운으로 받는 것이라 개수에는 안 센다 (10/3 Jin) */
   lucky?: boolean;
+  /** 🗄️ 이제는 받을 수 없게 된 뱃지 — 예전에 받은 아이에게만 보이고 개수에는 안 센다 (12/4 특별 진화 칸을 뺌) */
+  retired?: boolean;
 }
 
 export const BADGES: BadgeDef[] = [
@@ -65,7 +67,7 @@ export const BADGES: BadgeDef[] = [
   { key: 'level5', emoji: '🌈', name: '레벨 5', how: '곤충 레벨 5 되기' },
   { key: 'collector2', emoji: '🎨', name: '곤충 수집가', how: '곤충 2마리 만들기' },
   { key: 'collector3', emoji: '🖼️', name: '곤충 박사', how: '곤충 3마리 만들기' },
-  { key: 'evolved', emoji: '🧬', name: '상상 진화', how: '특별 진화(턱·날개·다리·더듬이·발톱 더 그리기) 하기' },
+  { key: 'evolved', emoji: '🧬', name: '상상 진화', how: '특별 진화(턱·날개·다리·더듬이·발톱 더 그리기) 하기', retired: true },
   { key: 'mySpecies', emoji: '🔍', name: '나만의 곤충', how: '목록에 없는 곤충을 직접 적어서 만들기' },
   { key: 'heart1', emoji: '💖', name: '첫 하트', how: '친구에게 하트 받기' },
   { key: 'heart10', emoji: '💘', name: '인기 곤충', how: '하트 10개 받기' },
@@ -97,7 +99,7 @@ export function speciesBeatKey(species: string | null | undefined): string {
 }
 
 /** 개수에 세는 뱃지 (참가권 뱃지 빼고) */
-export const COUNTED_BADGES = BADGES.filter((b) => !b.paid && !b.lucky);
+export const COUNTED_BADGES = BADGES.filter((b) => !b.paid && !b.lucky && !b.retired);
 export const COUNTED_TOTAL = COUNTED_BADGES.length;
 
 export function countBadges(earned: Set<string>): number {
@@ -233,7 +235,7 @@ function splitByCap(f: BadgeFacts): { shown: Set<string>; held: Set<string> } {
   let n = 0;
   for (const b of BADGES) {
     if (!all.has(b.key)) continue;
-    if (b.paid || b.lucky) {
+    if (b.paid || b.lucky || b.retired) {
       shown.add(b.key);
     } else if (n < cap) {
       shown.add(b.key);

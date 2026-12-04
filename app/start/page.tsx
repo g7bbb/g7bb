@@ -18,6 +18,8 @@ import Returning from './returning';
 import { loadTournament } from '@/lib/tournament';
 import QrScanner from './qr-scanner';
 import { adoptFriendLinks, isPending } from '@/lib/game-state';
+import EntryQuiz, { type EntryQuizResult } from '@/app/quiz/entry-quiz';
+import { ENTRY_QUIZ } from '@/lib/quiz/insect';
 import { tierForPlayer } from '@/lib/tiers';
 import {
   COLLECTING_OPTIONS,
@@ -49,6 +51,8 @@ function StartInner() {
   const [error, setError] = useState('');
   // QR 번호가 이미 등록된 아이면, 설문을 다시 받지 않고 바로 이어서 하게 합니다.
   const [returning, setReturning] = useState<Player | null>(null);
+  // 🧠 시작 퀴즈 (12/4 Jin) — 처음 온 아이는 이름 쓰기 전에, 다시 온 아이는 아직 안 풀었으면 다시 온 화면 전에
+  const [quiz, setQuiz] = useState<EntryQuizResult | null>(null);
   // ⚔️ (체험용) 토너먼트 중이고 이 아이가 선수면 QR 로 들어오자마자 대결장(/duel)으로 (11/25 Jin)
   const [duelCheck, setDuelCheck] = useState<'checking' | 'no'>('checking');
   useEffect(() => {
@@ -268,6 +272,7 @@ function friendlyError(message?: string): string {
     const survey = {
       favoriteInsect: favoriteAnswer,
       wantsCollecting: collecting,
+      ...(quiz ? { quiz: { entry: quiz } } : {}),
     };
 
     // 직원이 금액을 먼저 올려둔 번호면 새로 만들지 않고 **그 자리를 채웁니다** (금액 기록을 지키려고).
@@ -336,8 +341,32 @@ function friendlyError(message?: string): string {
     // ⚔️ 토너먼트 확인 중 (잠깐) — 선수면 바로 대결장으로
     if (duelCheck === 'checking') return <main className="min-h-screen flex items-center justify-center text-slate-400">불러오는 중…</main>;
   }
+  // 🧠 다시 온 아이인데 시작 퀴즈를 아직 안 풀었으면(인천·대전 때 온 아이) 먼저 풀고 → 기록 → 다시 온 화면
+  if (returning && !quiz && !(returning.survey as any)?.quiz?.entry) {
+    return (
+      <EntryQuiz
+        questions={ENTRY_QUIZ}
+        who={returning.display_name}
+        onDone={async (r) => {
+          setQuiz(r);
+          const survey = { ...((returning.survey as any) ?? {}), quiz: { ...((returning.survey as any)?.quiz ?? {}), entry: r } };
+          // 다시 온 화면이 이 아이 정보로 게임 기록을 저장하므로 퀴즈가 들어간 것으로 바꿔 넘긴다 (안 그러면 덮어써져 사라짐)
+          setReturning({ ...returning, survey } as Player);
+          try {
+            await supabase.from('players').update({ survey }).eq('id', returning.id);
+          } catch {
+            // 퀴즈 기록이 안 돼도 게임은 그대로
+          }
+        }}
+      />
+    );
+  }
   if (returning) {
     return <Returning player={returning} onNotMe={() => setReturning(null)} />;
+  }
+  // 🧠 처음 온 아이: 종이 확인이 끝나면 이름·설문 전에 시작 퀴즈
+  if (pinOk && !checking && !quiz) {
+    return <EntryQuiz questions={ENTRY_QUIZ} onDone={setQuiz} />;
   }
 
   return (
@@ -354,7 +383,7 @@ function friendlyError(message?: string): string {
       <header className="text-center">
         <BrandLogo size={120} />
         <h1 className="mt-3 text-2xl font-bold">{GAME_TITLE}</h1>
-        <p className="mt-2 text-sm text-slate-400">{pinOk ? '질문 3개만 답하면 바로 시작해!' : '그림을 다 그렸으면 시작!'}</p>
+        <p className="mt-2 text-sm text-slate-400">{pinOk ? (quiz ? `퀴즈 ${quiz.correct}/${quiz.total} 맞혔어! 질문 3개만 답하면 바로 시작해!` : '질문 3개만 답하면 바로 시작해!') : '그림을 다 그렸으면 시작!'}</p>
       </header>
 
       {/* 🎫 들어오는 길 (2026-10-02 Jin): **그림 먼저 → 종이 QR 찍기 → 능력 고르기 → 그림 촬영.**

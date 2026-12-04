@@ -121,7 +121,7 @@ export default function BadgesPage() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            {BADGES.map((badge) => (
+            {BADGES.filter((badge) => !badge.retired || earned.has(badge.key)).map((badge) => (
               <BadgeTile key={badge.key} badge={badge} earned={earned.has(badge.key)} held={held.has(badge.key)} ev={ev} />
             ))}
           </div>
