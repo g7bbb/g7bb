@@ -972,3 +972,27 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .quiz-right-pop.aura-gold, .quiz-right-pop.aura-diamond, .quiz-right-box.animate-pop { animation: none; }
 }
+
+/* 🌳 수액 연타 — 나무 줄기 화면 (12/4 Jin, app/battle/chance-games.tsx SAP_LOOK 'tree') */
+.sap-glow {
+  transform: translate(-50%, -15%);
+  border-radius: 45% 45% 50% 50% / 30% 30% 70% 70%;
+  background: radial-gradient(ellipse at 50% 25%, rgba(254, 243, 199, 0.95) 0%, rgba(251, 191, 36, 0.9) 22%, rgba(217, 119, 6, 0.75) 55%, rgba(146, 64, 14, 0) 100%);
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
+}
+.sap-drip {
+  width: 12px;
+  height: 17px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: radial-gradient(circle at 35% 30%, #fef9c3, #f59e0b 55%, #b45309);
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.9);
+  animation: sap-drip 0.9s ease-in forwards;
+}
+@keyframes sap-drip {
+  0% { transform: translateY(0) scale(0.4); opacity: 0; }
+  15% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(150px) scale(0.9, 1.4); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sap-drip { animation: none; opacity: 0; }
+}

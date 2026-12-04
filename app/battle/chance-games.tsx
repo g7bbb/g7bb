@@ -166,7 +166,17 @@ export function RhythmGame({ emoji, onDone }: { emoji: string; onDone: (tier: Ti
 }
 
 // ── 🍯 수액 연타 ───────────────────────────────────────────
-export function SapGame({ attack, onDone }: { attack: boolean; onDone: (tier: TimingTier | null) => void }) {
+/**
+ * 누르는 자리 그림 (12/4 Jin "꿀단지도 좋지만 나무에서 수액이 나오는 화면이 좋겠어") —
+ * 'tree' = 참나무 줄기 사진(public/minigame/sap-tree.jpg, Jin 사진 위아래 뒤집음) 위로 누를수록 금빛 수액이 차오르고 흘러내림 · 'honey' = 원래 꿀단지.
+ * ⚠️ 지금 사진은 Jin 이 "다른 걸로 줄게" 한 임시 사진 — 바꿀 땐 파일만 갈아끼우고, 상처 자리가 다르면 SAP_WOUND 만.
+ */
+export type SapLook = 'tree' | 'honey';
+export const SAP_LOOK: SapLook = 'honey'; // 12/4 Jin 이 고르기 전까지 꿀단지 (나무는 미리보기만)
+/** 사진에서 수액이 나오는 자리 (가로·세로 %) */
+const SAP_WOUND = { x: 50, y: 22 };
+
+export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; onDone: (tier: TimingTier | null) => void; look?: SapLook }) {
   const [phase, setPhase] = useState<'ready' | 'go' | 'end'>('ready');
   const [taps, setTaps] = useState(0);
   const tapsRef = useRef(0);
@@ -223,6 +233,54 @@ export function SapGame({ attack, onDone }: { attack: boolean; onDone: (tier: Ti
         </div>
       </div>
 
+      {look === 'tree' ? (
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            press();
+          }}
+          className="relative mx-auto mt-3 block h-52 w-52 touch-manipulation"
+          aria-label="수액 연타"
+        >
+          {/* 🌳 나무 줄기 — 누를 때마다 톡 튐 */}
+          <span
+            key={taps}
+            className={`absolute inset-0 overflow-hidden rounded-[2rem] border-4 border-amber-500/80 bg-cover bg-center shadow-[0_0_32px_rgba(245,158,11,0.55)] ${
+              taps > 0 ? 'sap-bump' : 'animate-pulse'
+            }`}
+            style={{ backgroundImage: 'url(/minigame/sap-tree.jpg)' }}
+          />
+          <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]">
+            {/* 🍯 상처에서 번지는 수액 — 누를수록 커지고 진해짐 */}
+            <span
+              className="sap-glow absolute rounded-[50%] transition-all duration-150"
+              style={{
+                left: `${SAP_WOUND.x}%`,
+                top: `${SAP_WOUND.y}%`,
+                width: `${24 + power * 30}%`,
+                height: `${14 + power * 58}%`,
+                opacity: 0.4 + power * 0.5,
+              }}
+            />
+            {/* 💧 흘러내리는 수액 방울 (최근 4번 누른 만큼) */}
+            {[taps, taps - 1, taps - 2, taps - 3]
+              .filter((n) => n > 0)
+              .map((n) => (
+                <span
+                  key={n}
+                  className="sap-drip absolute rounded-full"
+                  style={{ left: `${SAP_WOUND.x - 14 + ((n * 37) % 28)}%`, top: `${SAP_WOUND.y + 6}%` }}
+                />
+              ))}
+          </span>
+          {phase === 'go' && (
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-slate-950/85 px-3 py-0.5 text-2xl font-black text-white tabular-nums">
+              {taps}
+            </span>
+          )}
+        </button>
+      ) : (
       <button
         type="button"
         onPointerDown={(e) => {
@@ -245,10 +303,11 @@ export function SapGame({ attack, onDone }: { attack: boolean; onDone: (tier: Ti
           </span>
         )}
       </button>
+      )}
 
       <p className="mt-2 text-center text-base font-black">
         {phase === 'ready' ? (
-          <span className="text-slate-200 animate-pulse">준비… 🍯</span>
+          <span className="text-slate-200 animate-pulse">준비… {look === 'tree' ? '🌳' : '🍯'}</span>
         ) : phase === 'go' ? (
           <span className="text-amber-300">마구마구 눌러!!</span>
         ) : (
