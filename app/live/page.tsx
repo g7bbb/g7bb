@@ -8,6 +8,7 @@ import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
 import { useWakeLock } from '@/lib/wake-lock';
 import { EVENT_LIVE } from '@/lib/event-mode';
+import PostcardPop from './postcard-pop';
 import { BrandMark } from '@/app/brand-logo';
 import { GAME_TITLE } from '@/lib/brand';
 import { CURRENT_EVENT } from '@/lib/event-config';
@@ -297,6 +298,8 @@ export default function LivePage() {
         <TransformShow pairs={SHOW_PAIRS} onDone={() => setShowing(false)} />
       )}
       {spot !== null && rows[spot] && <SpotCard row={rows[spot]} rank={spot} image={images.get(rows[spot].insect_id)} />}
+      {/* 📸 오늘 찍은 곤충 엽서를 가끔 크게 (12/4 Jin) — 촬영 노트북에서 띄웠을 때만 (기기 안 엽서, 데이터 0) */}
+      <PostcardPop busy={showing || spot !== null} />
 
       <p className="shrink-0 text-center text-slate-400 font-bold">🐛 종이에 곤충을 그리고 QR을 찍으면 너도 도전할 수 있어! 🐞</p>
     </main>
