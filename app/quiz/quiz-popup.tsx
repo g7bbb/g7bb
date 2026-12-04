@@ -14,6 +14,26 @@ import { playSound, unlockAudio } from '@/lib/sfx';
 /** ⏳ 한 문제 제한시간 (12/4 Jin: "5분이라 거의 상관없지만 시간이 흐르는 게 보이면 조금 더 긴장") — 숫자는 안 보여주고 줄어드는 바만 */
 export const QUIZ_TIME_MS = 5 * 60_000;
 
+/**
+ * 🌿 퀴즈 바탕 = 초록. 단계가 높아질수록 짙어진다 (12/4 Jin "너무 검은 배경, 초록 계열로 · 단계가 높을수록 짙게").
+ * 시작(밝은 초록) → 쉬어가는(숲 초록) → 마지막(깊은 숲). 맨 처음 안내 장은 시작 색.
+ */
+const STAGE_BG: Record<QuizStage, string> = {
+  start: 'linear-gradient(180deg, #22c55e 0%, #16a34a 45%, #15803d 100%)',
+  mid: 'linear-gradient(180deg, #16a34a 0%, #15803d 45%, #166534 100%)',
+  final: 'linear-gradient(180deg, #166534 0%, #14532d 45%, #052e16 100%)',
+};
+
+/** 🎨 보기 3개마다 다른 색 (12/4 Jin "문항 색과 글씨색도 조금 다르면 재미있을 것") — 하늘 · 노랑 · 분홍 */
+const OPTION_TONES = [
+  { card: 'bg-sky-100 border-sky-300 text-sky-950', dot: 'bg-sky-500 text-white' },
+  { card: 'bg-amber-100 border-amber-300 text-amber-950', dot: 'bg-amber-500 text-white' },
+  { card: 'bg-pink-100 border-pink-300 text-pink-950', dot: 'bg-pink-500 text-white' },
+];
+
+/** 정답일 때 반짝이 자리 (가장자리 위주 — 글씨를 안 가리게) */
+const QUIZ_SPARKLES = ['6%,6%', '88%,9%', '4%,34%', '92%,40%', '7%,62%', '90%,70%', '14%,90%', '80%,92%', '50%,3%'];
+
 const HEAD: Record<QuizStage, { title: string; sub: string }> = {
   start: { title: '🎓 시작 퀴즈!', sub: '맞추면 레벨 +1! 천천히 읽어봐' },
   mid: { title: '🎓 쉬어가는 퀴즈!', sub: '맞추면 레벨 +1! 다음 배틀 전에 한 문제' },
@@ -74,23 +94,38 @@ export default function QuizPopup({
 
   if (!mounted) return null;
   return createPortal(
-    <div data-quiz data-quiz-open={timing ? '' : undefined} className="fixed inset-0 z-[95] bg-slate-950 overflow-y-auto" style={{ wordBreak: 'keep-all' }}>
+    <div data-quiz data-quiz-open={timing ? '' : undefined} className="fixed inset-0 z-[95] overflow-y-auto overflow-x-hidden text-white" style={{ wordBreak: 'keep-all', background: STAGE_BG[showIntro ? 'start' : stage] }}>
+      {/* 🌟 정답이면 골드·다이아 카드처럼 뒤에서 빛이 돈다 (12/4 Jin "골드카드 실버카드 뒤에서 빛나는 것처럼") — 마지막 퀴즈는 더 크게 */}
+      {right && (
+        <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden>
+          <div className="bonus-rays" style={{ top: '38%' }} />
+          {QUIZ_SPARKLES.map((p, i) => (
+            <span
+              key={p}
+              className={`bonus-sparkle absolute ${stage === 'final' ? 'text-4xl' : 'text-3xl'}`}
+              style={{ left: p.split(',')[0], top: p.split(',')[1], animationDelay: `${i * 0.2}s` }}
+            >
+              {i % 3 === 1 ? '⭐' : '✨'}
+            </span>
+          ))}
+        </div>
+      )}
       {showIntro ? (
         // 📣 맨 처음 퀴즈 전 안내 (12/4 Jin)
         <div className="max-w-md mx-auto min-h-full px-6 py-8 flex flex-col justify-center items-center gap-5 text-center">
           <p className="text-7xl">🎓</p>
-          <h2 className="text-[1.75rem] leading-tight font-black text-amber-300">이제 곤충 퀴즈가 나와!</h2>
-          <div className="w-full rounded-3xl border-2 border-amber-300 bg-amber-300/10 px-5 py-5 animate-pop">
+          <h2 className="text-[1.75rem] leading-tight font-black text-yellow-200 drop-shadow">이제 곤충 퀴즈가 나와!</h2>
+          <div className="w-full rounded-3xl border-2 border-yellow-200 bg-black/25 px-5 py-5 animate-pop">
             <p className="text-2xl font-black text-white">퀴즈를 맞추면</p>
             <p className="mt-1 text-[2rem] leading-tight font-black text-amber-300">🆙 레벨이 1씩 올라!</p>
-            <p className="mt-1 text-xl font-black text-violet-300">🏆 랭킹 점수도 더 받아!</p>
+            <p className="mt-1 text-xl font-black text-sky-200">🏆 랭킹 점수도 더 받아!</p>
             <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 곤충들을 밀어내고</p>
             <p className="text-xl font-black text-orange-300">🏆 높은 순위를 차지할 수 있어!!!</p>
           </div>
-          <div className="w-full rounded-2xl bg-slate-800 px-5 py-4">
-            <p className="text-lg font-bold text-slate-100">어렵진 않으니까</p>
-            <p className="mt-1 text-xl font-black text-pink-300">👩‍👦 주변에 엄마 아빠가 있으면 꼭 물어보면서</p>
-            <p className="mt-1 text-xl font-black text-emerald-300">천천히 해! 🐢</p>
+          <div className="w-full rounded-2xl bg-black/25 px-5 py-4">
+            <p className="text-lg font-bold text-white">어렵진 않으니까</p>
+            <p className="mt-1 text-xl font-black text-pink-200">👩‍👦 주변에 엄마 아빠가 있으면 꼭 물어보면서</p>
+            <p className="mt-1 text-xl font-black text-lime-200">천천히 해! 🐢</p>
           </div>
           <button
             onClick={() => {
@@ -98,42 +133,47 @@ export default function QuizPopup({
               playSound('next');
               setShowIntro(false);
             }}
-            className="w-full bg-emerald-500 text-slate-900 font-black text-2xl py-5 rounded-2xl"
+            className="w-full bg-yellow-300 text-green-950 font-black text-2xl py-5 rounded-2xl shadow-lg"
           >
             퀴즈 풀기! →
           </button>
         </div>
       ) : (
-        <div className="max-w-md mx-auto min-h-full px-5 py-6 flex flex-col justify-center gap-4">
+        <div className="relative max-w-md mx-auto min-h-full px-5 py-6 flex flex-col justify-center gap-4">
           <header className="text-center">
-            <p className={`text-2xl font-black ${stage === 'final' ? 'text-orange-300' : 'text-amber-300'}`}>{head.title}</p>
-            <p className="mt-1 text-sm text-slate-300">{head.sub}</p>
-            <h2 className="mt-4 text-[1.6rem] leading-tight font-black">{question.question}</h2>
+            <p className={`text-2xl font-black drop-shadow ${stage === 'final' ? 'text-orange-300' : 'text-yellow-200'}`}>{head.title}</p>
+            <p className="mt-1 text-sm text-white/85">{head.sub}</p>
+            <h2 className="mt-4 text-[1.6rem] leading-tight font-black drop-shadow">{question.question}</h2>
           </header>
 
           <div className="flex flex-col gap-3">
             {question.options.map((opt, i) => {
               const isAnswer = i === question.answer;
               const isPicked = i === picked;
+              const look = OPTION_TONES[i % OPTION_TONES.length];
               const tone = !answered
-                ? 'bg-slate-800 hover:bg-slate-700 border-slate-700'
+                ? `${look.card} shadow-md active:scale-[0.98] transition-transform`
                 : isAnswer
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100'
+                  ? 'bg-emerald-300 border-white text-emerald-950 shadow-lg ring-4 ring-white/60'
                   : isPicked
-                    ? 'bg-rose-500/20 border-rose-400 text-rose-100'
-                    : 'bg-slate-900 border-slate-800 text-slate-500';
+                    ? 'bg-rose-300 border-rose-500 text-rose-950'
+                    : `${look.card} opacity-40`;
+              const dot = !answered ? look.dot : isAnswer || isPicked ? 'bg-white' : look.dot;
+              // 맞춘 보기는 겉 상자에 후광을 단다 (버튼 자체에 달면 빛줄기가 버튼 바탕 위로 그려진다)
+              const glow = right && isAnswer ? `aura ${stage === 'final' ? 'aura-diamond' : 'aura-gold'} rounded-2xl quiz-right-pop` : '';
               return (
+                <div key={i} className={glow}>
                 <button
-                  key={i}
                   onClick={() => pick(i)}
                   disabled={answered}
-                  className={`text-left border-2 rounded-2xl px-4 py-4 text-lg font-bold flex items-start gap-3 ${tone}`}
+                  className={`w-full text-left border-2 rounded-2xl px-4 py-4 text-lg font-bold flex items-start gap-3 ${tone}`}
                 >
-                  <span className="shrink-0 w-8 h-8 rounded-full bg-slate-950/60 flex items-center justify-center text-base">
+                  <span className={`shrink-0 w-8 h-8 rounded-full font-black flex items-center justify-center text-base ${dot}`}>
                     {answered && isAnswer ? '⭕' : answered && isPicked ? '❌' : `${i + 1}`}
                   </span>
                   <span>{opt}</span>
                 </button>
+                </div>
               );
             })}
           </div>
@@ -142,7 +182,7 @@ export default function QuizPopup({
           {!showIntro && (
             <div className="flex items-center gap-2" aria-label="남은 시간">
               <span className={`text-lg ${answered ? '' : 'quiz-hourglass'}`}>⏳</span>
-              <div className="relative h-3.5 flex-1 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
+              <div className="relative h-3.5 flex-1 overflow-hidden rounded-full bg-black/30 border border-white/25">
                 <div
                   className="quiz-timer-fill absolute inset-0 overflow-hidden rounded-full"
                   style={{ animationDuration: `${QUIZ_TIME_MS}ms`, animationPlayState: answered ? 'paused' : 'running' }}
@@ -155,10 +195,10 @@ export default function QuizPopup({
           )}
 
           {answered && (
-            <div className={`rounded-2xl p-4 animate-pop ${right ? 'bg-emerald-500/15 border border-emerald-400/60' : 'bg-amber-400/10 border border-amber-400/60'}`}>
-              <p className={`text-2xl font-black ${right ? 'text-emerald-300' : 'text-amber-300'}`}>
+            <div className={`rounded-2xl p-4 animate-pop bg-black/30 border-2 ${right ? 'border-yellow-200 quiz-right-box' : 'border-amber-300'}`}>
+              <p className={`text-2xl font-black ${right ? '' : 'text-amber-300'}`}>
                 {right
-                  ? '⭕ 정답!'
+                  ? <>⭕ <span className="bonus-title text-[1.9rem]">정답!</span></>
                   : timedOut
                     ? `⏰ 시간이 다 됐어!${stage === 'final' ? ' 이번 게임은 여기까지' : ''}`
                     : stage === 'final'
@@ -166,22 +206,22 @@ export default function QuizPopup({
                       : '❌ 아쉬워!'}
               </p>
               {right && (
-                <p className="mt-1 text-xl font-black text-amber-300">
+                <p className="mt-1 text-xl font-black text-yellow-200">
                   🆙 레벨 +1! · 🏆 랭킹 점수 +5%{stage === 'final' ? ' · 한 판 더!! 🎁' : ''}
                 </p>
               )}
               {right && (
                 <p className="mt-1 text-base font-bold text-orange-200">레벨이 높아야 다른 곤충들을 밀어내고 높은 순위를 차지할 수 있어!!! 🏆</p>
               )}
-              {!right && question.wrongNote?.[picked!] && <p className="mt-2 text-slate-200">{question.wrongNote[picked!]}</p>}
-              <p className="mt-2 text-slate-200">{question.explain}</p>
+              {!right && question.wrongNote?.[picked!] && <p className="mt-2 text-white">{question.wrongNote[picked!]}</p>}
+              <p className="mt-2 text-white">{question.explain}</p>
             </div>
           )}
 
           {answered && (
             <button
               onClick={done}
-              className={`font-black text-xl py-4 rounded-2xl ${stage === 'final' && right ? 'btn-sparkle bg-amber-400 text-slate-900' : 'bg-emerald-500 text-slate-900'}`}
+              className={`font-black text-xl py-4 rounded-2xl ${stage === 'final' && right ? 'btn-sparkle bg-amber-400 text-slate-900' : 'bg-yellow-300 text-green-950 shadow-lg'}`}
             >
               {doneLabel}
             </button>
