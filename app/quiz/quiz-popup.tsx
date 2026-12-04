@@ -11,6 +11,9 @@ import type { QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry, QuizStage } from '@/lib/quiz/record';
 import { playSound, unlockAudio } from '@/lib/sfx';
 
+/** ⏳ 한 문제 제한시간 (12/4 Jin: "5분이라 거의 상관없지만 시간이 흐르는 게 보이면 조금 더 긴장") — 숫자는 안 보여주고 줄어드는 바만 */
+export const QUIZ_TIME_MS = 5 * 60_000;
+
 const HEAD: Record<QuizStage, { title: string; sub: string }> = {
   start: { title: '🎓 시작 퀴즈!', sub: '맞추면 레벨 +1! 천천히 읽어봐' },
   mid: { title: '🎓 쉬어가는 퀴즈!', sub: '맞추면 레벨 +1! 다음 배틀 전에 한 문제' },
@@ -35,6 +38,18 @@ export default function QuizPopup({
   useEffect(() => setMounted(true), []);
   const answered = picked !== null;
   const right = answered && picked === question.answer;
+  /** picked === -1 = 시간이 다 돼서 못 고름 (틀린 걸로 친다) */
+  const timedOut = picked === -1;
+  // ⏳ 안내 장을 넘긴 뒤부터 5분. 다 되면 틀린 걸로 하고 정답·설명을 보여준다.
+  const timing = !showIntro && !answered;
+  useEffect(() => {
+    if (!timing) return;
+    const id = window.setTimeout(() => {
+      setPicked((p) => (p === null ? -1 : p));
+      playSound('lose');
+    }, QUIZ_TIME_MS);
+    return () => window.clearTimeout(id);
+  }, [timing]);
   const head = HEAD[stage];
 
   function pick(i: number) {
@@ -59,7 +74,7 @@ export default function QuizPopup({
 
   if (!mounted) return null;
   return createPortal(
-    <div data-quiz className="fixed inset-0 z-[95] bg-slate-950 overflow-y-auto" style={{ wordBreak: 'keep-all' }}>
+    <div data-quiz data-quiz-open={timing ? '' : undefined} className="fixed inset-0 z-[95] bg-slate-950 overflow-y-auto" style={{ wordBreak: 'keep-all' }}>
       {showIntro ? (
         // 📣 맨 처음 퀴즈 전 안내 (12/4 Jin)
         <div className="max-w-md mx-auto min-h-full px-6 py-8 flex flex-col justify-center items-center gap-5 text-center">
@@ -123,10 +138,32 @@ export default function QuizPopup({
             })}
           </div>
 
+          {/* ⏳ 줄어드는 시간 바 — 숫자 없이 (12/4 Jin). 답을 고르면 그 자리에서 멈춘다. */}
+          {!showIntro && (
+            <div className="flex items-center gap-2" aria-label="남은 시간">
+              <span className={`text-lg ${answered ? '' : 'quiz-hourglass'}`}>⏳</span>
+              <div className="relative h-3.5 flex-1 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
+                <div
+                  className="quiz-timer-fill absolute inset-0 overflow-hidden rounded-full"
+                  style={{ animationDuration: `${QUIZ_TIME_MS}ms`, animationPlayState: answered ? 'paused' : 'running' }}
+                >
+                  {/* 빛은 남은 칸 안에서만 흐른다 */}
+                  {!answered && <div className="quiz-timer-shine absolute inset-y-0 w-1/4" />}
+                </div>
+              </div>
+            </div>
+          )}
+
           {answered && (
             <div className={`rounded-2xl p-4 animate-pop ${right ? 'bg-emerald-500/15 border border-emerald-400/60' : 'bg-amber-400/10 border border-amber-400/60'}`}>
               <p className={`text-2xl font-black ${right ? 'text-emerald-300' : 'text-amber-300'}`}>
-                {right ? '⭕ 정답!' : stage === 'final' ? '❌ 아쉬워! 이번 게임은 여기까지' : '❌ 아쉬워!'}
+                {right
+                  ? '⭕ 정답!'
+                  : timedOut
+                    ? `⏰ 시간이 다 됐어!${stage === 'final' ? ' 이번 게임은 여기까지' : ''}`
+                    : stage === 'final'
+                      ? '❌ 아쉬워! 이번 게임은 여기까지'
+                      : '❌ 아쉬워!'}
               </p>
               {right && (
                 <p className="mt-1 text-xl font-black text-amber-300">

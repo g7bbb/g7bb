@@ -911,3 +911,35 @@ html, body { overflow-x: clip; }
   100% { transform: scale(1); }
 }
 .sap-bump { animation: sap-bump 0.16s ease-out; }
+
+/* ⏳ 퀴즈 시간 바 (12/4 Jin) — 초록 → 노랑 → 빨강으로 줄어들고, 빛이 계속 흘러 '시간이 가고 있다' 가 보이게 */
+.quiz-timer-fill {
+  transform-origin: left center;
+  animation-name: quiz-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes quiz-timer {
+  0% { transform: scaleX(1); background-color: #34d399; }
+  55% { background-color: #a3e635; }
+  75% { background-color: #fbbf24; }
+  90% { background-color: #f97316; }
+  100% { transform: scaleX(0); background-color: #ef4444; }
+}
+.quiz-timer-shine {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: quiz-shine 1.6s linear infinite;
+}
+@keyframes quiz-shine {
+  from { left: -25%; }
+  to { left: 100%; }
+}
+.quiz-hourglass { display: inline-block; animation: quiz-hourglass 2s ease-in-out infinite; }
+@keyframes quiz-hourglass {
+  0%, 40% { transform: rotate(0deg); }
+  50%, 90% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-timer-shine, .quiz-hourglass { animation: none; }
+}

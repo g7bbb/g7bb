@@ -92,6 +92,8 @@ export default function SessionGuard() {
         setIdleLeft(null);
         return;
       }
+      // 🎓 퀴즈를 푸는 중이면 자리를 비운 걸로 안 친다 (퀴즈엔 따로 5분 제한시간이 있다, app/quiz/quiz-popup.tsx)
+      if (document.querySelector('[data-quiz-open]')) lastActive.current = Date.now();
       const remain = lastActive.current + idleMs - Date.now();
       if (remain <= 0) {
         signOut();
