@@ -1934,7 +1934,7 @@ export default function BattlePage() {
             {/* 🧠 퀴즈를 맞힌 만큼 랭킹 점수가 더 붙었어 (12/4 Jin) */}
             {quizBonus && !practiceRef.current && opponent?.id !== BOSS_ID && (
               <p className="rounded-xl bg-violet-500/20 border border-violet-300/60 px-3 py-1.5 text-sm font-black text-violet-200" style={{ wordBreak: 'keep-all' }}>
-                🧠 퀴즈 {quizBonus.right}개 맞힌 보너스! 랭킹 점수 +{Math.round(QUIZ_SCORE_BONUS * 100 * quizBonus.right)}% (+{quizBonus.points}점)
+                🎓 퀴즈 {quizBonus.right}개 맞힌 보너스! 랭킹 점수 +{Math.round(QUIZ_SCORE_BONUS * 100 * quizBonus.right)}% (+{quizBonus.points}점)
               </p>
             )}
             {practiceRef.current && (
