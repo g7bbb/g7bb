@@ -142,7 +142,9 @@ function CardInner() {
 
           {/* 🆙 레벨업이 중요해! (10/4 Jin) → 11/20 인천: 한 줄로 */}
           {exp === false && <div className="rounded-2xl border-2 border-amber-300/70 bg-amber-400/15 px-4 py-3 text-center" style={{ wordBreak: 'keep-all' }}>
-            <p className="text-lg font-black text-amber-200">🆙 레벨업해야 랭킹에 올라갈 수 있어!!</p>
+            {/* 12/4 Jin 문구 */}
+            <p className="text-lg font-black text-amber-200">🆙 레벨이 높아져야 랭커들을 이길 수 있어!!</p>
+            <p className="mt-0.5 text-base font-black text-emerald-300">🎓 퀴즈와 ⚔️ 배틀을 이겨보자!!</p>
           </div>}
 
           {/* 두 번 이상 만든 아이는 지난 카드도 넘겨볼 수 있어야 합니다.

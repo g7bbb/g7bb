@@ -191,7 +191,7 @@ export default function TipsPage() {
             })}
           </section>
 
-          <p className="text-center text-sm font-bold text-amber-200">🆙 레벨업해야 랭킹에 올라갈 수 있어!!</p>
+          <p className="text-center text-sm font-bold text-amber-200">🆙 레벨이 높아져야 랭커들을 이길 수 있어!! 퀴즈와 배틀을 이겨보자!!</p>
         </>
       )}
 

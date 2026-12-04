@@ -12,6 +12,7 @@ export const LEVELUP_HEADLINE = '레벨업이 많이 돼야 수액을 차지하�
 
 /** 레벨을 올리는 방법 — 아이 말투 */
 export const LEVELUP_WAYS = [
+  '🎓 퀴즈를 맞추면 레벨이 1 올라!',
   '⚔️ 배틀을 하면 경험치가 쌓여 (이겨도 져도!)',
   '🎁 보너스 스테이지에서 레벨 1 업이 나올 수 있어',
   '🔁 다시 와서 QR 을 찍으면 레벨이 올라',
@@ -65,7 +66,8 @@ export function LevelUpIntroPopup({ onClose, upsell }: { onClose: () => void; up
     <Shell onClose={onClose} tone="gold">
       <p className="text-5xl">🆙</p>
       {/* 11/20 인천: 제목 짧게 + 설명 줄 뺌 */}
-      <p className="text-2xl font-black text-amber-300 leading-snug">레벨업해야 랭킹에 올라가!</p>
+      <p className="text-2xl font-black text-amber-300 leading-snug">레벨이 높아져야 랭커들을 이길 수 있어!!</p>
+      <p className="text-lg font-black text-emerald-300">🎓 퀴즈와 ⚔️ 배틀을 이겨보자!!</p>
       <ul className="text-left text-base flex flex-col gap-1.5 bg-slate-800 rounded-2xl px-4 py-3">
         {LEVELUP_WAYS.map((w) => (
           <li key={w}>{w}</li>

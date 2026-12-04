@@ -2210,7 +2210,8 @@ export default function BattlePage() {
         className="-mt-2 rounded-2xl border-2 border-amber-300/70 bg-amber-400/15 px-4 py-3 text-center"
         style={{ wordBreak: 'keep-all' }}
       >
-        <p className="text-base font-black text-amber-200">🆙 레벨업해야 랭킹에 올라갈 수 있어!! 👉</p>
+        <p className="text-base font-black text-amber-200">🆙 레벨이 높아져야 랭커들을 이길 수 있어!!</p>
+        <p className="text-sm font-black text-emerald-300">🎓 퀴즈와 ⚔️ 배틀을 이겨보자!! 👉</p>
       </button>
       {levelIntro && player && (
         <LevelUpIntroPopup
