@@ -172,7 +172,7 @@ export function RhythmGame({ emoji, onDone }: { emoji: string; onDone: (tier: Ti
  * ⚠️ 지금 사진은 Jin 이 "다른 걸로 줄게" 한 임시 사진 — 바꿀 땐 파일만 갈아끼우고, 상처 자리가 다르면 SAP_WOUND 만.
  */
 export type SapLook = 'tree' | 'honey';
-export const SAP_LOOK: SapLook = 'honey'; // 12/4 Jin 이 고르기 전까지 꿀단지 (나무는 미리보기만)
+export const SAP_LOOK: SapLook = 'tree'; // 12/4 Jin "나무로 바꿔서 하자"
 /** 사진에서 수액이 나오는 자리 (가로·세로 %) */
 const SAP_WOUND = { x: 50, y: 22 };
 
