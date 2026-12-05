@@ -27,6 +27,7 @@ import { openBoothChannel, saveBoothPhoto, kstDay, type BoothMsg } from '@/lib/b
 import { chromaKey, KeyStrength } from '@/lib/chroma-key';
 import { drawPhotoBg, photoBg, PhotoBgKey, PHOTO_BGS } from '@/lib/photo-backgrounds';
 import { readAdminCode } from '@/lib/ticket-pin-client';
+import { CARD_BODY_FAMILY, CARD_TITLE_FAMILY } from '@/app/fonts';
 
 type Orient = 'portrait' | 'landscape';
 type LayerKey = 'kid' | 'insect';
@@ -196,6 +197,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const qrRef = useRef<HTMLImageElement | null>(null);
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
   const fontRef = useRef('sans-serif');
+  const titleFontRef = useRef('sans-serif');
   const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot, marks, framed });
   stateRef.current = { layers, front, flip, orient, strength, bg, rot, marks, framed };
 
@@ -207,8 +209,21 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const frameColors = (tier.frame.match(/#[0-9a-f]{6}/gi) || ['#3f4a63', '#4a5570']).slice(0, 6);
   const previewScale = big ? 0.8 : 0.5;
 
+  // 🃏 엽서 글씨 (12/5 Jin B안): 제목·LV·곤충 이름 = 도현체, 나머지 = 본고딕 (app/fonts.ts).
+  // 캔버스는 글씨 파일이 다 받아진 뒤에 그려야 그 글씨로 나온다 → 받은 다음 다시 그리기.
   useEffect(() => {
-    fontRef.current = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    fontRef.current = CARD_BODY_FAMILY;
+    titleFontRef.current = CARD_TITLE_FAMILY;
+    const sample = `${POSTCARD_TITLE} LV.0123456789 ${insect.nickname ?? ''}`;
+    const sub = `${owner?.display_name ?? ''}의 곤충 · ${insect.species ?? ''} ${eventFor(insect.created_at).name} No.0123456789`;
+    Promise.all([
+      document.fonts.load(`400 40px ${CARD_TITLE_FAMILY}`, sample),
+      document.fonts.load(`700 40px ${CARD_BODY_FAMILY}`, sub),
+      document.fonts.load(`800 40px ${CARD_BODY_FAMILY}`, sub),
+    ])
+      .catch(() => {})
+      .then(() => setTick((t) => t + 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── 곤충 그림 · 곤충만 오리기 · 로고 · QR 준비 ──
@@ -305,6 +320,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       const { layers: L, front: fr, flip: fl, bg: bgKey, marks: mk } = stateRef.current;
       const u = Math.min(W, H) / 1000;
       const font = fontRef.current;
+      const tfont = titleFontRef.current;
       ctx.clearRect(0, 0, W, H);
       // 1) 배경
       ctx.drawImage(bgCanvas(bgKey, W, H), 0, 0);
@@ -364,7 +380,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         ctx.fillStyle = tg;
         ctx.fillRect(0, 0, W, safe + topH + 30 * u);
         const markS = 84 * u;
-        ctx.font = `900 ${62 * u}px ${font}`;
+        ctx.font = `900 ${66 * u}px ${tfont}`;
         const tw = ctx.measureText(POSTCARD_TITLE).width;
         const total = (markRef.current ? markS + 16 * u : 0) + tw;
         let x = (W - total) / 2;
@@ -411,7 +427,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         for (const r of rows) {
           if (r === 'name') {
             const lv = `LV.${insect.level ?? 1}`;
-            ctx.font = `900 ${40 * u}px ${font}`;
+            ctx.font = `900 ${42 * u}px ${tfont}`;
             const lvW = ctx.measureText(lv).width + 30 * u;
             roundRect(ctx, safe, y + 8 * u, lvW, 54 * u, 27 * u);
             ctx.fillStyle = frameGradient(ctx, safe, y, lvW, 54 * u, frameColors);
@@ -419,7 +435,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
             ctx.fillStyle = tier.ink;
             ctx.fillText(lv, safe + 15 * u, y + 50 * u);
             ctx.fillStyle = '#fff';
-            fitText(ctx, insect.nickname || '내 곤충', safe + lvW + 18 * u, y + 54 * u, textW - lvW - 18 * u, 64 * u, 900, font);
+            fitText(ctx, insect.nickname || '내 곤충', safe + lvW + 18 * u, y + 54 * u, textW - lvW - 18 * u, 66 * u, 900, tfont);
           } else if (r === 'sub') {
             ctx.fillStyle = '#e2e8f0';
             fitText(ctx, sub, safe, y + 54 * u, textW, 42 * u, 700, font);

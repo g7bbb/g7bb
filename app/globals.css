@@ -1030,3 +1030,7 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .promo-grid > div { animation: none !important; }
 }
+
+/* 🃏 카드·엽서 글씨 (12/5 Jin B안, app/fonts.ts): 바탕 본고딕 · 제목(곤충 이름·LV·필살기·출신지) 도현체 */
+.card-font { font-family: var(--font-card-body), sans-serif; }
+.card-font-title { font-family: var(--font-card-title), var(--font-card-body), sans-serif; }

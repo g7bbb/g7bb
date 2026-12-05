@@ -60,7 +60,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
         overflow: 'hidden',
         background: tier.panel ?? '#020617',
         color: '#fff',
-        fontFamily: 'inherit',
+        fontFamily: 'var(--font-card-body), sans-serif',
         wordBreak: 'keep-all',
       }}
     >
@@ -93,6 +93,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             borderRadius: 12,
             fontSize: 34,
             fontWeight: 900,
+            fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif',
             lineHeight: 1,
             background: tier.frame,
             color: tier.ink,
@@ -120,13 +121,13 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             >
               {env.emoji}
             </div>
-            <span style={{ marginTop: 3, fontSize: 15, fontWeight: 800, textShadow: '0 1px 3px #000' }}>{env.label}</span>
+            <span style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', marginTop: 3, fontSize: 15, fontWeight: 800, textShadow: '0 1px 3px #000' }}>{env.label}</span>
           </div>
         )}
 
         {/* 왼쪽 아래 — 곤충 이름 */}
         <div style={{ position: 'absolute', left: SAFE, right: SAFE, bottom: 14 }}>
-          <div style={{ fontSize: 46, fontWeight: 900, lineHeight: 1.05, textShadow: '0 2px 5px rgba(0,0,0,0.95)' }}>
+          <div style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', fontSize: 46, fontWeight: 900, lineHeight: 1.05, textShadow: '0 2px 5px rgba(0,0,0,0.95)' }}>
             {data.nickname}
           </div>
           {sub && <div style={{ fontSize: 19, fontWeight: 700, color: '#cbd5e1', marginTop: 3 }}>{sub}</div>}
@@ -157,7 +158,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             >
               <span style={{ fontSize: 26, lineHeight: 1 }}>{m!.emoji}</span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', fontSize: 19, fontWeight: 900, lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {m!.name}
                 </div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#94a3b8' }}>{m!.kind === 'attack' ? '⚔️ 공격' : '🛡️ 수비'}</div>
@@ -178,7 +179,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             >
               <span style={{ fontSize: 24, lineHeight: 1 }}>🔒</span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 19, fontWeight: 900, lineHeight: 1.15, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', fontSize: 19, fontWeight: 900, lineHeight: 1.15, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {locked.name}
                 </div>
                 <div style={{ fontSize: 14, fontWeight: 800, color: '#fcd34d' }}>LV{SECOND_MOVE_LEVEL}부터 열려!</div>

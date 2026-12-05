@@ -4,6 +4,7 @@ import { GAME_NAME, GAME_TITLE } from '@/lib/brand';
 import BgmPlayer from './bgm-player';
 import SessionGuard from './session-guard';
 import ExperienceGuard from './experience-guard';
+import { CARD_FONT_VARS } from './fonts';
 
 export const metadata: Metadata = {
   title: GAME_TITLE,
@@ -20,7 +21,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={CARD_FONT_VARS}>
       <body className="bg-slate-950 text-slate-100 min-h-screen">
         {children}
         <BgmPlayer />

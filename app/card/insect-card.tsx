@@ -76,7 +76,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
   }, [data.ticketCode, data.qrOrigin, data.qrPin]);
 
   return (
-    <div className="w-full max-w-[21.25rem] mx-auto">
+    <div className="card-font w-full max-w-[21.25rem] mx-auto">
       {/* 테두리 = 등급. 안쪽에 실제 카드를 얹습니다. */}
       <div
         className={`rounded-2xl p-[5px] shadow-2xl ${frameShines(tier) ? 'holo-frame' : ''} ${auraClass(tier)}`}
@@ -99,7 +99,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
             <div
               // Jin 요청 (2026-09-29): "레벨 글씨가 한 20% 커져도 좋을 것 같은데"
               // text-sm(14px) → 17px 로 약 21% 키우고, 여백도 같이 올려 답답해 보이지 않게 함.
-              className="absolute top-2 left-2 rounded-lg px-3 py-1.5 font-black text-[1.0625rem] leading-none shadow-lg"
+              className="card-font-title absolute top-2 left-2 rounded-lg px-3 py-1.5 font-black text-[1.0625rem] leading-none shadow-lg"
               style={{ background: tier.frame, color: tier.ink }}
             >
               LV.{data.level}
@@ -114,7 +114,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
                 >
                   {env.emoji}
                 </div>
-                <span className="mt-0.5 text-[0.5625rem] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                <span className="card-font-title mt-0.5 text-[0.5625rem] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                   {env.label}
                 </span>
               </div>
@@ -122,7 +122,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
 
             {/* 왼쪽 아래 — 닉네임 (제일 잘 보여야 하는 것) */}
             <div className="absolute left-3 bottom-2 right-3">
-              <div className="text-2xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] leading-tight break-keep">
+              <div className="card-font-title text-2xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] leading-tight break-keep">
                 {data.nickname}
               </div>
               {/* 곤충 이름 아래 한 줄: `아이이름 · 종류`.
@@ -145,7 +145,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
                 >
                   <span className="text-lg leading-none">{m!.emoji}</span>
                   <div className="min-w-0 flex-1">
-                    <div className={`text-[0.8125rem] font-bold leading-tight ${m!.textColor}`}>
+                    <div className={`card-font-title text-[0.8125rem] font-bold leading-tight ${m!.textColor}`}>
                       {m!.name}
                     </div>
                     <div className="text-[0.625rem] text-slate-400 leading-tight truncate">
@@ -165,7 +165,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
                 <div className="flex items-center gap-2 rounded-lg border border-dashed border-slate-600 bg-slate-900/40 px-2.5 py-1.5">
                   <span className="text-lg leading-none">🔒</span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[0.8125rem] font-bold leading-tight text-slate-500">{locked.name}</div>
+                    <div className="card-font-title text-[0.8125rem] font-bold leading-tight text-slate-500">{locked.name}</div>
                     <div className="text-[0.625rem] font-bold text-amber-300/90 leading-tight">
                       LV{SECOND_MOVE_LEVEL}부터 열려!
                     </div>
