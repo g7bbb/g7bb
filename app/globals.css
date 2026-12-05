@@ -996,3 +996,19 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .sap-drip { animation: none; opacity: 0; }
 }
+
+/* 🎁 순위판 "선물로 드려요!" (app/live/promo-gift.tsx, 12/5 Jin) — 가로 모니터 한 줄 4개 · 세로 모니터 2×2 */
+@keyframes promo-fade {
+  0% { opacity: 0; }
+  8%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.promo-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 3vw; align-items: end; }
+.promo-item { height: 50vh; aspect-ratio: 100 / 148; }
+@media (max-aspect-ratio: 1/1) {
+  .promo-grid { grid-template-columns: repeat(2, auto); gap: 3vh 6vw; }
+  .promo-item { height: 28vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-grid > div { animation: none !important; }
+}

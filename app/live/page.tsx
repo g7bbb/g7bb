@@ -9,6 +9,8 @@ import { loadInsectImages } from '@/lib/image-cache';
 import { useWakeLock } from '@/lib/wake-lock';
 import { EVENT_LIVE } from '@/lib/event-mode';
 import PostcardPop from './postcard-pop';
+import PromoGift from './promo-gift';
+import { PROMO_ITEMS, PROMO_MS } from '@/lib/promo-gift';
 import { BrandMark } from '@/app/brand-logo';
 import { GAME_TITLE } from '@/lib/brand';
 import { CURRENT_EVENT } from '@/lib/event-config';
@@ -72,6 +74,8 @@ export default function LivePage() {
   const listRef = useRef<HTMLDivElement>(null);
   /** 지금 크게 보여주는 순위 (0 = 1위), 없으면 null */
   const [spot, setSpot] = useState<number | null>(null);
+  /** 🎁 "선물로 드려요!" 장면 (1~3위 카드 바로 뒤, lib/promo-gift.ts) */
+  const [promo, setPromo] = useState(false);
   const rowsRef = useRef<Row[]>([]);
   const imagesRef = useRef<Map<string, string>>(new Map());
   const rowsAt = useRef(0);
@@ -175,7 +179,11 @@ export default function LivePage() {
       const n = Math.min(3, rowsRef.current.length);
       for (let k = 0; k < n; k++) later(k * SPOT_MS, () => setSpot(n - 1 - k)); // 3위 → 2위 → 1위
       later(n * SPOT_MS, () => setSpot(null));
-      return n * SPOT_MS;
+      if (!PROMO_ITEMS.length) return n * SPOT_MS;
+      // 🎁 1~3위 카드 바로 뒤에 "선물로 드려요!" 4초
+      later(n * SPOT_MS, () => setPromo(true));
+      later(n * SPOT_MS + PROMO_MS, () => setPromo(false));
+      return n * SPOT_MS + PROMO_MS;
     };
 
     const step = (now: number) => {
@@ -299,7 +307,8 @@ export default function LivePage() {
       )}
       {spot !== null && rows[spot] && <SpotCard row={rows[spot]} rank={spot} image={images.get(rows[spot].insect_id)} />}
       {/* 📸 오늘 찍은 곤충 엽서를 가끔 크게 (12/4 Jin) — 촬영 노트북에서 띄웠을 때만 (기기 안 엽서, 데이터 0) */}
-      <PostcardPop busy={showing || spot !== null} />
+      {promo && <PromoGift items={PROMO_ITEMS} />}
+      <PostcardPop busy={showing || spot !== null || promo} />
 
       <p className="shrink-0 text-center text-slate-400 font-bold">🐛 종이에 곤충을 그리고 QR을 찍으면 너도 도전할 수 있어! 🐞</p>
     </main>
