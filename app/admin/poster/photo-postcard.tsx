@@ -96,6 +96,43 @@ interface Props {
 
 /** 지난번에 고른 카메라 (기기에 기억, 12/5) */
 const CAM_KEY = 'g7bb-booth-cam';
+/** 🖨️ ✅ 이걸로! 누르면 이 컴퓨터로 바로 인쇄 · 인쇄 크기 % (기기에 기억, 12/5) */
+const PC_AUTO_KEY = 'g7bb-booth-pcprint';
+const PC_SCALE_KEY = 'g7bb-booth-printscale';
+
+/**
+ * 🖨️ 엽서를 이 컴퓨터 프린터로 (셀피를 윈도우 프린터로 연결한 노트북). 숨은 iframe 에 엽서 한 장만 넣고 그 창만 인쇄 —
+ * 포스터 화면의 A3 인쇄 설정(@page)과 안 섞인다. 크롬을 `--kiosk-printing` 으로 켜면 인쇄 창 없이 기본 프린터로 바로 나간다.
+ * scale = 셀피 '테두리 없음' 이 가장자리를 조금 잘라먹을 때 줄이는 값(%).
+ */
+function printPostcardOnPc(url: string, landscape: boolean, scale: number) {
+  const [w, h] = landscape ? [148, 100] : [100, 148];
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  const doc = f.contentDocument!;
+  doc.open();
+  doc.write(`<!doctype html><html><head><style>
+@page { size: ${w}mm ${h}mm; margin: 0; }
+html, body { margin: 0; padding: 0; background: #fff; }
+.p { width: ${w}mm; height: ${h}mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+img { width: ${(w * scale) / 100}mm; height: ${(h * scale) / 100}mm; display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style></head><body><div class="p"><img id="i" src="${url}"></div></body></html>`);
+  doc.close();
+  const img = doc.getElementById('i') as HTMLImageElement;
+  const go = () => {
+    try {
+      f.contentWindow!.focus();
+      f.contentWindow!.print();
+    } catch {}
+    setTimeout(() => f.remove(), 60_000);
+  };
+  if (img.complete) setTimeout(go, 50);
+  else {
+    img.onload = () => setTimeout(go, 50);
+    img.onerror = go;
+  }
+}
 
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -179,9 +216,15 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
   const [marks, setMarks] = useState<Marks>(ALL_MARKS);
   // 🖼️ 액자용 — 기기에 기억 (부스는 늘 같은 액자를 쓰니까)
   const [framed, setFramed] = useState(false);
+  // 🖨️ 컴퓨터로 바로 인쇄 (12/5 Jin: "엽서는 컴퓨터에서 직접 인쇄해 — 설정을 저장해두고 매번 자동으로") — 기기에 기억
+  const [pcAuto, setPcAuto] = useState(false);
+  const [printScale, setPrintScale] = useState(100);
   useEffect(() => {
     try {
       setFramed(localStorage.getItem(FRAMED_KEY) === '1');
+      setPcAuto(localStorage.getItem(PC_AUTO_KEY) === '1');
+      const sc = Number(localStorage.getItem(PC_SCALE_KEY));
+      if (sc >= 80 && sc <= 110) setPrintScale(sc);
     } catch {}
   }, []);
 
@@ -997,10 +1040,13 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
       const canvas = renderCanvas();
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
       if (!blob) throw new Error('no blob');
+      const resultUrl = URL.createObjectURL(blob);
       setResult((old) => {
         if (old) URL.revokeObjectURL(old.url);
-        return { blob, url: URL.createObjectURL(blob) };
+        return { blob, url: resultUrl };
       });
+      // 🖨️ 이 컴퓨터로 바로 인쇄 (켜 둔 기기만)
+      if (pcAuto && !canShare) printPostcardOnPc(resultUrl, orient === 'landscape', printScale);
       const screenBlob = onScreen ? await new Promise<Blob | null>((resolve) => maskQr(canvas).toBlob((b) => resolve(b), 'image/jpeg', 0.85)) : null;
       if (screenBlob) {
         const photo = {
@@ -1344,6 +1390,46 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
         <input type="checkbox" checked={onScreen} onChange={(e) => setOnScreen(e.target.checked)} className="w-5 h-5" />
         📺 부스 모니터 &quot;오늘 찍은 엽서&quot; 에 보이기 — 보호자가 싫다고 하면 끄기
       </label>
+      {!canShare && (
+        <div className={`rounded-xl border-2 ${pcAuto ? 'border-sky-400 bg-sky-400/10' : 'border-slate-700'} px-3 py-2 flex flex-col gap-1.5`}>
+          <label className={`flex items-center gap-2 ${big ? 'text-base' : 'text-xs'} text-slate-200 font-bold`}>
+            <input
+              type="checkbox"
+              checked={pcAuto}
+              onChange={(e) => {
+                setPcAuto(e.target.checked);
+                try {
+                  localStorage.setItem(PC_AUTO_KEY, e.target.checked ? '1' : '0');
+                } catch {}
+              }}
+              className="w-5 h-5"
+            />
+            🖨️ ✅ 이걸로! 누르면 이 컴퓨터로 바로 인쇄 (이 노트북에 기억)
+          </label>
+          <div className={`flex items-center gap-2 ${big ? 'text-base' : 'text-xs'} text-slate-300`}>
+            인쇄 크기
+            {[-1, 1].map((d) => (
+              <button
+                key={d}
+                className={`${btnBg} rounded-lg px-3 py-1 font-black`}
+                onClick={() =>
+                  setPrintScale((v) => {
+                    const n = Math.min(110, Math.max(80, v + d));
+                    try {
+                      localStorage.setItem(PC_SCALE_KEY, String(n));
+                    } catch {}
+                    return n;
+                  })
+                }
+              >
+                {d < 0 ? '➖' : '➕'}
+              </button>
+            ))}
+            <b className="text-white">{printScale}%</b>
+            <span className="text-slate-500">가장자리가 잘려 나오면 ➖ (97~98% 쯤)</span>
+          </div>
+        </div>
+      )}
       {result && (
         <div className="bg-slate-950/60 border-2 border-emerald-500 rounded-xl p-3 flex flex-col gap-2">
           <p className={`font-black text-emerald-300 ${big ? 'text-lg' : ''}`}>🎉 엽서 완성!</p>
@@ -1359,6 +1445,14 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
               ⬇️ 파일로 받기
             </button>
           </div>
+          {!canShare && (
+            <button
+              className="bg-sky-400 text-slate-900 font-black rounded-xl py-3"
+              onClick={() => printPostcardOnPc(result.url, orient === 'landscape', printScale)}
+            >
+              🖨️ 이 컴퓨터로 인쇄 {pcAuto ? '(한 번 더)' : ''}
+            </button>
+          )}
           <p className="text-[11px] text-slate-400 leading-relaxed">
             {inKakao ? <b className="text-amber-300">💬 카카오톡 안이라 저장이 막혀 — 위 노란 상자의 "크롬으로 열기"를 눌러줘. </b> : null}안 되면 위 엽서
             그림을 <b>꾹 눌러서 "이미지 저장"</b>. 카카오톡 안에서 연 화면이면 저장이 막힐 수 있어 → 크롬이나 삼성 인터넷으로 열어줘.
