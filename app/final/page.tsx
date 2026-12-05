@@ -10,6 +10,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { CURRENT_EVENT, EVENT_END, SEASON_FROM, finalRankingCloseAt } from '@/lib/event-config';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
 import { loadTestPlayerIds } from '@/lib/test-world';
@@ -197,6 +198,21 @@ function FinalInner() {
         <p className="text-[0.8rem] font-bold leading-snug">
           {closed ? '보는 기간이 끝나서 이제 접속할 수 없어요.' : `${closeLabel}까지 · 그 뒤엔 접속할 수 없어요.`}
         </p>
+        {/* 🏠 12/5 Jin: 집에서도 할 수 있다는 안내 + 1만원 10게임 + 카톡 채널 */}
+        <div className="mt-1.5 border-t-2 border-dashed border-slate-900/25 pt-1.5">
+          <p className="text-[0.85rem] font-black leading-snug">🏠 집에서 접속할 수 있어!! 카카오톡 채널로 물어보면 방법을 알려줄게!</p>
+          <p className="mt-1 inline-block rounded-full bg-slate-900 px-3 py-0.5 text-[0.95rem] font-black text-yellow-300">
+            💰 1만원 10게임 <span className="text-[0.8rem] text-yellow-100">(행사장 2배)</span>
+          </p>
+          <a
+            href={KAKAO_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] border-2 border-slate-900 py-1.5 text-[0.9rem] font-black text-[#191919] active:scale-95 transition"
+          >
+            💬 카카오톡 채널에서 물어보기
+          </a>
+        </div>
       </div>
       <header className="shrink-0 rounded-3xl p-[3px] bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-500 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
         <div className="rounded-[1.35rem] bg-slate-950 px-3 py-2.5 text-center">
