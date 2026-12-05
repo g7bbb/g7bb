@@ -90,7 +90,12 @@ interface Props {
   visit: number;
   order: number;
   pin: string | null;
+  /** 열리자마자 카메라 켜기 (12/5 Jin "자동으로 사진촬영 준비") — 지난번에 고른 카메라로 */
+  autoStart?: boolean;
 }
+
+/** 지난번에 고른 카메라 (기기에 기억, 12/5) */
+const CAM_KEY = 'g7bb-booth-cam';
 
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -135,7 +140,7 @@ const MARK_ITEMS: { key: keyof Marks; label: string }[] = [
   { key: 'foot', label: '행사·번호·QR' },
 ];
 
-export default function PhotoPostcard({ insect, owner, visit, order, pin }: Props) {
+export default function PhotoPostcard({ insect, owner, visit, order, pin, autoStart }: Props) {
   const [orient, setOrient] = useState<Orient>('portrait');
   const [bg, setBg] = useState<PhotoBgKey>('blur');
   const [strength, setStrength] = useState<KeyStrength>('normal');
@@ -516,6 +521,23 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     setLive(false);
   }, []);
   useEffect(() => stopCamera, [stopCamera]);
+  // 📸 열리자마자 카메라 켜기 — 지난번에 고른 카메라가 아직 있으면 그걸로 (12/5 Jin "자동으로 사진촬영 준비")
+  useEffect(() => {
+    if (!autoStart) return;
+    let cam = '';
+    try {
+      cam = localStorage.getItem(CAM_KEY) || '';
+    } catch {}
+    (async () => {
+      if (cam) {
+        const list = await navigator.mediaDevices?.enumerateDevices?.().catch(() => [] as MediaDeviceInfo[]);
+        if (!list?.some((d) => d.kind === 'videoinput' && d.deviceId === cam)) cam = '';
+      }
+      if (cam) setDeviceId(cam);
+      void startCamera(cam ? { device: cam } : {});
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function startCamera(opts: { face?: 'environment' | 'user'; device?: string } = {}) {
     setMsg('');
@@ -1210,6 +1232,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
             value={deviceId}
             onChange={(e) => {
               setDeviceId(e.target.value);
+              try {
+                localStorage.setItem(CAM_KEY, e.target.value);
+              } catch {}
               startCamera({ device: e.target.value });
             }}
           >

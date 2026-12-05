@@ -17,6 +17,8 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/admin/poster', emoji: '🖨️', title: '만든 카드 다시 보기 · 출력', desc: '곤충 찾기 → 셀피 카드 · A3 포스터 · 원본 그림 받기 · 📸 엽서 사진' },
   // 12/5 Jin: 촬영부스 사진 관련도 맨 위로
   { href: '/admin/poster?mode=photo', emoji: '📸', title: '촬영부스 · 곤충이랑 엽서 사진', desc: '초록 화면 앞에서 찍기 → 내 곤충이랑 합쳐 셀피 엽서(100×148) · 📺 큰 화면 · 배경 고르기 · ☁️ 보관' },
+  // 12/5 Jin "새 카드가 올라가는 순간 셀피로 자동 인쇄" — 카드 인쇄 폰(유진)에서 켜두기
+  { href: '/admin/auto-print', emoji: '🔔', title: '새 카드 바로 인쇄 (셀피 카드)', desc: '켜두면 아이가 곤충을 만들 때마다 띵! + 카드가 뜸 → 📤 셀피로 한 번 → Canon PRINT' },
   { href: '/admin/booth-screen', emoji: '🖥️', title: '촬영부스 모니터 (지나가는 사람용)', desc: '촬영 노트북에 연결한 모니터에 띄우기 · 지금 촬영 중인 모습 실시간 + 오늘 찍은 엽서 · 촬영 창과 같은 노트북에서' },
   // 🧪 (체험용) 11/25 — 큰 화면(노트북)에서 연다
   { href: '/howto', emoji: '🎬', title: '게임 설명 (큰 화면)', desc: '(체험용) 한 장씩 넘기며 설명 · 필살기 타이밍·주의할 점 · → 키/스페이스바로 넘기기' },

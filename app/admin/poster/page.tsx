@@ -18,6 +18,7 @@ import PhotoPostcard from './photo-postcard';
 import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
 import { eventFor } from '@/lib/event-config';
+import { playSound, unlockAudio } from '@/lib/sfx';
 
 // ─────────────────────────────────────────────────────────────
 // 직원용: 곤충 찾기 → 원본 그림 받기 / A3 포스터 인쇄 (2026-10-01 Jin: "내 곤충 A3 포스터로 뽑아보려고")
@@ -151,6 +152,63 @@ function PosterDesk() {
     if (new URLSearchParams(window.location.search).get('mode') === 'photo') setMode('photo');
   }, []);
 
+  // 🆕 새 곤충 자동으로 (12/5 Jin "포스터는 자동으로 사진촬영 준비 — 사람이 덜 필요하게"):
+  // 📸 엽서 탭에서 8초마다 새 곤충(그림 없이)을 확인 → 아무도 안 열려 있으면 바로 열고 카메라까지 켬,
+  // 누가 열려 있으면(찍는 중일 수 있으니) 위에 "🆕 다음 친구" 띠만 — 누르면 그 아이로.
+  const [autoNew, setAutoNew] = useState(true);
+  const [nextUp, setNextUp] = useState<(ListRow & { owner: Owner | null }) | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const pickedRef = useRef<Picked | null>(null);
+  pickedRef.current = picked;
+  const seenRef = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      setAutoNew(localStorage.getItem('g7bb-booth-autonew') !== '0');
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (mode !== 'photo' || !autoNew) return;
+    let alive = true;
+    if (!seenRef.current) seenRef.current = new Date().toISOString();
+    const tick = async () => {
+      try {
+        const { data } = await supabase
+          .from('insects')
+          .select('id, nickname, species, level, player_id, created_at')
+          .gt('created_at', seenRef.current!)
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (!alive || !data?.length) return;
+        seenRef.current = (data[0] as any).created_at;
+        const got = data as ListRow[];
+        const ids = Array.from(new Set(got.map((r) => r.player_id)));
+        const { data: ps } = await supabase.from('players').select('id, display_name, ticket_code, survey').in('id', ids);
+        const add = new Map<string, Owner>();
+        (ps || []).forEach((p: any) => add.set(p.id, p));
+        if (!alive) return;
+        setOwners((m) => new Map([...Array.from(m), ...Array.from(add)]));
+        setRows((rs) => [...got, ...rs.filter((r) => !got.some((g) => g.id === r.id))]);
+        setFresh((f) => new Set([...Array.from(f), ...got.map((g) => g.id)]));
+        const newest = got[0];
+        const owner = add.get(newest.player_id) ?? null;
+        playSound('next');
+        try {
+          navigator.vibrate?.([200, 100, 200]);
+        } catch {}
+        if (!pickedRef.current) void open(newest, owner);
+        else setNextUp({ ...newest, owner });
+      } catch {
+        /* 다음 번에 */
+      }
+    };
+    const t = window.setInterval(tick, 8000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, autoNew]);
+
   // ↩️ 12/5 Jin: 곤충을 연 뒤 뒤로가기 → 목록으로 (전엔 직원 메뉴까지 나가버림).
   // 열 때 기록을 한 칸 쌓고, 뒤로가기(popstate)면 닫고 아까 보던 목록 자리로 스크롤.
   const listScroll = useRef(0);
@@ -171,8 +229,9 @@ function PosterDesk() {
     else setPicked(null);
   }
 
-  async function open(row: ListRow) {
+  async function open(row: ListRow, ownerOverride?: Owner | null) {
     if (!picked) listScroll.current = window.scrollY;
+    setNextUp((n) => (n?.id === row.id ? null : n));
     setOpening(row.id);
     setError('');
     try {
@@ -182,7 +241,7 @@ function PosterDesk() {
         supabase.from('insects').select('id').eq('player_id', row.player_id).order('created_at', { ascending: true }),
       ]);
       if (e) throw e;
-      const owner = owners.get(row.player_id) ?? null;
+      const owner = ownerOverride !== undefined ? ownerOverride : (owners.get(row.player_id) ?? null);
       const order = (siblings || []).findIndex((s: any) => s.id === row.id) + 1;
       setHiRes(null);
       setPicked({
@@ -343,6 +402,33 @@ function PosterDesk() {
           </button>
         </form>
         {error && <p className="text-center text-sm text-red-400">{error}</p>}
+        {mode === 'photo' && (
+          <button
+            onClick={() => {
+              const v = !autoNew;
+              setAutoNew(v);
+              unlockAudio(['next']);
+              try {
+                localStorage.setItem('g7bb-booth-autonew', v ? '1' : '0');
+              } catch {}
+            }}
+            className={`rounded-xl px-4 py-2 text-sm font-bold text-left ${autoNew ? 'bg-emerald-500/15 border-2 border-emerald-400' : 'bg-slate-800 border-2 border-slate-600'}`}
+          >
+            {autoNew ? '🆕 새 곤충 자동으로 열기 · 켜짐 ✅' : '🆕 새 곤충 자동으로 열기 · 꺼짐'}
+            <span className="block text-[11px] font-normal text-slate-400">
+              아이가 곤충을 만들면 띵! → 아무도 안 열려 있으면 바로 열리고 카메라까지 켜져. 찍는 중이면 위에 &quot;다음 친구&quot; 만 떠.
+            </span>
+          </button>
+        )}
+        {nextUp && picked && (
+          <button
+            onClick={() => void open(nextUp, nextUp.owner)}
+            className="sticky top-2 z-30 rounded-2xl bg-amber-400 text-slate-900 px-4 py-3 font-black text-left shadow-lg animate-pop"
+          >
+            🆕 다음 친구: {nextUp.nickname} · {nextUp.owner?.display_name || '(이름 없음)'} ({displayTicket(nextUp.owner?.ticket_code) || '-'})
+            <span className="block text-xs font-bold opacity-80">눌러서 열기 (지금 아이 엽서를 다 만든 뒤에)</span>
+          </button>
+        )}
       </div>
 
       {picked && (
@@ -437,7 +523,7 @@ function PosterDesk() {
           </div>
 
           {mode === 'photo' ? (
-            <PhotoPostcard key={picked.insect.id} insect={picked.insect} owner={picked.owner} visit={picked.visit} order={picked.order} pin={pin} />
+            <PhotoPostcard key={picked.insect.id} insect={picked.insect} owner={picked.owner} visit={picked.visit} order={picked.order} pin={pin} autoStart />
           ) : mode === 'card' && cardKind === 'selphy' ? (
             <div className="overflow-x-auto">
               <div ref={cardRef} className="mx-auto" style={{ width: 540 }}>
@@ -485,7 +571,10 @@ function PosterDesk() {
               }`}
             >
               <div className="flex-1 min-w-0">
-                <p className="font-bold truncate">{row.nickname}</p>
+                <p className="font-bold truncate">
+                  {fresh.has(row.id) && <span className="mr-1 text-amber-300">🆕</span>}
+                  {row.nickname}
+                </p>
                 <p className="text-xs text-slate-400 truncate">
                   {owner?.display_name || '(이름 없음)'} · {displayTicket(owner?.ticket_code) || '-'} · {row.species} · LV.{row.level ?? 1}
                 </p>
