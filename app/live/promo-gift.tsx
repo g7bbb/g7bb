@@ -1,6 +1,6 @@
 'use client';
 
-// 🎁 "곤충과 찍은 사진 액자 + 곤충 카드를 선물로 드려요!" — 순위판 중간에 약 4초 (lib/promo-gift.ts)
+// 🎁 "곤충과 찍은 사진 액자 + 곤충 카드를 선물로 드려요!" — 순위판 중간에 약 5.5초 (lib/promo-gift.ts)
 // 가로 모니터는 한 줄에 4개, 세로 모니터는 2×2. 하나씩 톡톡 튀어나온다.
 
 import { PROMO_MS, type PromoItem } from '@/lib/promo-gift';
@@ -17,8 +17,9 @@ export default function PromoGift({ items }: { items: PromoItem[] }) {
       <p className="relative text-center font-black leading-tight text-[min(6.4vw,6.6vh)]">
         🎁 <span className="bonus-title">선물로 드려요!</span>
       </p>
-      <p className="relative mt-[0.6vh] text-center font-black text-white text-[min(3.8vw,3.4vh)] drop-shadow-[0_0_10px_rgba(0,0,0,0.9)]">
-        📸 내 곤충이랑 찍은 <span className="text-amber-300">사진 액자</span> + 🃏 <span className="text-amber-300">곤충 카드</span>
+      <p className="relative mt-[0.8vh] px-[3vw] text-center font-black leading-snug text-white text-[min(5vw,4.8vh)] drop-shadow-[0_0_10px_rgba(0,0,0,0.9)]">
+        <span className="inline-block whitespace-nowrap">📸 내 곤충이랑 찍은 <span className="text-amber-300">사진 액자</span></span>{' '}
+        <span className="inline-block whitespace-nowrap">+ 🃏 <span className="text-amber-300">곤충 카드</span></span>
       </p>
       <div className="promo-grid relative mt-[2.4vh]">
         {items.map((it, i) => (
@@ -31,7 +32,7 @@ export default function PromoGift({ items }: { items: PromoItem[] }) {
           </div>
         ))}
       </div>
-      <p className="relative mt-[2vh] text-center font-bold text-slate-200 text-[min(3vw,2.6vh)]">촬영부스에서 내 곤충이랑 찍어봐! 👉</p>
+      <p className="relative mt-[2vh] px-[3vw] text-center font-black leading-snug text-amber-100 text-[min(4.4vw,4.2vh)] drop-shadow-[0_0_10px_rgba(0,0,0,0.9)]">촬영부스에서 내 곤충이랑 찍어봐! 👉</p>
     </div>
   );
 }

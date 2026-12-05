@@ -14,7 +14,7 @@ export interface PromoItem {
 }
 
 /** 한 번 보여주는 시간 */
-export const PROMO_MS = 4000;
+export const PROMO_MS = 5500; // 12/5 Jin: 4초 → 1.5초 더
 
 // 12/5 Jin 이 보낸 4장 (Jin·아들 사진, 넣어도 된다고 함). QR·번호는 가리고, 엽서 머리는 "로고 + G7BB 탐험대" 로 다시 그림
 // (scratchpad pg/fix.js). 전쟁장수풍뎅이 엽서 오른쪽 까만 띠(폰 카메라)는 흐린 그림으로 채움.
