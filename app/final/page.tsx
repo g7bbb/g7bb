@@ -212,6 +212,9 @@ function FinalInner() {
           >
             💬 카카오톡 채널에서 물어보기
           </a>
+          <a href={KAKAO_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="mt-1 block text-[0.85rem] font-bold underline underline-offset-2 break-all">
+            {KAKAO_CHANNEL_URL.replace(/^https?:\/\//, '')}
+          </a>
         </div>
       </div>
       <header className="shrink-0 rounded-3xl p-[3px] bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-500 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
