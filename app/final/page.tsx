@@ -10,7 +10,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import { CURRENT_EVENT, EVENT_END, SEASON_FROM } from '@/lib/event-config';
+import { CURRENT_EVENT, EVENT_END, SEASON_FROM, finalRankingCloseAt } from '@/lib/event-config';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { loadKidNames } from '@/lib/kid-names';
@@ -77,6 +77,8 @@ function FinalInner() {
 
   useEffect(() => {
     let alive = true;
+    // 볼 수 있는 기간이 끝났으면 아예 안 불러온다
+    if (Date.now() >= finalRankingCloseAt().getTime()) return;
     (async () => {
       try {
         const viewerIsTest = ticket ? isTestTicket(ticket) : false;
@@ -181,11 +183,21 @@ function FinalInner() {
     touchedAt.current = performance.now();
   };
   const end = new Date(EVENT_END);
+  const closeAt = finalRankingCloseAt();
+  const closed = Date.now() >= closeAt.getTime();
+  const closeLabel = `${closeAt.getMonth() + 1}월 ${closeAt.getDate()}일`;
   const k = params.get('k');
   const enterHref = ticket ? `/start?t=${encodeURIComponent(ticket)}${k ? `&k=${encodeURIComponent(k)}` : ''}&go=1` : '/';
 
   return (
     <main className="h-[100dvh] overflow-hidden px-4 py-3 flex flex-col gap-2.5 max-w-xl mx-auto" style={{ wordBreak: 'keep-all' }}>
+      {/* 📢 12/5 Jin: "QR 랭킹접속은 행사가 끝난 주 1주일간만 볼 수 있고, 그 뒤엔 접속할 수 없다고 맨 위에 잘 보이게" */}
+      <div className="shrink-0 rounded-2xl border-2 border-yellow-300 bg-yellow-300 px-3 py-2 text-center text-slate-900 shadow-[0_0_18px_rgba(253,224,71,0.45)]">
+        <p className="text-[0.95rem] font-black leading-snug">📢 QR 랭킹 보기는 행사가 끝나고 1주일 동안만 볼 수 있어요!</p>
+        <p className="text-[0.8rem] font-bold leading-snug">
+          {closed ? '보는 기간이 끝나서 이제 접속할 수 없어요.' : `${closeLabel}까지 · 그 뒤엔 접속할 수 없어요.`}
+        </p>
+      </div>
       <header className="shrink-0 rounded-3xl p-[3px] bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-500 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
         <div className="rounded-[1.35rem] bg-slate-950 px-3 py-2.5 text-center">
           <div className="flex items-center justify-center gap-2">
@@ -201,7 +213,7 @@ function FinalInner() {
         </div>
       </header>
 
-      {mine && (
+      {mine && !closed && (
         <div className="shrink-0 rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-2.5 text-center">
           <p className="text-sm text-emerald-200 font-bold">
             {mine.kid ? `👦 ${mine.kid}` : `${displayTicket(mine.ticket)}번`}의 최종 순위
@@ -220,7 +232,13 @@ function FinalInner() {
         </div>
       )}
 
-      {error ? (
+      {closed ? (
+        <p className="flex-1 text-center text-slate-300 py-10 leading-relaxed">
+          🙏 랭킹 보기 기간이 끝났어요.
+          <br />
+          참여해줘서 정말 고마워! 다음 행사에서 또 만나자 🐞
+        </p>
+      ) : error ? (
         <p className="flex-1 text-center text-rose-300 py-10">{error}</p>
       ) : !rows ? (
         <p className="flex-1 text-center text-slate-400 py-10">순위 불러오는 중...</p>

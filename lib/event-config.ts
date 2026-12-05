@@ -56,8 +56,12 @@ export const CURRENT_EVENT: EventInfo = {
  * Vercel 환경변수 `NEXT_PUBLIC_EVENT_END` 가 있으면 그게 이긴다. (지금: 12/6 18시 한국 = 09:00Z)
  */
 export const EVENT_END = process.env.NEXT_PUBLIC_EVENT_END || '2026-12-06T09:00:00Z';
-/** QR → 최종 랭킹으로 보내는 기간 (끝난 뒤 14일) — 다음 행사·체험 교실에서 QR 이 다시 평소처럼 되게 */
-export const FINAL_REDIRECT_DAYS = 14;
+/** QR → 최종 랭킹으로 보내는 기간 (끝난 뒤 1주일, 12/5 Jin) — 그 뒤엔 /final 도 닫히고 QR 은 평소처럼 */
+export const FINAL_REDIRECT_DAYS = 7;
+/** 최종 랭킹을 볼 수 있는 마지막 시각 */
+export function finalRankingCloseAt(): Date {
+  return new Date(Date.parse(EVENT_END) + FINAL_REDIRECT_DAYS * 86_400_000);
+}
 /** 지금 QR 을 최종 랭킹으로 보낼 때인가 */
 export function finalRankingOpen(now = Date.now()): boolean {
   const end = Date.parse(EVENT_END);
