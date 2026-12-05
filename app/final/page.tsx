@@ -1,6 +1,8 @@
 'use client';
 
-// 🏆 최종 랭킹 TOP 20 — 행사가 끝난 뒤 카드·미니포스터·엽서 QR 로 들어오면 보이는 화면 (12/5 Jin)
+// 🏆 최종 랭킹 TOP 20 — 카드·미니포스터·엽서 QR 로 들어오면 보이는 화면 (12/5 Jin)
+// - 누가 오나: lib/final-ranking.ts shouldShowFinal (부산 게임을 마친 아이 · 대전·인천 아이 · 행사 끝난 뒤엔 누구나), 행사 끝 + 1주일까지
+// - 대전·인천 아이는 마지막으로 논 행사의 랭킹 (lastEventForPlayer)
 // - "우리 랭킹 영상 말고 20위까지 슬라이드, 1~5위는 천천히, 10위까지는 조금 더 빨리, 20위까지는 더 빨리" (Jin)
 // - 순위는 /ranking 과 같은 기준(이번 행사 · 아이별 최고 점수 · 테스트 번호는 따로) + **행사 끝 시각(EVENT_END) 전 기록만** → 행사 뒤엔 안 바뀐다.
 // - 그림은 안 받는다(글자만) → 한 번 열 때 데이터 수십 KB. 서버 부담 거의 없음.
@@ -11,7 +13,8 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { KAKAO_CHANNEL_URL } from '@/lib/site';
-import { CURRENT_EVENT, EVENT_END, SEASON_FROM, finalRankingCloseAt } from '@/lib/event-config';
+import { CURRENT_EVENT, EVENT_END, finalRankingCloseAt, type EventInfo } from '@/lib/event-config';
+import { lastEventForPlayer, rankingWindow } from '@/lib/final-ranking';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { loadKidNames } from '@/lib/kid-names';
@@ -48,17 +51,14 @@ interface Mine {
   total: number;
 }
 
-/** 이번 행사 랭킹 기록 (행사 끝 시각 전까지, 그림 없이 3칸만) */
-async function loadFinalBattles() {
+/** 그 행사 랭킹 기록 (이번 행사는 행사 끝 시각 전까지, 그림 없이 3칸만) */
+async function loadFinalBattles(ev: EventInfo) {
+  const win = rankingWindow(ev);
   const out: { player_id: string; insect_id: string; score: number }[] = [];
   for (let page = 0; page < 20; page++) {
-    const { data, error } = await supabase
-      .from('battles')
-      .select('player_id, insect_id, score')
-      .gte('created_at', SEASON_FROM)
-      .lt('created_at', EVENT_END)
-      .order('score', { ascending: false })
-      .range(page * 1000, page * 1000 + 999);
+    let q = supabase.from('battles').select('player_id, insect_id, score').gte('created_at', win.from);
+    if (win.to) q = q.lt('created_at', win.to);
+    const { data, error } = await q.order('score', { ascending: false }).range(page * 1000, page * 1000 + 999);
     if (error) throw error;
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
@@ -73,6 +73,8 @@ function FinalInner() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [error, setError] = useState('');
+  /** 보여주는 행사 — 대전·인천 아이면 그 행사 (12/5 Jin "자기들의 순위를") */
+  const [ev, setEv] = useState<EventInfo>(CURRENT_EVENT);
   const listRef = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(0);
 
@@ -83,13 +85,12 @@ function FinalInner() {
     (async () => {
       try {
         const viewerIsTest = ticket ? isTestTicket(ticket) : false;
-        const [battles, testIds, me] = await Promise.all([
-          loadFinalBattles(),
-          loadTestPlayerIds(),
-          ticket
-            ? supabase.from('players').select('id, display_name').eq('ticket_code', ticket).maybeSingle().then((r) => r.data as { id: string; display_name: string } | null)
-            : Promise.resolve(null),
-        ]);
+        const me = ticket
+          ? ((await supabase.from('players').select('id, display_name').eq('ticket_code', ticket).maybeSingle()).data as { id: string; display_name: string } | null)
+          : null;
+        const myEvent = me ? await lastEventForPlayer(me.id).catch(() => CURRENT_EVENT) : CURRENT_EVENT;
+        if (alive) setEv(myEvent);
+        const [battles, testIds] = await Promise.all([loadFinalBattles(myEvent), loadTestPlayerIds()]);
         const best = new Map<string, { score: number; insect_id: string }>();
         battles.forEach((b) => {
           if (testIds.has(b.player_id) !== viewerIsTest) return;
@@ -184,9 +185,17 @@ function FinalInner() {
     touchedAt.current = performance.now();
   };
   const end = new Date(EVENT_END);
+  /** 한국 시간 글자 (기기 시간대와 상관없이) */
+  const kst = (d: Date) => {
+    const k = new Date(d.getTime() + 9 * 3_600_000);
+    return { m: k.getUTCMonth() + 1, d: k.getUTCDate(), h: k.getUTCHours() };
+  };
+  const endK = kst(end);
+  /** 부산 행사가 아직 안 끝났으면 '지금 랭킹' (게임을 마친 아이가 행사 중에 QR 로 볼 때) */
+  const live = ev === CURRENT_EVENT && Date.now() < end.getTime();
   const closeAt = finalRankingCloseAt();
   const closed = Date.now() >= closeAt.getTime();
-  const closeLabel = `${closeAt.getMonth() + 1}월 ${closeAt.getDate()}일`;
+  const closeLabel = `${kst(closeAt).m}월 ${kst(closeAt).d}일`;
   const k = params.get('k');
   const enterHref = ticket ? `/start?t=${encodeURIComponent(ticket)}${k ? `&k=${encodeURIComponent(k)}` : ''}&go=1` : '/';
 
@@ -222,12 +231,16 @@ function FinalInner() {
           <div className="flex items-center justify-center gap-2">
             <BrandMark size={40} className="shrink-0" />
             <p className="text-[1.55rem] leading-tight font-black">
-              🏆 <span className="text-amber-300">최종 랭킹</span> TOP 20
+              🏆 <span className="text-amber-300">{live ? '지금 랭킹' : '최종 랭킹'}</span> TOP 20
             </p>
           </div>
-          <p className="mt-0.5 text-xs font-bold text-slate-300">{CURRENT_EVENT.name}</p>
+          <p className="mt-0.5 text-xs font-bold text-slate-300">{ev.name}</p>
           <p className="text-[0.7rem] text-slate-500">
-            {end.getMonth() + 1}월 {end.getDate()}일 {end.getHours()}시 행사 끝 기준 · 참여해줘서 고마워! 🐞
+            {live
+              ? `아직 행사 중! ${endK.m}월 ${endK.d}일 ${endK.h}시에 최종 확정돼 🐞`
+              : ev === CURRENT_EVENT
+                ? `${endK.m}월 ${endK.d}일 ${endK.h}시 행사 끝 기준 · 참여해줘서 고마워! 🐞`
+                : `${ev.short} 행사 최종 기록 · 참여해줘서 고마워! 🐞`}
           </p>
         </div>
       </header>
@@ -235,7 +248,7 @@ function FinalInner() {
       {mine && !closed && (
         <div className="shrink-0 rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-2.5 text-center">
           <p className="text-sm text-emerald-200 font-bold">
-            {mine.kid ? `👦 ${mine.kid}` : `${displayTicket(mine.ticket)}번`}의 최종 순위
+            {mine.kid ? `👦 ${mine.kid}` : `${displayTicket(mine.ticket)}번`}의 {live ? '지금' : '최종'} 순위
           </p>
           <p className="text-2xl font-black text-white leading-tight">
             {mine.rank ? (

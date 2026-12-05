@@ -22,7 +22,7 @@ import QuizPopup from '@/app/quiz/quiz-popup';
 import { QUIZ_EASY, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
-import { finalRankingOpen } from '@/lib/event-config';
+import { shouldShowFinal } from '@/lib/final-ranking';
 import { fetchExperienceMode } from '@/lib/experience';
 import {
   COLLECTING_OPTIONS,
@@ -39,20 +39,6 @@ import {
 function StartInner() {
   const router = useRouter();
   const params = useSearchParams();
-
-  // 🏁 행사가 끝났으면 카드·미니포스터 QR 로 온 사람에게 먼저 최종 랭킹 TOP 20 (12/5 Jin, lib/event-config.ts EVENT_END).
-  // 체험 모드(교실)이거나 "내 곤충으로 들어가기"(go=1)로 온 거면 평소처럼.
-  useEffect(() => {
-    if (!params.get('t') || params.get('go') === '1' || !finalRankingOpen()) return;
-    let alive = true;
-    void fetchExperienceMode().then((on) => {
-      if (alive && !on) router.replace(`/final?${params.toString()}`);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const [ticket, setTicket] = useState('');
   const [nickname, setNickname] = useState('');
@@ -594,10 +580,50 @@ function ChoiceGrid({
   );
 }
 
+// 🏆 QR 로 온 아이를 먼저 랭킹 화면(/final)으로 보낼지 보는 문 (12/5 Jin, lib/final-ranking.ts)
+// - 부산 아이: 게임을 다 했으면(또는 행사가 끝났으면) · 대전·인천 아이: 자기 행사 랭킹 · 볼 수 있는 건 행사 끝 + 1주일까지.
+// - 체험 모드(교실)이거나 "내 곤충으로 들어가기"(go=1)로 온 거면 평소처럼. 확인이 실패해도 평소처럼.
+// - 확인하는 동안 StartInner 를 안 그린다 (다시 온 화면이 먼저 떴다 사라지지 않게).
+function StartGate() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const t = params.get('t');
+  const [ready, setReady] = useState(!t || params.get('go') === '1');
+  useEffect(() => {
+    if (ready) return;
+    let alive = true;
+    let passed = false;
+    const pass = () => {
+      passed = true;
+      if (alive) setReady(true);
+    };
+    const timer = window.setTimeout(pass, 6000); // 느린 인터넷이어도 6초 뒤엔 평소처럼
+    (async () => {
+      try {
+        if (await fetchExperienceMode()) return pass();
+        if (await shouldShowFinal(t!)) {
+          if (alive && !passed) router.replace(`/final?${params.toString()}`);
+          return;
+        }
+      } catch {
+        /* 평소처럼 */
+      }
+      pass();
+    })();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!ready) return <p className="min-h-screen flex items-center justify-center text-slate-400">잠깐만...</p>;
+  return <StartInner />;
+}
+
 export default function StartPage() {
   return (
     <Suspense fallback={null}>
-      <StartInner />
+      <StartGate />
     </Suspense>
   );
 }
