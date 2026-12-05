@@ -22,6 +22,8 @@ import QuizPopup from '@/app/quiz/quiz-popup';
 import { QUIZ_EASY, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
+import { finalRankingOpen } from '@/lib/event-config';
+import { fetchExperienceMode } from '@/lib/experience';
 import {
   COLLECTING_OPTIONS,
   COLLECTING_QUESTION,
@@ -37,6 +39,20 @@ import {
 function StartInner() {
   const router = useRouter();
   const params = useSearchParams();
+
+  // 🏁 행사가 끝났으면 카드·미니포스터 QR 로 온 사람에게 먼저 최종 랭킹 TOP 20 (12/5 Jin, lib/event-config.ts EVENT_END).
+  // 체험 모드(교실)이거나 "내 곤충으로 들어가기"(go=1)로 온 거면 평소처럼.
+  useEffect(() => {
+    if (!params.get('t') || params.get('go') === '1' || !finalRankingOpen()) return;
+    let alive = true;
+    void fetchExperienceMode().then((on) => {
+      if (alive && !on) router.replace(`/final?${params.toString()}`);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [ticket, setTicket] = useState('');
   const [nickname, setNickname] = useState('');

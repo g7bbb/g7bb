@@ -49,6 +49,22 @@ export const CURRENT_EVENT: EventInfo = {
   from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-04T15:00:00Z', // 12/5 0시 (한국)
 };
 
+/**
+ * 🏁 이번 행사가 끝나는 시각 (12/5 Jin: "행사가 끝나면 카드·미니포스터 QR 로 들어온 사람에게 최종 랭킹을").
+ * 이 시각부터 종이·카드·엽서·포스터 QR(/start?t=…)로 오면 먼저 🏆 최종 랭킹 TOP 20(/final)을 보여준다 ("내 곤충으로 들어가기" 버튼은 남김).
+ * 최종 랭킹은 이 시각 **전** 기록만 센다 → 행사 뒤에 누가 더 배틀해도 순위가 안 바뀐다.
+ * Vercel 환경변수 `NEXT_PUBLIC_EVENT_END` 가 있으면 그게 이긴다. (지금: 12/6 18시 한국 = 09:00Z)
+ */
+export const EVENT_END = process.env.NEXT_PUBLIC_EVENT_END || '2026-12-06T09:00:00Z';
+/** QR → 최종 랭킹으로 보내는 기간 (끝난 뒤 14일) — 다음 행사·체험 교실에서 QR 이 다시 평소처럼 되게 */
+export const FINAL_REDIRECT_DAYS = 14;
+/** 지금 QR 을 최종 랭킹으로 보낼 때인가 */
+export function finalRankingOpen(now = Date.now()): boolean {
+  const end = Date.parse(EVENT_END);
+  if (!Number.isFinite(end)) return false;
+  return now >= end && now < end + FINAL_REDIRECT_DAYS * 86_400_000;
+}
+
 /** 시작 순서대로 — 곤충을 만든 시각이 어느 행사인지 찾을 때 (그 행사 시작 ~ 다음 행사 시작 전) */
 const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, CURRENT_EVENT];
 
