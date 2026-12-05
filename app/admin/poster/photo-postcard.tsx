@@ -54,9 +54,11 @@ const SIZE: Record<Orient, [number, number]> = {
 /**
  * 🖼️ 액자용 (12/5 Jin, 4x6 스탠딩 페이퍼프레임 — 창이 사진보다 작아 가장자리가 가려짐):
  * 엽서(100×148mm) 안에서 액자 창에 보이는 자리(세로 기준 mm)에만 엽서를 그리고 바깥은 흰 여백.
- * 창은 사진으로 잰 약 89×139mm — 넣을 때 1~2mm 어긋나도 안 잘리게 2mm씩 안쪽으로. 창이 다르면 이 두 숫자만 바꾸면 된다.
+ * 창은 사진으로 잰 약 89×139mm — 처음엔 2mm씩 안쪽(85×135)으로 했다가,
+ * 12/5 Jin 이 뽑아보니 여유가 있어서 "10% 더 크게" → 폭 85×1.1 = 93.5, 높이는 종이(148)가 끝이라 146(위아래 1mm).
+ * 창이 다르면 이 두 숫자만 바꾸면 된다.
  */
-const FRAME_VIEW_MM = { w: 85, h: 135 };
+const FRAME_VIEW_MM = { w: 93.5, h: 146 };
 const POSTCARD_MM = { w: 100, h: 148 };
 function frameInset(W: number, H: number) {
   const land = W > H;
