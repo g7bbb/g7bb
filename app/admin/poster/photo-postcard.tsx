@@ -20,7 +20,6 @@ import QRCode from 'qrcode';
 import type { Insect, Player } from '@/lib/types';
 import { displayTicket } from '@/lib/ticket';
 import { tierForVisit } from '@/lib/card';
-import { GAME_NAME } from '@/lib/brand';
 import { SITE_URL } from '@/lib/site';
 import { eventFor } from '@/lib/event-config';
 import { cutoutInsect } from '@/lib/cutout';
@@ -100,6 +99,20 @@ async function boothApi(payload: Record<string, unknown>) {
   return data;
 }
 
+/** 엽서 맨 위 글씨 (로고 옆) — 12/5 Jin "꾸러기 빼고 로고와 G7BB 만" */
+const POSTCARD_TITLE = 'G7BB';
+
+/** 🏷️ 엽서에 넣을 글씨 묶음 — 마지막에 직원이 끄고 켠다 */
+type Marks = { logo: boolean; name: boolean; kid: boolean; foot: boolean };
+const ALL_MARKS: Marks = { logo: true, name: true, kid: true, foot: true };
+const NO_MARKS: Marks = { logo: false, name: false, kid: false, foot: false };
+const MARK_ITEMS: { key: keyof Marks; label: string }[] = [
+  { key: 'logo', label: '위 로고·G7BB' },
+  { key: 'name', label: 'LV·곤충 이름' },
+  { key: 'kid', label: '닉네임·종류' },
+  { key: 'foot', label: '행사·번호·QR' },
+];
+
 export default function PhotoPostcard({ insect, owner, visit, order, pin }: Props) {
   const [orient, setOrient] = useState<Orient>('portrait');
   const [bg, setBg] = useState<PhotoBgKey>('blur');
@@ -135,6 +148,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const [savedErr, setSavedErr] = useState('');
   const [thumbs, setThumbs] = useState<Partial<Record<PhotoBgKey, string>>>({});
   const [tick, setTick] = useState(0); // 다시 그리기 신호
+  // 🏷️ 엽서에 넣을 글씨 — 마지막에 직원이 끌 수 있다 (12/5 Jin "로고나 글씨, 닉네임까지 다 지울지 선택")
+  const [marks, setMarks] = useState<Marks>(ALL_MARKS);
 
   const previewRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -151,8 +166,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const qrRef = useRef<HTMLImageElement | null>(null);
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
   const fontRef = useRef('sans-serif');
-  const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot });
-  stateRef.current = { layers, front, flip, orient, strength, bg, rot };
+  const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot, marks });
+  stateRef.current = { layers, front, flip, orient, strength, bg, rot, marks };
 
   const insectAspect = () => (cutRef.current ? cutRef.current.naturalWidth / cutRef.current.naturalHeight : 1);
   const tier = tierForVisit(visit, insect.level);
@@ -252,7 +267,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   // ── 엽서 그리기 (미리보기·저장 같은 함수) ──
   const draw = useCallback(
     (ctx: CanvasRenderingContext2D, W: number, H: number, kid: HTMLCanvasElement | null) => {
-      const { layers: L, front: fr, flip: fl, bg: bgKey } = stateRef.current;
+      const { layers: L, front: fr, flip: fl, bg: bgKey, marks: mk } = stateRef.current;
       const u = Math.min(W, H) / 1000;
       const font = fontRef.current;
       ctx.clearRect(0, 0, W, H);
@@ -298,70 +313,92 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         }
       }
 
-      // 3) 머리 띠 — 게임 이름
+      // 3) 머리 띠 — 로고 + G7BB (12/5 Jin "꾸러기 빼고 로고와 G7BB 만")
       const safe = 0.045 * Math.min(W, H) + 14 * u; // 테두리 + 4mm 안쪽
       const topH = 92 * u;
-      const tg = ctx.createLinearGradient(0, 0, 0, safe + topH + 30 * u);
-      tg.addColorStop(0, 'rgba(2,6,23,0.85)');
-      tg.addColorStop(1, 'rgba(2,6,23,0)');
-      ctx.fillStyle = tg;
-      ctx.fillRect(0, 0, W, safe + topH + 30 * u);
-      const markS = 74 * u;
-      ctx.font = `900 ${52 * u}px ${font}`;
-      const tw = ctx.measureText(GAME_NAME).width;
-      const total = (markRef.current ? markS + 16 * u : 0) + tw;
-      let x = (W - total) / 2;
-      const ty = safe + topH / 2;
-      if (markRef.current) {
-        ctx.drawImage(markRef.current, x, ty - markS / 2, markS, markS);
-        x += markS + 16 * u;
-      }
-      ctx.fillStyle = '#fff';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = 12 * u;
-      ctx.fillText(GAME_NAME, x, ty);
-      ctx.shadowBlur = 0;
-
-      // 4) 아래 이름 띠
-      const panelH = (W > H ? 210 : 250) * u;
-      const py = H - safe - panelH;
-      const pg = ctx.createLinearGradient(0, py - 60 * u, 0, H);
-      pg.addColorStop(0, 'rgba(2,6,23,0)');
-      pg.addColorStop(0.25, 'rgba(2,6,23,0.93)');
-      pg.addColorStop(1, 'rgba(2,6,23,0.96)');
-      ctx.fillStyle = pg;
-      ctx.fillRect(0, py - 60 * u, W, H - py + 60 * u);
-      const qrS = qrRef.current ? panelH - 20 * u : 0;
-      const textW = W - safe * 2 - (qrS ? qrS + 24 * u : 0);
-      ctx.textBaseline = 'alphabetic';
-      const lv = `LV.${insect.level ?? 1}`;
-      ctx.font = `900 ${40 * u}px ${font}`;
-      const lvW = ctx.measureText(lv).width + 30 * u;
-      roundRect(ctx, safe, py + 8 * u, lvW, 54 * u, 27 * u);
-      ctx.fillStyle = frameGradient(ctx, safe, py, lvW, 54 * u, frameColors);
-      ctx.fill();
-      ctx.fillStyle = tier.ink;
-      ctx.fillText(lv, safe + 15 * u, py + 50 * u);
-      ctx.fillStyle = '#fff';
-      fitText(ctx, insect.nickname || '내 곤충', safe + lvW + 18 * u, py + 54 * u, textW - lvW - 18 * u, 64 * u, 900, font);
-      ctx.fillStyle = '#e2e8f0';
-      const sub = [kidName ? `${kidName}의 곤충` : null, insect.species].filter(Boolean).join(' · ');
-      fitText(ctx, sub, safe, py + 128 * u, textW, 42 * u, 700, font);
-      ctx.fillStyle = '#fcd34d';
-      const foot = [eventName, ticket ? `No.${displayTicket(ticket)}` : null].filter(Boolean).join('  ·  ');
-      fitText(ctx, foot, safe, py + (W > H ? 188 : 200) * u, textW, 34 * u, 800, font);
-      qrBoxRef.current = null;
-      if (qrRef.current && qrS) {
-        const qx = W - safe - qrS;
-        const qy = py + 10 * u;
-        // 부스 모니터에는 이 자리를 가린다 (QR 에 번호·비밀번호가 들어 있어서)
-        qrBoxRef.current = { x: (qx - 8 * u) / W, y: (qy - 8 * u) / H, w: (qrS + 16 * u) / W, h: (qrS + 16 * u) / H };
+      if (mk.logo) {
+        const tg = ctx.createLinearGradient(0, 0, 0, safe + topH + 30 * u);
+        tg.addColorStop(0, 'rgba(2,6,23,0.85)');
+        tg.addColorStop(1, 'rgba(2,6,23,0)');
+        ctx.fillStyle = tg;
+        ctx.fillRect(0, 0, W, safe + topH + 30 * u);
+        const markS = 84 * u;
+        ctx.font = `900 ${62 * u}px ${font}`;
+        const tw = ctx.measureText(POSTCARD_TITLE).width;
+        const total = (markRef.current ? markS + 16 * u : 0) + tw;
+        let x = (W - total) / 2;
+        const ty = safe + topH / 2;
+        if (markRef.current) {
+          ctx.drawImage(markRef.current, x, ty - markS / 2, markS, markS);
+          x += markS + 16 * u;
+        }
         ctx.fillStyle = '#fff';
-        roundRect(ctx, qx - 6 * u, qy - 6 * u, qrS + 12 * u, qrS + 12 * u, 10 * u);
-        ctx.fill();
-        ctx.drawImage(qrRef.current, qx, qy, qrS, qrS);
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 12 * u;
+        ctx.fillText(POSTCARD_TITLE, x, ty);
+        ctx.shadowBlur = 0;
+      }
+
+      // 4) 아래 이름 띠 — 끈 줄은 빼고 남은 줄만 아래로 모은다. 다 끄면 띠도 없음.
+      const land = W > H;
+      const showQr = mk.foot && !!qrRef.current;
+      const rows: ('name' | 'sub' | 'foot')[] = [];
+      if (mk.name) rows.push('name');
+      const sub = [kidName ? `${kidName}의 곤충` : null, insect.species].filter(Boolean).join(' · ');
+      if (mk.kid && sub) rows.push('sub');
+      if (mk.foot) rows.push('foot');
+      qrBoxRef.current = null;
+      if (rows.length) {
+        const ROW_H = { name: 66, sub: 74, foot: land ? 60 : 72 } as const;
+        const textH = (rows.reduce((a, r) => a + ROW_H[r], 0) + (land ? 22 : 50)) * u;
+        const qrS = showQr ? ((land ? 210 : 250) - 20) * u : 0;
+        const panelH = Math.max(textH, qrS ? qrS + 20 * u : 0);
+        const py = H - safe - panelH;
+        const pg = ctx.createLinearGradient(0, py - 60 * u, 0, H);
+        pg.addColorStop(0, 'rgba(2,6,23,0)');
+        pg.addColorStop(0.25, 'rgba(2,6,23,0.93)');
+        pg.addColorStop(1, 'rgba(2,6,23,0.96)');
+        ctx.fillStyle = pg;
+        ctx.fillRect(0, py - 60 * u, W, H - py + 60 * u);
+        const textW = W - safe * 2 - (qrS ? qrS + 24 * u : 0);
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = 'left';
+        // 글씨는 띠 아래쪽에 붙인다 (QR 이 더 커서 띠가 길어져도 글씨는 아래에 모임)
+        let y = H - safe - (land ? 22 : 50) * u - rows.reduce((a, r) => a + ROW_H[r], 0) * u;
+        for (const r of rows) {
+          if (r === 'name') {
+            const lv = `LV.${insect.level ?? 1}`;
+            ctx.font = `900 ${40 * u}px ${font}`;
+            const lvW = ctx.measureText(lv).width + 30 * u;
+            roundRect(ctx, safe, y + 8 * u, lvW, 54 * u, 27 * u);
+            ctx.fillStyle = frameGradient(ctx, safe, y, lvW, 54 * u, frameColors);
+            ctx.fill();
+            ctx.fillStyle = tier.ink;
+            ctx.fillText(lv, safe + 15 * u, y + 50 * u);
+            ctx.fillStyle = '#fff';
+            fitText(ctx, insect.nickname || '내 곤충', safe + lvW + 18 * u, y + 54 * u, textW - lvW - 18 * u, 64 * u, 900, font);
+          } else if (r === 'sub') {
+            ctx.fillStyle = '#e2e8f0';
+            fitText(ctx, sub, safe, y + 54 * u, textW, 42 * u, 700, font);
+          } else {
+            ctx.fillStyle = '#fcd34d';
+            const foot = [eventName, ticket ? `No.${displayTicket(ticket)}` : null].filter(Boolean).join('  ·  ');
+            fitText(ctx, foot, safe, y + 54 * u, textW, 34 * u, 800, font);
+          }
+          y += ROW_H[r] * u;
+        }
+        if (showQr && qrS) {
+          const qx = W - safe - qrS;
+          const qy = py + 10 * u;
+          // 부스 모니터에는 이 자리를 가린다 (QR 에 번호·비밀번호가 들어 있어서)
+          qrBoxRef.current = { x: (qx - 8 * u) / W, y: (qy - 8 * u) / H, w: (qrS + 16 * u) / W, h: (qrS + 16 * u) / H };
+          ctx.fillStyle = '#fff';
+          roundRect(ctx, qx - 6 * u, qy - 6 * u, qrS + 12 * u, qrS + 12 * u, 10 * u);
+          ctx.fill();
+          ctx.drawImage(qrRef.current!, qx, qy, qrS, qrS);
+        }
       }
 
       // 5) 등급 테두리 (카드와 같은 색)
@@ -387,7 +424,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     c.width = Math.round(W * previewScale);
     c.height = Math.round(H * previewScale);
     draw(c.getContext('2d')!, c.width, c.height, kidRef.current);
-  }, [live, orient, layers, front, flip, bg, tick, draw, hasShot, previewScale]);
+  }, [live, orient, layers, front, flip, bg, tick, draw, hasShot, previewScale, marks]);
 
   // ── 카메라 ──
   const stopCamera = useCallback(() => {
@@ -1087,8 +1124,37 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       <p className="text-[11px]">버튼이 안 되면: 오른쪽 위 ⋮ → "다른 브라우저로 열기"</p>
     </div>
   );
+  const toggleMark = (k: keyof Marks | 'all' | 'none') => {
+    setMarks((m) => (k === 'all' ? ALL_MARKS : k === 'none' ? NO_MARKS : { ...m, [k]: !m[k] }));
+    // 이미 만든 엽서는 옛 글씨라 치운다 → ✅ 이걸로! 를 다시 누르게
+    setResult((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  };
+  const marksRow = (
+    <div className="bg-slate-900/70 border border-slate-700 rounded-xl p-2 flex flex-col gap-1.5">
+      <p className={`${big ? 'text-base' : 'text-xs'} text-slate-300 font-bold`}>🏷️ 엽서에 넣을 글씨 (끄면 지워져)</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {MARK_ITEMS.map((it) => (
+          <button key={it.key} className={chip(marks[it.key])} onClick={() => toggleMark(it.key)}>
+            {marks[it.key] ? '✅' : '⬜'} {it.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button className={`${btnBg} rounded-lg py-1.5 text-xs font-bold`} onClick={() => toggleMark('all')}>
+          🏷️ 전부 넣기
+        </button>
+        <button className={`${btnBg} rounded-lg py-1.5 text-xs font-bold`} onClick={() => toggleMark('none')}>
+          🧹 사진만 (전부 지우기)
+        </button>
+      </div>
+    </div>
+  );
   const finishControls = hasShot && !live && (
     <div className="flex flex-col gap-2">
+      {marksRow}
       <button
         onClick={() => finish(canShare && !big)}
         disabled={saving}
