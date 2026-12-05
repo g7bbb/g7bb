@@ -16,9 +16,11 @@ export interface PromoItem {
 /** 한 번 보여주는 시간 */
 export const PROMO_MS = 4000;
 
-// 12/5 Jin 이 고른 4개 — 그림 파일(QR 가린 것)이 오면 public/promo/ 에 넣고 아래 주석을 풀면 된다.
-//   { kind: 'frame', src: '/promo/frame-1.jpg', name: '으러차차차' },
-//   { kind: 'frame', src: '/promo/frame-2.jpg', name: '전쟁장수풍뎅이' },
-//   { kind: 'card', src: '/promo/card-1.jpg', name: '무당벌레' },
-//   { kind: 'card', src: '/promo/card-2.jpg', name: '슈퍼메가 사마귀' },
-export const PROMO_ITEMS: PromoItem[] = [];
+// 12/5 Jin 이 보낸 4장 (Jin·아들 사진, 넣어도 된다고 함). QR·번호는 가리고, 엽서 머리는 "로고 + G7BB 탐험대" 로 다시 그림
+// (scratchpad pg/fix.js). 전쟁장수풍뎅이 엽서 오른쪽 까만 띠(폰 카메라)는 흐린 그림으로 채움.
+export const PROMO_ITEMS: PromoItem[] = [
+  { kind: 'frame', src: '/promo/frame-1.jpg', name: '으러차차차' },
+  { kind: 'frame', src: '/promo/frame-2.jpg', name: '전쟁장수풍뎅이' },
+  { kind: 'card', src: '/promo/card-1.jpg', name: '무당벌레' },
+  { kind: 'card', src: '/promo/card-2.jpg', name: '슈퍼 매가 사마귀' },
+];

@@ -118,8 +118,8 @@ async function boothApi(payload: Record<string, unknown>) {
   return data;
 }
 
-/** 엽서 맨 위 글씨 (로고 옆) — 12/5 Jin "꾸러기 빼고 로고와 G7BB 만" */
-const POSTCARD_TITLE = 'G7BB';
+/** 엽서 맨 위 글씨 (로고 옆) — 12/5 Jin "꾸러기 빼고 로고와 G7BB 만" → 같은 날 "G7BB 탐험대" */
+const POSTCARD_TITLE = 'G7BB 탐험대';
 
 /** 🏷️ 엽서에 넣을 글씨 묶음 — 마지막에 직원이 끄고 켠다 */
 type Marks = { logo: boolean; name: boolean; kid: boolean; foot: boolean };

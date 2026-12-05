@@ -51,16 +51,16 @@ function FrameItem({ it, tilt }: { it: PromoItem; tilt: number }) {
   );
 }
 
-/** 금테 곤충 카드 */
+/** 금테 곤충 카드 (카드 그림에 이름·능력치가 이미 있어서 그대로, 카드 모양 1080:1720) */
 function CardItem({ it }: { it: PromoItem }) {
   return (
-    <div className="promo-item aura aura-gold holo-frame rounded-[1.4vmin] p-[0.8vmin]" style={{ background: CARD_FRAME, ['--aura-scale' as string]: 0.6 }}>
+    <div
+      className="promo-item aura aura-gold holo-frame rounded-[1.4vmin] p-[0.8vmin]"
+      style={{ background: CARD_FRAME, aspectRatio: '1080 / 1720', ['--aura-scale' as string]: 0.6 }}
+    >
       <div className="relative h-full w-full overflow-hidden rounded-[1vmin] bg-slate-800">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={it.src} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-[6%] pb-[5%] pt-[25%]">
-          <p className="truncate font-black text-white text-[min(2.2vw,2vh)]">{it.name}</p>
-        </div>
       </div>
     </div>
   );

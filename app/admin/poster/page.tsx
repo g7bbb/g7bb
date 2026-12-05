@@ -151,7 +151,28 @@ function PosterDesk() {
     if (new URLSearchParams(window.location.search).get('mode') === 'photo') setMode('photo');
   }, []);
 
+  // ↩️ 12/5 Jin: 곤충을 연 뒤 뒤로가기 → 목록으로 (전엔 직원 메뉴까지 나가버림).
+  // 열 때 기록을 한 칸 쌓고, 뒤로가기(popstate)면 닫고 아까 보던 목록 자리로 스크롤.
+  const listScroll = useRef(0);
+  const pushedRef = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      if (!pushedRef.current) return;
+      pushedRef.current = false;
+      setPicked(null);
+      setHiRes(null);
+      requestAnimationFrame(() => window.scrollTo({ top: listScroll.current }));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  function closePicked() {
+    if (pushedRef.current) window.history.back();
+    else setPicked(null);
+  }
+
   async function open(row: ListRow) {
+    if (!picked) listScroll.current = window.scrollY;
     setOpening(row.id);
     setError('');
     try {
@@ -170,6 +191,10 @@ function PosterDesk() {
         order: Math.max(order, 1),
         visit: effectiveVisit(Math.max(order, 1), tierForPlayer(owner).card),
       });
+      if (!pushedRef.current) {
+        window.history.pushState({ g7bbPicked: row.id }, '');
+        pushedRef.current = true;
+      }
       window.scrollTo({ top: 0 });
     } catch (err: any) {
       setError(err?.message || '그림을 불러오지 못했어요.');
@@ -322,6 +347,9 @@ function PosterDesk() {
 
       {picked && (
         <>
+          <button className="no-print self-start bg-slate-800 hover:bg-slate-700 rounded-xl px-4 py-2 text-sm font-bold" onClick={closePicked}>
+            ← 목록으로
+          </button>
           <div className="no-print bg-slate-800 rounded-2xl p-4 flex flex-col gap-3">
             <p className="text-sm text-slate-300">
               <b className="text-lg text-white">{picked.insect.nickname}</b>
