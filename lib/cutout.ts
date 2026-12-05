@@ -16,6 +16,8 @@ export interface Cutout {
   src: string; // 투명 PNG data URL
   w: number;
   h: number;
+  /** 오린 곤충이 원래 그림의 어디였는지 (0~1 비율). 📸 엽서 '내 카드 그대로' 가 그림을 곤충 크기에 맞춰 줄일 때 쓴다 (12/5) */
+  box?: { x: number; y: number; w: number; h: number };
 }
 
 let dbp: Promise<IDBDatabase | null> | null = null;
@@ -156,7 +158,7 @@ async function runCut(src: string, outMax: number): Promise<Cutout> {
   out.width = Math.round(cw * k);
   out.height = Math.round(ch2 * k);
   out.getContext('2d')!.drawImage(full, x0, y0, cw, ch2, 0, 0, out.width, out.height);
-  return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
+  return { src: out.toDataURL('image/png'), w: out.width, h: out.height, box: { x: x0 / W, y: y0 / H, w: cw / W, h: ch2 / H } };
 }
 
 /**
@@ -164,7 +166,8 @@ async function runCut(src: string, outMax: number): Promise<Cutout> {
  * @param outMax 결과 긴 변(px). 필드는 360, 📸 엽서 사진(인쇄)은 1024 — 크기마다 따로 저장한다.
  */
 export async function cutoutInsect(id: string, src: string, outMax: number = OUT_MAX): Promise<Cutout | null> {
-  const key = outMax === OUT_MAX ? id : `${id}@${outMax}`;
+  // 엽서용(outMax ≠ 360)은 box 가 있는 새 저장본을 쓴다 — 12/5 전에 저장된 것은 box 가 없어서 이름을 바꿈(한 번 다시 오림)
+  const key = outMax === OUT_MAX ? id : `${id}@${outMax}b`;
   const saved = await savedCutout(key);
   if (saved) return saved;
   const job = chain

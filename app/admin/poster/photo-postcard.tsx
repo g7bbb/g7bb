@@ -162,6 +162,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const blurRef = useRef<HTMLCanvasElement | null>(null); // 흐린 배경 재료
   const fullRef = useRef<HTMLImageElement | null>(null); // 곤충 그림 통째
   const cutRef = useRef<HTMLImageElement | null>(null);
+  const cutBoxRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null); // 오린 곤충이 원래 그림의 어디였나
+  const softRef = useRef<HTMLCanvasElement | null>(null); // 가장자리를 흐리게 지운 카드 그림 (🃏 내 카드 그대로)
   const markRef = useRef<HTMLImageElement | null>(null);
   const qrRef = useRef<HTMLImageElement | null>(null);
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
@@ -188,11 +190,14 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     const cutKey = override?.key ?? insect.id;
     setCutState('loading');
     cutRef.current = null;
+    cutBoxRef.current = null;
+    softRef.current = null;
     bgCache.current.clear();
     loadImg(src)
       .then((im) => {
         if (dead) return;
         fullRef.current = im;
+        softRef.current = featherImage(im);
         const tiny = document.createElement('canvas');
         tiny.width = 24;
         tiny.height = 24;
@@ -207,6 +212,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         if (dead) return;
         if (!c) return setCutState('fail');
         cutRef.current = await loadImg(c.src);
+        cutBoxRef.current = c.box ?? null;
         setCutState('ok');
         setTick((t) => t + 1);
       })
@@ -257,7 +263,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       c = document.createElement('canvas');
       c.width = W;
       c.height = H;
-      drawPhotoBg(c.getContext('2d')!, W, H, key, fullRef.current, blurRef.current);
+      // 🃏 내 카드 그대로: 바탕은 흐리게와 같고, 카드 그림은 곤충 자리에 따로 얹는다 (작은 고르기 그림만 카드 통째)
+      drawPhotoBg(c.getContext('2d')!, W, H, key === 'card' ? 'blur' : key, fullRef.current, blurRef.current);
       if (bgCache.current.size > 12) bgCache.current.clear();
       bgCache.current.set(id, c);
     }
@@ -291,7 +298,13 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           ctx.drawImage(kid, r.x, r.y, r.w, r.h);
           ctx.restore();
         }
-        if (k === 'insect') {
+        if (k === 'insect' && bgKey === 'card' && softRef.current) {
+          // 🃏 카드 그림 통째를, 그 안의 곤충이 오린 곤충과 같은 크기·자리가 되게 줄여서 (가장자리는 바탕에 스며들게)
+          const b = (cutRef.current && cutBoxRef.current) || { x: 0, y: 0, w: 1, h: 1 };
+          const fw = r.w / b.w;
+          const fh = r.h / b.h;
+          ctx.drawImage(softRef.current, r.x - b.x * fw, r.y - b.y * fh, fw, fh);
+        } else if (k === 'insect') {
           if (cutRef.current) {
             ctx.save();
             ctx.shadowColor = 'rgba(255,255,255,0.35)';
@@ -1044,7 +1057,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
           </button>
         ))}
       </div>
-      {!insectShown && <p className="text-[11px] text-slate-400 mt-1">🃏 카드 그대로는 곤충이 그림 안에 있어서 오린 곤충은 안 얹어.</p>}
+      {bg === 'card' && (
+        <p className="text-[11px] text-slate-400 mt-1">🃏 카드 그림을 곤충 크기에 맞춰 줄였어 — 🐞 곤충을 골라 ➕➖·끌기로 크기·자리를 바꿔.</p>
+      )}
     </div>
   );
 
@@ -1445,6 +1460,35 @@ function findContent(src: CanvasImageSource, sw: number, sh: number): Box | null
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/** 카드 그림 가장자리를 투명하게 흐려서 (흐린 바탕에 스며들게) — 🃏 내 카드 그대로 */
+function featherImage(im: HTMLImageElement) {
+  const S = 1024;
+  const w = im.naturalWidth >= im.naturalHeight ? S : Math.round((S * im.naturalWidth) / im.naturalHeight);
+  const h = im.naturalWidth >= im.naturalHeight ? Math.round((S * im.naturalHeight) / im.naturalWidth) : S;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d')!;
+  x.drawImage(im, 0, 0, w, h);
+  x.globalCompositeOperation = 'destination-in';
+  const edge = 0.1;
+  const gx = x.createLinearGradient(0, 0, w, 0);
+  gx.addColorStop(0, 'rgba(0,0,0,0)');
+  gx.addColorStop(edge, 'rgba(0,0,0,1)');
+  gx.addColorStop(1 - edge, 'rgba(0,0,0,1)');
+  gx.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gx;
+  x.fillRect(0, 0, w, h);
+  const gy = x.createLinearGradient(0, 0, 0, h);
+  gy.addColorStop(0, 'rgba(0,0,0,0)');
+  gy.addColorStop(edge, 'rgba(0,0,0,1)');
+  gy.addColorStop(1 - edge, 'rgba(0,0,0,1)');
+  gy.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gy;
+  x.fillRect(0, 0, w, h);
+  return c;
 }
 
 /** 아이 사진(초록 지운 것)의 그 자리가 비어 있지 않은가 — u·v 는 사진 안 0~1 위치. 못 읽으면 true(예전처럼 네모 전체) */

@@ -19,7 +19,8 @@ export interface PhotoBg {
 
 export const PHOTO_BGS: PhotoBg[] = [
   { key: 'blur', label: '내 카드 흐리게', emoji: '🌫️', insectLayer: true },
-  { key: 'card', label: '내 카드 그대로', emoji: '🃏', insectLayer: false },
+  // 12/5 Jin "내 카드 그대로도 곤충이 흐리게처럼 작게" → 곤충 자리(🐞)에 카드 그림을 곤충 크기에 맞춰 줄여 얹는다 (바탕은 흐리게와 같음)
+  { key: 'card', label: '내 카드 그대로', emoji: '🃏', insectLayer: true },
   { key: 'space', label: '운석 우주', emoji: '☄️', insectLayer: true },
   { key: 'heat', label: '뜨거운 사막', emoji: '🌡️', insectLayer: true },
   { key: 'forest', label: '숲 속', emoji: '🌳', insectLayer: true },
