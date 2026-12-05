@@ -50,6 +50,25 @@ const SIZE: Record<Orient, [number, number]> = {
   portrait: [1200, 1776],
   landscape: [1776, 1200],
 };
+
+/**
+ * 🖼️ 액자용 (12/5 Jin, 4x6 스탠딩 페이퍼프레임 — 창이 사진보다 작아 가장자리가 가려짐):
+ * 엽서(100×148mm) 안에서 액자 창에 보이는 자리(세로 기준 mm)에만 엽서를 그리고 바깥은 흰 여백.
+ * 창은 사진으로 잰 약 89×139mm — 넣을 때 1~2mm 어긋나도 안 잘리게 2mm씩 안쪽으로. 창이 다르면 이 두 숫자만 바꾸면 된다.
+ */
+const FRAME_VIEW_MM = { w: 85, h: 135 };
+const POSTCARD_MM = { w: 100, h: 148 };
+function frameInset(W: number, H: number) {
+  const land = W > H;
+  const pw = land ? POSTCARD_MM.h : POSTCARD_MM.w;
+  const vw = land ? FRAME_VIEW_MM.h : FRAME_VIEW_MM.w;
+  const vh = land ? FRAME_VIEW_MM.w : FRAME_VIEW_MM.h;
+  const k = W / pw; // px per mm
+  const w = Math.round(vw * k);
+  const h = Math.round(vh * k);
+  return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h };
+}
+const FRAMED_KEY = 'g7bb-postcard-framed';
 // 아이는 아래 이름 띠 뒤로 발이 숨게(사진 아래 잘린 자리가 안 보이게), 곤충은 이름 띠 바로 위
 const DEFAULTS: Record<Orient, Layers> = {
   portrait: {
@@ -150,6 +169,13 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const [tick, setTick] = useState(0); // 다시 그리기 신호
   // 🏷️ 엽서에 넣을 글씨 — 마지막에 직원이 끌 수 있다 (12/5 Jin "로고나 글씨, 닉네임까지 다 지울지 선택")
   const [marks, setMarks] = useState<Marks>(ALL_MARKS);
+  // 🖼️ 액자용 — 기기에 기억 (부스는 늘 같은 액자를 쓰니까)
+  const [framed, setFramed] = useState(false);
+  useEffect(() => {
+    try {
+      setFramed(localStorage.getItem(FRAMED_KEY) === '1');
+    } catch {}
+  }, []);
 
   const previewRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -168,8 +194,8 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   const qrRef = useRef<HTMLImageElement | null>(null);
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
   const fontRef = useRef('sans-serif');
-  const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot, marks });
-  stateRef.current = { layers, front, flip, orient, strength, bg, rot, marks };
+  const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot, marks, framed });
+  stateRef.current = { layers, front, flip, orient, strength, bg, rot, marks, framed };
 
   const insectAspect = () => (cutRef.current ? cutRef.current.naturalWidth / cutRef.current.naturalHeight : 1);
   const tier = tierForVisit(visit, insect.level);
@@ -272,7 +298,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   }, []);
 
   // ── 엽서 그리기 (미리보기·저장 같은 함수) ──
-  const draw = useCallback(
+  const drawCard = useCallback(
     (ctx: CanvasRenderingContext2D, W: number, H: number, kid: HTMLCanvasElement | null) => {
       const { layers: L, front: fr, flip: fl, bg: bgKey, marks: mk } = stateRef.current;
       const u = Math.min(W, H) / 1000;
@@ -427,6 +453,32 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [insect.id, insect.nickname, insect.level, insect.species, kidName, eventName, ticket, tier.key, bgCanvas],
   );
+  /** 🖼️ 액자용이면 창 자리에만 엽서를 그리고 바깥은 흰 여백 (QR 가림 자리도 바깥 기준으로 고친다) */
+  const draw = useCallback(
+    (ctx: CanvasRenderingContext2D, W: number, H: number, kid: HTMLCanvasElement | null) => {
+      if (!stateRef.current.framed) return drawCard(ctx, W, H, kid);
+      const f = frameInset(W, H);
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.beginPath();
+      ctx.rect(f.x, f.y, f.w, f.h);
+      ctx.clip();
+      ctx.translate(f.x, f.y);
+      drawCard(ctx, f.w, f.h, kid);
+      ctx.restore();
+      const b = qrBoxRef.current;
+      if (b) qrBoxRef.current = { x: (f.x + b.x * f.w) / W, y: (f.y + b.y * f.h) / H, w: (b.w * f.w) / W, h: (b.h * f.h) / H };
+    },
+    [drawCard],
+  );
+  /** 아이·곤충 자리를 재는 판 크기 (액자용이면 창 크기) */
+  function layoutSize(): [number, number] {
+    const [W, H] = SIZE[orient];
+    if (!framed) return [W, H];
+    const f = frameInset(W, H);
+    return [f.w, f.h];
+  }
 
   // ── 미리보기 다시 그리기 (카메라가 꺼져 있을 때) ──
   useEffect(() => {
@@ -437,7 +489,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     c.width = Math.round(W * previewScale);
     c.height = Math.round(H * previewScale);
     draw(c.getContext('2d')!, c.width, c.height, kidRef.current);
-  }, [live, orient, layers, front, flip, bg, tick, draw, hasShot, previewScale, marks]);
+  }, [live, orient, layers, front, flip, bg, tick, draw, hasShot, previewScale, marks, framed]);
 
   // ── 카메라 ──
   const stopCamera = useCallback(() => {
@@ -754,17 +806,19 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
   } | null>(null);
   function toUnit(e: React.PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect();
-    return {
-      x: (e.clientX - r.left) / r.width,
-      y: (e.clientY - r.top) / r.height,
-    };
+    const u = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    if (!framed) return u;
+    // 액자용: 엽서 전체 기준 → 창 안 기준
+    const [W, H] = SIZE[orient];
+    const f = frameInset(W, H);
+    return { x: (u.x * W - f.x) / f.w, y: (u.y * H - f.y) / f.h };
   }
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = toUnit(e);
     pointers.current.set(e.pointerId, p);
     if (pointers.current.size === 1) {
-      const [W, H] = SIZE[orient];
+      const [W, H] = layoutSize();
       const kidSrc = live ? procRef.current : kidRef.current;
       const cand: LayerKey[] = [front, front === 'kid' ? 'insect' : 'kid'];
       const hit = cand.find((k) => {
@@ -959,6 +1013,49 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
     }
   }
 
+  /** 🖼️ 이미 만든 엽서 그림을 액자 창 안에 통째로 줄여 넣는다 (바깥은 흰 여백) — 보관된 옛 엽서용 */
+  async function framedCopy(blob: Blob): Promise<Blob> {
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = await loadImg(url);
+      const land = im.naturalWidth > im.naturalHeight;
+      const [W, H] = SIZE[land ? 'landscape' : 'portrait'];
+      const f = frameInset(W, H);
+      const k = Math.min(f.w / im.naturalWidth, f.h / im.naturalHeight);
+      const w = Math.round(im.naturalWidth * k);
+      const h = Math.round(im.naturalHeight * k);
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const x = c.getContext('2d')!;
+      x.fillStyle = '#ffffff';
+      x.fillRect(0, 0, W, H);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
+      return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/jpeg', 0.92));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  async function giveSaved(list: Saved[], first: number) {
+    const files: File[] = [];
+    for (let i = 0; i < list.length; i++) {
+      let b = savedBlob(list[i]);
+      if (framed) b = await framedCopy(b).catch(() => b);
+      files.push(new File([b], `G7BB_postcard_${ticket ?? 'insect'}_${first + i + 1}${framed ? '_frame' : ''}.jpg`, { type: 'image/jpeg' }));
+    }
+    if (canShare && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files, title: 'G7BB 엽서' });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    // PC: 한 장씩 받기 (여러 장이면 크롬이 "여러 파일 다운로드 허용?" 을 한 번 물어봄 → 허용)
+    files.forEach((f, i) => setTimeout(() => giveFile(f, f.name, false), i * 400));
+  }
+
   function savedBlob(p: Saved): Blob {
     const bytes = atob(p.image_base64);
     const buf = new Uint8Array(bytes.length);
@@ -1030,6 +1127,22 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       </button>
       <button className={chip(orient === 'landscape')} onClick={() => changeOrient('landscape')}>
         🖼️ 가로 엽서
+      </button>
+      <button
+        className={`col-span-2 ${chip(framed)}`}
+        onClick={() => {
+          const v = !framed;
+          setFramed(v);
+          try {
+            localStorage.setItem(FRAMED_KEY, v ? '1' : '0');
+          } catch {}
+          setResult((old) => {
+            if (old) URL.revokeObjectURL(old.url);
+            return null;
+          });
+        }}
+      >
+        {framed ? '✅' : '⬜'} 🖼️ 액자에 넣을 거야 (가장자리 안 가려지게 줄이기)
       </button>
     </div>
   );
@@ -1378,8 +1491,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
                 </span>
                 <button
                   className="text-xs bg-emerald-500 text-slate-900 font-bold rounded py-1"
-                  onClick={() => giveFile(savedBlob(p), `G7BB_postcard_${ticket ?? 'insect'}_${i + 1}.jpg`, true)}
+                  onClick={() => giveSaved([p], i)}
                 >
+                  {framed ? '🖼️ ' : ''}
                   {canShare ? '📤 셀피로' : '⬇️ 받기'}
                 </button>
                 <button className="text-[10px] text-slate-400 underline" onClick={() => removeSaved(p.id)}>
@@ -1388,6 +1502,18 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
               </div>
             ))}
           </div>
+          {saved && saved.length > 0 && (
+            <>
+              <button className="bg-emerald-500 text-slate-900 font-black rounded-xl py-2.5 text-sm" onClick={() => giveSaved(saved, 0)}>
+                {framed ? '🖼️ 액자용으로 ' : ''}전부 {canShare ? '📤 보내기' : '⬇️ 받기'} ({saved.length}장)
+              </button>
+              <p className="text-[11px] text-slate-400">
+                {framed
+                  ? '🖼️ 액자용이 켜져 있어서 옛 엽서도 액자 창 안에 쏙 들어가게 줄여서 줘 (바깥은 흰 여백).'
+                  : '액자에 넣을 거면 위 "🖼️ 액자에 넣을 거야" 를 켜면 옛 엽서도 줄여서 줘.'}
+              </p>
+            </>
+          )}
           <p className="text-[11px] text-slate-400 leading-relaxed">
             캐논 셀피 <b>엽서 용지(100×148mm)</b> 크기 JPG. Canon PRINT 앱에서 용지 <b>엽서 크기</b>로 뽑으면 돼. 노트북(큰 화면)으로 찍었으면 직원 폰에서 같은
             아이를 열고 여기서 📤 → Canon PRINT.
