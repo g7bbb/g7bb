@@ -977,15 +977,32 @@ html, body { overflow-x: clip; }
 .sap-glow {
   transform: translate(-50%, -15%);
   border-radius: 45% 45% 50% 50% / 30% 30% 70% 70%;
-  background: radial-gradient(ellipse at 50% 25%, rgba(254, 243, 199, 0.95) 0%, rgba(251, 191, 36, 0.9) 22%, rgba(217, 119, 6, 0.75) 55%, rgba(146, 64, 14, 0) 100%);
-  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
+  /* 12/5 Jin "더 찐하게" — 가운데는 반짝이는 꿀, 바깥은 진한 호박색까지 꽉 차게 */
+  background: radial-gradient(ellipse at 45% 22%, #fffbeb 0%, #fcd34d 12%, #f59e0b 32%, #c2410c 62%, rgba(124, 45, 18, 0.85) 82%, rgba(124, 45, 18, 0) 100%);
+  filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.9)) saturate(1.25);
+}
+.sap-run {
+  width: 13%;
+  transform: translateX(-50%);
+  border-radius: 40% 40% 50% 50% / 10% 10% 25% 25%;
+  background: linear-gradient(180deg, #f59e0b 0%, #c2410c 55%, rgba(124, 45, 18, 0.9) 85%, rgba(124, 45, 18, 0) 100%);
+  box-shadow: inset 3px 0 4px rgba(254, 243, 199, 0.55), 0 0 8px rgba(245, 158, 11, 0.7);
+  opacity: 0.95;
+}
+.sap-shout {
+  text-shadow: 0 0 10px rgba(245, 158, 11, 0.9), 0 2px 0 #7c2d12;
+  animation: sap-shout 0.6s ease-in-out infinite alternate;
+}
+@keyframes sap-shout {
+  from { transform: scale(0.96); }
+  to { transform: scale(1.06); }
 }
 .sap-drip {
-  width: 12px;
-  height: 17px;
+  width: 16px;
+  height: 24px;
   border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
-  background: radial-gradient(circle at 35% 30%, #fef9c3, #f59e0b 55%, #b45309);
-  box-shadow: 0 0 6px rgba(251, 191, 36, 0.9);
+  background: radial-gradient(circle at 35% 30%, #fef3c7, #f59e0b 40%, #c2410c 75%, #7c2d12);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 1);
   animation: sap-drip 0.9s ease-in forwards;
 }
 @keyframes sap-drip {
@@ -995,6 +1012,7 @@ html, body { overflow-x: clip; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sap-drip { animation: none; opacity: 0; }
+  .sap-shout { animation: none; }
 }
 
 /* 🎁 순위판 "선물로 드려요!" (app/live/promo-gift.tsx, 12/5 Jin) — 가로 모니터 한 줄 4개 · 세로 모니터 2×2 */

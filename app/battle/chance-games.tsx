@@ -233,6 +233,19 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
         </div>
       </div>
 
+      {/* 📣 12/5 Jin: 처음에 크게 — 몇 번 누르면 작아지고 아래 "마구마구 눌러!!" 만 */}
+      {/* 자리는 늘 같은 높이 — 글씨가 바뀌어도 나무가 손가락 밑에서 움직이지 않게 */}
+      <p className="sap-shout mt-3 flex min-h-[4.4rem] items-center justify-center text-center text-[1.7rem] font-black leading-tight text-amber-300" style={{ wordBreak: 'keep-all' }}>
+        {taps < 3 ? (
+          <span>
+            🍯 수액을 먹으려면
+            <br />막 눌러야해!!!!
+          </span>
+        ) : (
+          <span>🔥 더더더 눌러!!!!</span>
+        )}
+      </p>
+
       {look === 'tree' ? (
         <button
           type="button"
@@ -252,19 +265,24 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
             style={{ backgroundImage: 'url(/minigame/sap-tree.jpg)' }}
           />
           <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem]">
-            {/* 🍯 상처에서 번지는 수액 — 누를수록 커지고 진해짐 */}
+            {/* 🍯 상처에서 번지는 수액 — 누를수록 커지고 진해짐 (12/5 Jin "더 찐하게": 처음부터 진하게 + 꿀빛 줄기) */}
             <span
               className="sap-glow absolute rounded-[50%] transition-all duration-150"
               style={{
                 left: `${SAP_WOUND.x}%`,
                 top: `${SAP_WOUND.y}%`,
-                width: `${24 + power * 30}%`,
-                height: `${14 + power * 58}%`,
-                opacity: 0.4 + power * 0.5,
+                width: `${26 + power * 22}%`,
+                height: `${16 + power * 38}%`,
+                opacity: 0.75 + power * 0.25,
               }}
             />
-            {/* 💧 흘러내리는 수액 방울 (최근 4번 누른 만큼) */}
-            {[taps, taps - 1, taps - 2, taps - 3]
+            {/* 상처에서 아래로 흘러내린 수액 줄기 — 누를수록 길어짐 */}
+            <span
+              className="sap-run absolute transition-all duration-150"
+              style={{ left: `${SAP_WOUND.x}%`, top: `${SAP_WOUND.y + 8}%`, height: `${10 + power * 62}%` }}
+            />
+            {/* 💧 흘러내리는 수액 방울 (최근 6번 누른 만큼) */}
+            {[taps, taps - 1, taps - 2, taps - 3, taps - 4, taps - 5]
               .filter((n) => n > 0)
               .map((n) => (
                 <span
