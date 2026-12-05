@@ -23,6 +23,7 @@ import { QUIZ_EASY, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
 import { shouldShowFinal } from '@/lib/final-ranking';
+import { isBoothDevice } from '@/lib/booth-device';
 import { fetchExperienceMode } from '@/lib/experience';
 import {
   COLLECTING_OPTIONS,
@@ -582,12 +583,13 @@ function ChoiceGrid({
 
 // 🏆 QR 로 온 아이를 먼저 랭킹 화면(/final)으로 보낼지 보는 문 (12/5 Jin, lib/final-ranking.ts)
 // - 부산 아이: 게임을 다 했으면(또는 행사가 끝났으면) · 대전·인천 아이: 자기 행사 랭킹 · 볼 수 있는 건 행사 끝 + 1주일까지.
-// - 체험 모드(교실)이거나 "내 곤충으로 들어가기"(go=1)로 온 거면 평소처럼. 확인이 실패해도 평소처럼.
+// - 체험 모드(교실)이거나 "내 곤충으로 들어가기"(go=1)로 온 거거나 📟 부스 태블릿(lib/booth-device.ts)이면 평소처럼. 확인이 실패해도 평소처럼.
 // - 확인하는 동안 StartInner 를 안 그린다 (다시 온 화면이 먼저 떴다 사라지지 않게).
 function StartGate() {
   const params = useSearchParams();
   const router = useRouter();
   const t = params.get('t');
+  // 📟 부스 태블릿(직원 메뉴에서 표시한 기기)은 늘 게임으로 — 랭킹은 아이 핸드폰에서 (12/5 Jin)
   const [ready, setReady] = useState(!t || params.get('go') === '1');
   useEffect(() => {
     if (ready) return;
@@ -600,6 +602,7 @@ function StartGate() {
     const timer = window.setTimeout(pass, 6000); // 느린 인터넷이어도 6초 뒤엔 평소처럼
     (async () => {
       try {
+        if (isBoothDevice()) return pass();
         if (await fetchExperienceMode()) return pass();
         if (await shouldShowFinal(t!)) {
           if (alive && !passed) router.replace(`/final?${params.toString()}`);

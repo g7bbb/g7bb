@@ -6,6 +6,7 @@ import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
 import { fetchExperienceMode, setExperienceMode } from '@/lib/experience';
+import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
 // 직원 화면 주소를 한곳에 모았다. 각 직원 화면 왼쪽 위 "← 직원 메뉴" 로 여기로 돌아온다.
@@ -37,6 +38,7 @@ export default function AdminHome() {
       <main className="max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8" style={{ wordBreak: 'keep-all' }}>
         <h1 className="text-2xl font-black text-center mb-2">🧑‍🏫 직원 메뉴</h1>
         <ModeSwitch />
+        <BoothDeviceSwitch />
         {MENU.map((m) => (
           <Link key={m.href} href={m.href} className="bg-slate-800 hover:bg-slate-700 rounded-2xl px-5 py-4 flex items-center gap-4">
             <span className="text-3xl">{m.emoji}</span>
@@ -106,5 +108,28 @@ function ModeSwitch() {
       </div>
       {on && <p className="mt-2 text-xs text-emerald-200">아이 기기는 화면을 새로 열 때부터 바뀌어요. 이미 열려 있으면 새로고침!</p>}
     </div>
+  );
+}
+
+/** 📟 이 기기 = 부스 태블릿 (12/5 Jin) — 켜면 QR 을 찍어도 랭킹 대신 게임으로 (lib/booth-device.ts) */
+function BoothDeviceSwitch() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => setOn(isBoothDevice()), []);
+  if (on === null) return null;
+  return (
+    <button
+      onClick={() => {
+        setBoothDevice(!on);
+        setOn(isBoothDevice());
+      }}
+      className={`rounded-2xl px-5 py-4 text-left border-2 ${on ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-800 border-slate-600'}`}
+    >
+      <span className="block text-lg font-black">{on ? '📟 이 기기 = 부스 태블릿 ✅' : '📟 이 기기를 부스 태블릿으로'}</span>
+      <span className="block text-sm text-slate-300">
+        {on
+          ? 'QR 을 찍으면 랭킹 대신 바로 게임으로 (게임 더 하기). 누르면 꺼져요.'
+          : '부스 태블릿에서 한 번 누르기 → QR 을 찍으면 게임으로. 안 누른 기기(아이 핸드폰)는 게임을 다 한 아이에게 랭킹이 떠요.'}
+      </span>
+    </button>
   );
 }
