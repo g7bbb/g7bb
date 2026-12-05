@@ -757,7 +757,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
       const hit = cand.find((k) => {
         if (k === 'insect' && !photoBg(bg).insectLayer) return false;
         const r = layerRect(k, layers[k], W, H, kidSrc, insectAspect());
-        return r && p.x * W >= r.x && p.x * W <= r.x + r.w && p.y * H >= r.y && p.y * H <= r.y + r.h;
+        if (!r || p.x * W < r.x || p.x * W > r.x + r.w || p.y * H < r.y || p.y * H > r.y + r.h) return false;
+        // 아이 사진은 네모가 엽서를 거의 다 덮는다(가로 엽서·웹캠은 특히) → 초록을 지운 투명한 자리를 누르면 뒤의 곤충을 고른다 (12/5 Jin)
+        if (k === 'kid' && kidSrc) return opaqueAt(kidSrc, (p.x * W - r.x) / r.w, (p.y * H - r.y) / r.h, flip);
+        return true;
       });
       const key = hit ?? sel;
       setSel(key);
@@ -1210,17 +1213,27 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin }: Prop
         </p>
       )}
       <p className={`${big ? 'text-sm' : 'text-xs'} text-slate-400`}>
-        ✋ 고른 것: <b className="text-white">{sel === 'kid' ? '🧒 아이' : '🐞 곤충'}</b> (사진에서 누르면 바뀜 · 끌어서 옮기기)
+        ✋ 크기·자리를 바꿀 것 고르기 <span className="text-slate-500">(사진에서 눌러도 바뀜 · 끌어서 옮기기 · 두 손가락 크기)</span>
       </p>
+      <div className={`grid ${insectShown ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+        <button className={chip(sel === 'kid')} onClick={() => setSel('kid')}>
+          🧒 아이
+        </button>
+        {insectShown && (
+          <button className={chip(sel === 'insect')} onClick={() => setSel('insect')}>
+            🐞 곤충
+          </button>
+        )}
+      </div>
       <button className={`${btn} ${btnBg}`} onClick={rotate} disabled={!live && !hasShot}>
         ↻ 사진이 옆으로 누웠으면 돌리기 (90°){rot ? ` · 지금 ${rot}°` : ''}
       </button>
       <div className="grid grid-cols-4 gap-2">
         <button className={`${btn} ${btnBg}`} onClick={() => resize(1 / 1.1)}>
-          ➖ 작게
+          ➖ {sel === 'kid' ? '🧒' : '🐞'} 작게
         </button>
         <button className={`${btn} ${btnBg}`} onClick={() => resize(1.1)}>
-          ➕ 크게
+          ➕ {sel === 'kid' ? '🧒' : '🐞'} 크게
         </button>
         <button className={`${btn} ${btnBg}`} onClick={() => setFront((f) => (f === 'kid' ? 'insect' : 'kid'))}>
           {front === 'kid' ? '🐞 앞으로' : '🧒 앞으로'}
@@ -1432,6 +1445,18 @@ function findContent(src: CanvasImageSource, sw: number, sh: number): Box | null
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/** 아이 사진(초록 지운 것)의 그 자리가 비어 있지 않은가 — u·v 는 사진 안 0~1 위치. 못 읽으면 true(예전처럼 네모 전체) */
+function opaqueAt(c: HTMLCanvasElement, u: number, v: number, mirrored: boolean) {
+  try {
+    const x = Math.floor((mirrored ? 1 - u : u) * c.width);
+    const y = Math.floor(v * c.height);
+    if (x < 0 || y < 0 || x >= c.width || y >= c.height) return false;
+    return c.getContext('2d')!.getImageData(x, y, 1, 1).data[3] > 40;
+  } catch {
+    return true;
+  }
 }
 
 /** 아이·곤충이 엽서 위 어디에 얼마나 크게 그려지는지 (px). insectAspect = 곤충 그림 폭/높이 */
