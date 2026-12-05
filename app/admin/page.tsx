@@ -14,6 +14,9 @@ import { fetchExperienceMode, setExperienceMode } from '@/lib/experience';
 const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   // 12/5 Jin: 만든 카드 다시 보기·출력을 제일 위로
   { href: '/admin/poster', emoji: '🖨️', title: '만든 카드 다시 보기 · 출력', desc: '곤충 찾기 → 셀피 카드 · A3 포스터 · 원본 그림 받기 · 📸 엽서 사진' },
+  // 12/5 Jin: 촬영부스 사진 관련도 맨 위로
+  { href: '/admin/poster?mode=photo', emoji: '📸', title: '촬영부스 · 곤충이랑 엽서 사진', desc: '초록 화면 앞에서 찍기 → 내 곤충이랑 합쳐 셀피 엽서(100×148) · 📺 큰 화면 · 배경 고르기 · ☁️ 보관' },
+  { href: '/admin/booth-screen', emoji: '🖥️', title: '촬영부스 모니터 (지나가는 사람용)', desc: '촬영 노트북에 연결한 모니터에 띄우기 · 지금 촬영 중인 모습 실시간 + 오늘 찍은 엽서 · 촬영 창과 같은 노트북에서' },
   // 🧪 (체험용) 11/25 — 큰 화면(노트북)에서 연다
   { href: '/howto', emoji: '🎬', title: '게임 설명 (큰 화면)', desc: '(체험용) 한 장씩 넘기며 설명 · 필살기 타이밍·주의할 점 · → 키/스페이스바로 넘기기' },
   { href: '/together', emoji: '📺', title: '오늘 곤충 다같이 보기', desc: '(체험용) 큰 화면 · 아이가 쓴 프롬프트와 능력치 · 왜 이렇게 만들었는지 발표' },
@@ -22,8 +25,6 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/admin/reset', emoji: '🧹', title: '오늘 기록 지우기 (초기화)', desc: '(체험용) 연습한 아이·곤충 한 명씩 🗑️ 또는 전부 초기화 · 토너먼트 표 비우기 · 행사 기록은 그대로' },
   { href: '/arena', emoji: '📲', title: '이 기기를 배틀 태블릿으로', desc: '(체험용) 배틀용 태블릿 2대에서 한 번씩 누르기 · 이 기기에서만 배틀이 돼요 (아이 폰은 응원만)' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
-  { href: '/admin/poster?mode=photo', emoji: '📸', title: '촬영부스 · 곤충이랑 엽서 사진', desc: '초록 화면 앞에서 찍기 → 내 곤충이랑 합쳐 셀피 엽서(100×148) · 📺 큰 화면 · 배경 고르기 · ☁️ 보관' },
-  { href: '/admin/booth-screen', emoji: '🖥️', title: '촬영부스 모니터 (지나가는 사람용)', desc: '촬영 노트북에 연결한 모니터에 띄우기 · 지금 촬영 중인 모습 실시간 + 오늘 찍은 엽서 · 촬영 창과 같은 노트북에서' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
   { href: '/live', emoji: '📺', title: '실시간 랭킹 (모니터용)', desc: '영상 옆 모니터에 띄워두기 · 자동으로 새로고침' },
   { href: '/print', emoji: '📄', title: '참가 용지 인쇄', desc: '종이 PDF 만들기' },
