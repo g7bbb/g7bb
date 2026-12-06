@@ -255,7 +255,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
             e.preventDefault();
             press();
           }}
-          className="relative mx-auto mt-3 block h-52 w-52 touch-manipulation"
+          className="relative mx-auto mt-3 block h-[15.6rem] w-[15.6rem] touch-manipulation"
           aria-label="수액 연타"
         >
           {/* 🌳 나무 줄기 — 누를 때마다 톡 튐 */}
