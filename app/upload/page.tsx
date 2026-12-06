@@ -62,11 +62,15 @@ interface Attempt {
   mime: string;
 }
 
+// 🦖 공룡 모드에서 누르기만 하면 되는 이름들 (12/6 Jin)
+const DINO_NAMES = ['티라노사우루스', '트리케라톱스', '스피노사우루스', '브라키오사우루스', '안킬로사우루스', '벨로키랍토르'];
+
 /** 📝 임시 저장하는 칸들 (lib/draft.ts) */
 interface UploadDraft {
   species: string;
   mutations: ReturnType<typeof defaultMutations>;
   customSpecies: string;
+  dino?: boolean;
   customLook: string;
   customScene?: string;
   origin: EnvironmentKey;
@@ -90,6 +94,9 @@ export default function UploadPage() {
    * 이름은 곤충 종류로 저장되고(카드에 "물방개"로 나옴), 생김새는 그림 만들 때만 쓴다.
    */
   const [customSpecies, setCustomSpecies] = useState('');
+  // 🦖 공룡 모드 (12/6 Jin, 부산 행사 중): 따로 종류를 만들지 않고 '기타 곤충' 길을 그대로 탄다 → 배틀·DB·뱃지 그대로.
+  //   종류 이름(insects.species)에 공룡 이름이 저장되고, AI 프롬프트는 원래 있던 '곤충이 아니면 그 생물 그대로' 규칙을 쓴다.
+  const [dino, setDino] = useState(false);
   const [customLook, setCustomLook] = useState('');
   // 📍 두 번째 프롬프트 칸 "어디서 무엇을?" — 장면·배경 (11/22 Jin: 프롬프트를 '누구 + 어디서 무엇을' 두 칸으로 나눠 쓰는 연습)
   const [customScene, setCustomScene] = useState('');
@@ -153,6 +160,7 @@ export default function UploadPage() {
         if (typeof d.species === 'string') setSpecies(d.species);
         if (d.mutations && SHOW_MUTATIONS) setMutations(d.mutations);
         if (typeof d.customSpecies === 'string') setCustomSpecies(d.customSpecies);
+        if (d.dino) setDino(true);
         if (typeof d.customLook === 'string') setCustomLook(d.customLook);
         if (typeof d.customScene === 'string') setCustomScene(d.customScene);
         if (d.origin) setOrigin(d.origin);
@@ -190,10 +198,10 @@ export default function UploadPage() {
   useEffect(() => {
     if (!draftReady || !player) return;
     const draft: UploadDraft = {
-      species, mutations, customSpecies, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
+      species, mutations, customSpecies, dino, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
     };
     saveDraft(`upload:${player.ticket_code}`, draft);
-  }, [draftReady, player, species, mutations, customSpecies, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
+  }, [draftReady, player, species, mutations, customSpecies, dino, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
   useEffect(() => {
     if (!draftReady || !player || !attempts.length) return;
     // 그림 3장이면 1.5MB 남짓 — 저장 공간이 모자라면 조용히 건너뛴다
@@ -213,8 +221,9 @@ export default function UploadPage() {
 
   // 기타 곤충이고 이름을 적었으면 그 이름을 종류로 저장합니다 ("물방개").
   // 목록에 없는 이름은 필살기·날개 기준이 자동으로 "기타 곤충" 것을 따라가서 안전합니다 (findSpecies).
-  const savedSpecies =
-    species === 'other' && customSpecies.trim() ? customSpecies.trim() : speciesLabel(species);
+  // 🦖 공룡 모드에서 이름을 안 적었으면 그냥 '공룡'.
+  const ownSpeciesName = species === 'other' ? customSpecies.trim() || (dino ? '공룡' : '') : '';
+  const savedSpecies = ownSpeciesName || speciesLabel(species);
 
   const result = attempts[picked] ?? null;
   // 🧪 체험 모드: 다시 만들기 없음 — 한 번만 (11/26 Jin, AI 비용). 테스트 번호(900~)는 그대로 3번
@@ -227,7 +236,10 @@ export default function UploadPage() {
 
   // 종을 바꾸면 "정상 개수"가 달라지므로 특별 진화 선택을 그 종 기준으로 되돌립니다.
   // (나비를 골랐는데 날개가 2장으로 남아 있으면 아이 그림과 어긋납니다.)
-  function chooseSpecies(key: string) {
+  function chooseSpecies(key: string, asDino = false) {
+    // 곤충 ↔ 공룡을 바꾸면 적어둔 이름은 비운다 (공룡을 골랐는데 '물방개'가 남아 있으면 헷갈림)
+    if (asDino !== dino) setCustomSpecies('');
+    setDino(asDino);
     setSpecies(key);
     setMutations(defaultMutations(key));
   }
@@ -285,7 +297,7 @@ export default function UploadPage() {
           mimeType,
           species,
           // 기타 곤충일 때 아이가 직접 적은 이름·생김새. 빠뜨리면 AI 가 아무 곤충이나 그린다.
-          customSpecies: species === 'other' ? customSpecies.trim() : '',
+          customSpecies: ownSpeciesName,
           // 생김새·효과 설명은 모든 곤충에 (10/3 Jin: 자세히 쓰면 그림이 훨씬 멋지게 나옴)
           customLook: customLook.trim(),
           // 장면·배경 (11/22). 저장은 안 하고 그림에만 쓴다.
@@ -490,14 +502,50 @@ export default function UploadPage() {
                   key={item.key}
                   onClick={() => chooseSpecies(item.key)}
                   className={`rounded-xl py-2.5 text-sm font-semibold ${
-                    species === item.key ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'
+                    species === item.key && !dino ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'
                   }`}
                 >
                   {item.label}
                 </button>
               ))}
+              {/* 🦖 공룡 모드 (12/6 Jin) */}
+              <button
+                onClick={() => chooseSpecies('other', true)}
+                className={`col-span-2 rounded-xl py-3 text-base font-black ${
+                  dino ? 'bg-lime-400 text-slate-900' : 'bg-lime-900/60 text-lime-200 border border-lime-400/60'
+                }`}
+              >
+                🦖 공룡으로 할래!
+              </button>
             </div>
-            {species === 'other' && (
+            {species === 'other' && dino && (
+              <div className="mt-3 bg-slate-800/60 border border-lime-400/60 rounded-xl p-3 flex flex-col gap-2">
+                <p className="text-sm font-bold text-lime-300" style={{ wordBreak: 'keep-all' }}>🦖 어떤 공룡을 그릴 거야? <span className="text-xs text-slate-400">(안 고르면 그냥 공룡)</span></p>
+                <div className="flex flex-wrap gap-1.5">
+                  {DINO_NAMES.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setCustomSpecies(name)}
+                      className={`rounded-full px-3 py-1.5 text-sm font-bold ${
+                        customSpecies === name ? 'bg-lime-400 text-slate-900' : 'bg-slate-900 text-lime-100'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={customSpecies}
+                  onChange={(e) => setCustomSpecies(e.target.value.slice(0, 20))}
+                  maxLength={20}
+                  placeholder="다른 공룡이면 여기 적어줘"
+                  className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base font-bold placeholder:font-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-lime-400"
+                />
+              </div>
+            )}
+            {species === 'other' && !dino && (
               <div className="mt-3 bg-slate-800/60 border border-sky-500/40 rounded-xl p-3 flex flex-col gap-2">
                 <p className="text-sm font-bold text-sky-300">🔍 어떤 곤충(또는 동물)을 그릴 거야?</p>
                 <input
