@@ -34,22 +34,105 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/', emoji: '🏠', title: '게임 첫 화면', desc: '아이들이 쓰는 화면으로' },
 ];
 
+/**
+ * 💻 PC(넓은 화면)에서는 작게 여러 줄로 (12/6 Jin "폰은 크게가 보기 쉬운데 PC 는 자리를 너무 많이 차지해").
+ * 폭 900px 이상이면 글자 기준을 16px 로 되돌리고(터치 노트북은 태블릿 확대 규칙에 걸려 26px 이 됨) 칸을 2줄('half')·3줄('third')로.
+ * 폰·태블릿 세로(900 미만)는 그대로.
+ */
+const PC_LAYOUT: 'half' | 'third' = 'half';
+
 export default function AdminHome() {
+  const [pc, setPc] = useState<'half' | 'third'>(PC_LAYOUT);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('pc');
+    if (q === 'half' || q === 'third') setPc(q);
+  }, []);
   return (
     <AdminGate title="직원 메뉴" hideBack>
-      <main className="max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8" style={{ wordBreak: 'keep-all' }}>
+      <style jsx global>{`
+        @media (min-width: 900px) {
+          html {
+            font-size: 16px !important;
+          }
+          .admin-menu {
+            max-width: 1180px !important;
+            display: grid !important;
+            gap: 10px !important;
+            padding-top: 20px !important;
+          }
+          .admin-menu.pc-half {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .admin-menu.pc-third {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px !important;
+          }
+          .admin-menu > h1,
+          .admin-menu > .admin-wide {
+            grid-column: 1 / -1;
+          }
+          .admin-menu > h1 {
+            font-size: 1.25rem;
+            margin: 0;
+          }
+          .admin-menu .admin-item {
+            padding: 10px 14px;
+            gap: 12px;
+            border-radius: 14px;
+          }
+          .admin-menu .admin-item .admin-emoji {
+            font-size: 1.5rem;
+          }
+          .admin-menu .admin-item .admin-title {
+            font-size: 1rem;
+          }
+          .admin-menu .admin-item .admin-desc {
+            font-size: 0.78rem;
+            line-height: 1.35;
+          }
+          .admin-menu.pc-third .admin-item {
+            padding: 8px 12px;
+            gap: 10px;
+          }
+          .admin-menu.pc-third .admin-item .admin-emoji {
+            font-size: 1.25rem;
+          }
+          .admin-menu.pc-third .admin-item .admin-title {
+            font-size: 0.9rem;
+          }
+          .admin-menu.pc-third .admin-item .admin-desc {
+            font-size: 0.7rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+          }
+          .admin-menu .admin-wide.admin-bottom {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+          }
+          .admin-menu .admin-bottom > * {
+            margin: 0 !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
+          }
+        }
+      `}</style>
+      <main className={`admin-menu pc-${pc} max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8 content-start`} style={{ wordBreak: 'keep-all' }}>
         <h1 className="text-2xl font-black text-center mb-2">🧑‍🏫 직원 메뉴</h1>
         <ModeSwitch />
         <BoothDeviceSwitch />
         {MENU.map((m) => (
-          <Link key={m.href} href={m.href} className="bg-slate-800 hover:bg-slate-700 rounded-2xl px-5 py-4 flex items-center gap-4">
-            <span className="text-3xl">{m.emoji}</span>
-            <span>
-              <span className="block text-lg font-black">{m.title}</span>
-              <span className="block text-sm text-slate-400">{m.desc}</span>
+          <Link key={m.href} href={m.href} className="admin-item bg-slate-800 hover:bg-slate-700 rounded-2xl px-5 py-4 flex items-center gap-4">
+            <span className="admin-emoji text-3xl">{m.emoji}</span>
+            <span className="min-w-0">
+              <span className="admin-title block text-lg font-black">{m.title}</span>
+              <span className="admin-desc block text-sm text-slate-400">{m.desc}</span>
             </span>
           </Link>
         ))}
+        <div className="admin-wide admin-bottom flex flex-col">
         <button
           onClick={() => {
             signOut();
@@ -68,6 +151,7 @@ export default function AdminHome() {
         >
           🔒 직원 로그아웃 (이 기기에서 암호 지우기)
         </button>
+        </div>
       </main>
     </AdminGate>
   );
@@ -94,11 +178,11 @@ function ModeSwitch() {
     }
   }
   return (
-    <div className={`rounded-2xl px-5 py-4 border-2 ${on ? 'border-emerald-400 bg-emerald-500/15' : 'border-slate-600 bg-slate-800'}`} style={{ wordBreak: 'keep-all' }}>
+    <div className={`admin-item rounded-2xl px-5 py-4 border-2 ${on ? 'border-emerald-400 bg-emerald-500/15' : 'border-slate-600 bg-slate-800'}`} style={{ wordBreak: 'keep-all' }}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-lg font-black">🧪 체험 모드 {on === null ? '…' : on ? '켜짐' : '꺼짐 (행사용)'}</p>
-          <p className="text-sm text-slate-400">켜면 아이 화면이 체험용으로 (랭킹·배틀·뱃지·참가권 숨김 · 토너먼트 대결장)</p>
+          <p className="admin-title text-lg font-black">🧪 체험 모드 {on === null ? '…' : on ? '켜짐' : '꺼짐 (행사용)'}</p>
+          <p className="admin-desc text-sm text-slate-400">켜면 아이 화면이 체험용으로 (랭킹·배틀·뱃지·참가권 숨김 · 토너먼트 대결장)</p>
         </div>
         <button
           onClick={flip}
@@ -124,10 +208,10 @@ function BoothDeviceSwitch() {
         setBoothDevice(!on);
         setOn(isBoothDevice());
       }}
-      className={`rounded-2xl px-5 py-4 text-left border-2 ${on ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-800 border-slate-600'}`}
+      className={`admin-item rounded-2xl px-5 py-4 text-left border-2 ${on ? 'bg-emerald-500/15 border-emerald-400' : 'bg-slate-800 border-slate-600'}`}
     >
-      <span className="block text-lg font-black">{on ? '📟 이 기기 = 부스 태블릿 ✅' : '📟 이 기기를 부스 태블릿으로'}</span>
-      <span className="block text-sm text-slate-300">
+      <span className="admin-title block text-lg font-black">{on ? '📟 이 기기 = 부스 태블릿 ✅' : '📟 이 기기를 부스 태블릿으로'}</span>
+      <span className="admin-desc block text-sm text-slate-300">
         {on
           ? 'QR 을 찍으면 랭킹 대신 바로 게임으로 (게임 더 하기). 누르면 꺼져요.'
           : '부스 태블릿에서 한 번 누르기 → QR 을 찍으면 게임으로. 안 누른 기기(아이 핸드폰)는 게임을 다 한 아이에게 랭킹이 떠요.'}
