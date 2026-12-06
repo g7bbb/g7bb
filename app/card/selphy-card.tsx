@@ -1,7 +1,7 @@
 'use client';
 
 import { displayTicket } from '@/lib/ticket';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { statBarPercent } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
@@ -21,6 +21,12 @@ import type { InsectCardData } from './insect-card';
 export const SELPHY_W = 540;
 export const SELPHY_H = 860;
 const SAFE = 36; // 가장자리 안전 여백 (3.6mm)
+// 🔁 12/6 Jin "맨 밑 공간이 최대한 없게, 곤충을 더 크게": 그림 칸을 정사각형(540)보다 세로로 길게 → 아래 까만 빈칸이 줄고 곤충이 커진다.
+// 그림은 정사각형이라 칸을 채우면서 양옆이 조금 잘리고, IMG_ZOOM 만큼 한 번 더 당겨 곤충이 더 크게 보인다.
+const IMG_H = 582;
+const IMG_ZOOM = 1.07;
+const BOTTOM_SAFE = 26; // 아래 여백 (2.6mm — 셀피가 1~2mm 먹어도 글자는 안 잘림)
+const NAME_MAX = 53; // 곤충 이름 최대 크기 (전 46 → +15%), 한 줄에 안 들어가면 들어갈 때까지 줄임
 
 const STAT_ROWS: { key: 'atk' | 'def' | 'hp' | 'int' | 'eva'; label: string; color: string }[] = [
   { key: 'hp', label: 'HP', color: '#4ade80' },
@@ -51,6 +57,29 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
 
   const moves = [move, move2].filter(Boolean);
 
+  // 곤충 이름: 최대 NAME_MAX px, 한 줄을 넘으면 들어갈 때까지 1px 씩 줄인다 (글씨체가 늦게 받아져도 다시 잼)
+  const nameRef = useRef<HTMLDivElement>(null);
+  const [nameSize, setNameSize] = useState(NAME_MAX);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = nameRef.current;
+      if (!el) return;
+      let size = NAME_MAX;
+      el.style.fontSize = `${size}px`;
+      while (size > 22 && el.scrollWidth > el.clientWidth) {
+        size -= 1;
+        el.style.fontSize = `${size}px`;
+      }
+      setNameSize(size);
+    };
+    fit();
+    let alive = true;
+    document.fonts?.ready.then(() => alive && fit()).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [data.nickname]);
+
   return (
     <div
       style={{
@@ -65,12 +94,12 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
       }}
     >
       {/* ── 그림 (정사각형 통째로) ── */}
-      <div style={{ position: 'absolute', left: 0, top: 0, width: SELPHY_W, height: SELPHY_W }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: SELPHY_W, height: IMG_H, overflow: 'hidden' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={data.imageSrc ?? `data:${data.mime};base64,${data.image}`}
           alt={data.nickname}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: `scale(${IMG_ZOOM})` }}
         />
         <div
           style={{
@@ -127,7 +156,18 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
 
         {/* 왼쪽 아래 — 곤충 이름 */}
         <div style={{ position: 'absolute', left: SAFE, right: SAFE, bottom: 14 }}>
-          <div style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', fontSize: 46, fontWeight: 900, lineHeight: 1.05, textShadow: '0 2px 5px rgba(0,0,0,0.95)' }}>
+          <div
+            ref={nameRef}
+            style={{
+              fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif',
+              fontSize: nameSize,
+              fontWeight: 900,
+              lineHeight: 1.05,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textShadow: '0 2px 5px rgba(0,0,0,0.95)',
+            }}
+          >
             {data.nickname}
           </div>
           {sub && <div style={{ fontSize: 19, fontWeight: 700, color: '#cbd5e1', marginTop: 3 }}>{sub}</div>}
@@ -135,7 +175,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
       </div>
 
       {/* 등급 띠 */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: SELPHY_W, height: 6, background: tier.frame }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: IMG_H, height: 6, background: tier.frame }} />
 
       {/* ── 아래: 필살기 · 능력치 · QR ── */}
       <div
@@ -143,8 +183,8 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
           position: 'absolute',
           left: SAFE,
           right: SAFE,
-          top: SELPHY_W + 6 + 16,
-          bottom: SAFE,
+          top: IMG_H + 6 + 14,
+          bottom: BOTTOM_SAFE,
           display: 'flex',
           flexDirection: 'column',
           gap: 12,
