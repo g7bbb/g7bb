@@ -7,6 +7,7 @@ import { statBarPercent } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { baseMoveFor, secondMoveFor, SECOND_MOVE_LEVEL } from '@/lib/special-moves';
 import { tierForVisit } from '@/lib/card';
+import { CURRENT_EVENT } from '@/lib/event-config';
 import type { InsectCardData } from './insect-card';
 
 // 🖨️ 캐논 셀피(CP1500) 카드 용지(54×86mm)에 딱 맞춘 인쇄용 카드 (2026-10-02 Jin).
@@ -112,7 +113,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
           }}
         />
 
-        {/* 왼쪽 위 — 레벨 */}
+        {/* 왼쪽 위 — 행사장 이름 (12/6 Jin: 인쇄 카드엔 레벨 대신 "부산 벡스코". 레벨은 앱 카드·포스터에만 — 뽑은 카드는 레벨이 올라도 안 바뀌니까) */}
         <div
           style={{
             position: 'absolute',
@@ -120,7 +121,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             left: SAFE,
             padding: '8px 16px',
             borderRadius: 12,
-            fontSize: 34,
+            fontSize: 28,
             fontWeight: 900,
             fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif',
             lineHeight: 1,
@@ -129,7 +130,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
           }}
         >
-          LV.{data.level}
+          {CURRENT_EVENT.venue ?? CURRENT_EVENT.short}
         </div>
 
         {/* 오른쪽 위 — 출신지 */}

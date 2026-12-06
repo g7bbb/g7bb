@@ -12,6 +12,8 @@ export interface EventInfo {
   name: string;
   /** 짧은 이름 (뱃지·작은 글씨) */
   short: string;
+  /** 행사장 이름 — 셀피 카드 왼쪽 위 (12/6 Jin "레벨 대신 부산벡스코처럼"). 없으면 short */
+  venue?: string;
   /** 이 시각부터의 기록 (ISO, UTC) */
   from: string;
   /** 이 시각 전까지의 기록 (없으면 지금까지) */
@@ -46,6 +48,7 @@ export const PAST_EVENT: EventInfo = INCHEON_EVENT;
 export const CURRENT_EVENT: EventInfo = {
   name: process.env.NEXT_PUBLIC_EVENT_NAME || '2026 벡스코 파동행사 G7BB 퀴즈배틀',
   short: '부산',
+  venue: '부산 벡스코',
   from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-04T15:00:00Z', // 12/5 0시 (한국)
 };
 
