@@ -631,7 +631,7 @@ export default function UploadPage() {
               🏆 나중에 피규어로 만들 때는 검은색으로 만들어질 거야. 하지만 포스터에는 예쁘게 표현해줄게!
             </p>
 
-            <p className="text-xs text-slate-500 mb-1">색깔</p>
+            <p className="text-[0.825rem] font-bold text-slate-300 mb-1">색깔</p>
             <div className="grid grid-cols-4 gap-2 mb-3">
               <PickButton label="그림대로" active={color === ''} onClick={() => setColor('')} />
               {COLORS.map((item) => (
@@ -644,7 +644,7 @@ export default function UploadPage() {
               ))}
             </div>
 
-            <p className="text-xs text-slate-500 mb-1">느낌</p>
+            <p className="text-[0.825rem] font-bold text-slate-300 mb-1">느낌</p>
             <div className="grid grid-cols-3 gap-2">
               <PickButton label="그냥" active={mood === ''} onClick={() => setMood('')} />
               {MOODS.map((item) => (
@@ -942,6 +942,7 @@ export default function UploadPage() {
   );
 }
 
+// 색깔·느낌 고르기 버튼 — 12/6 Jin "글씨가 너무 안 보여, 10% 키우고 두껍게" (0.875 → 0.9625rem, semibold → bold)
 function PickButton({
   label,
   active,
@@ -954,7 +955,7 @@ function PickButton({
   return (
     <button
       onClick={onClick}
-      className={`rounded-xl py-2 text-sm font-semibold ${
+      className={`rounded-xl py-2 text-[0.9625rem] font-bold ${
         active ? 'bg-fuchsia-500 text-slate-900' : 'bg-slate-800'
       }`}
     >
