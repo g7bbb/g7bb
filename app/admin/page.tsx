@@ -39,13 +39,13 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
  * 폭 900px 이상이면 글자 기준을 16px 로 되돌리고(터치 노트북은 태블릿 확대 규칙에 걸려 26px 이 됨) 칸을 2줄('half')·3줄('third')로.
  * 폰·태블릿 세로(900 미만)는 그대로.
  */
-const PC_LAYOUT: 'half' | 'third' = 'half';
+const PC_LAYOUT: 'half' | 'third' | 'quad' = 'half';
 
 export default function AdminHome() {
-  const [pc, setPc] = useState<'half' | 'third'>(PC_LAYOUT);
+  const [pc, setPc] = useState<'half' | 'third' | 'quad'>(PC_LAYOUT);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('pc');
-    if (q === 'half' || q === 'third') setPc(q);
+    if (q === 'half' || q === 'third' || q === 'quad') setPc(q);
   }, []);
   return (
     <AdminGate title="직원 메뉴" hideBack>
@@ -106,6 +106,29 @@ export default function AdminHome() {
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
+          }
+          /* 4칸 · 글씨 15% 크게 (12/6 Jin) */
+          .admin-menu.pc-quad {
+            max-width: 1500px !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+          }
+          .admin-menu.pc-quad > h1 {
+            font-size: 1.45rem;
+          }
+          .admin-menu.pc-quad .admin-item {
+            padding: 12px 14px;
+            gap: 10px;
+          }
+          .admin-menu.pc-quad .admin-item .admin-emoji {
+            font-size: 1.7rem;
+          }
+          .admin-menu.pc-quad .admin-item .admin-title {
+            font-size: 1.15rem;
+            line-height: 1.3;
+          }
+          .admin-menu.pc-quad .admin-item .admin-desc {
+            font-size: 0.9rem;
+            line-height: 1.4;
           }
           .admin-menu .admin-wide.admin-bottom {
             display: grid;
