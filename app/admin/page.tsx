@@ -29,6 +29,8 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/arena', emoji: '📲', title: '이 기기를 배틀 태블릿으로', desc: '(체험용) 배틀용 태블릿 2대에서 한 번씩 누르기 · 이 기기에서만 배틀이 돼요 (아이 폰은 응원만)' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
+  // 12/6 Jin "직원화면에서 전체순위만 스크롤해서 볼 수 있는 화면"
+  { href: '/admin/ranking', emoji: '📋', title: '전체 순위 (직원용)', desc: '1위부터 끝까지 손으로 스크롤 · 아이 닉네임·번호 · 이름·번호로 찾기 · 지난 행사도' },
   { href: '/live', emoji: '📺', title: '실시간 랭킹 (모니터용)', desc: '영상 옆 모니터에 띄워두기 · 자동으로 새로고침' },
   { href: '/print', emoji: '📄', title: '참가 용지 인쇄', desc: '종이 PDF 만들기' },
   { href: '/', emoji: '🏠', title: '게임 첫 화면', desc: '아이들이 쓰는 화면으로' },

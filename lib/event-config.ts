@@ -73,7 +73,7 @@ export function finalRankingOpen(now = Date.now()): boolean {
 }
 
 /** 시작 순서대로 — 곤충을 만든 시각이 어느 행사인지 찾을 때 (그 행사 시작 ~ 다음 행사 시작 전) */
-const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, CURRENT_EVENT];
+export const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, CURRENT_EVENT];
 
 /** 이번 행사 기록만 쓰는 기준 시각 (supabase `.gte('created_at', SEASON_FROM)`) */
 export const SEASON_FROM = CURRENT_EVENT.from;
