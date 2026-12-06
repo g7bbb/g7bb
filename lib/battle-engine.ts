@@ -358,6 +358,22 @@ export function calculateBattle(
 export const TOP3_EDGE = 1.14;
 
 /**
+ * 🏆 랭커를 이기면 그 자리를 차지할 때 저장하는 점수 배수 (12/6 Jin C안, 부산 행사 뒤 적용).
+ * 전엔 "그 아이 최고 점수 + 1" 이라 사다리를 탄 아이들 점수가 1점씩 계단처럼 붙어 있었다("왜 다 1~2점 차이야?").
+ * 이제 그 아이 최고 점수 × 1.02. ⚠️ 뺏고 뺏길 때마다 위쪽 점수가 2%씩 부푼다 — 하루 10번 1.22배 · 30번 1.81배 · 50번 2.69배.
+ */
+export const TAKEOVER_EDGE = 1.02;
+
+/**
+ * 랭커를 이겼을 때 battles 에 적을 점수: max(내 점수, 그 아이 최고 점수 × TAKEOVER_EDGE).
+ * 반올림해도 최소 "그 아이 최고 점수 + 1" 은 되게 한다 (점수가 작을 때 같은 점수가 되면 자리를 못 차지함).
+ */
+export function takeoverScore(myScore: number, theirBest: number): number {
+  const edge = Math.max(Math.round(theirBest * TAKEOVER_EDGE), theirBest + 1);
+  return Math.max(myScore, edge);
+}
+
+/**
  * @deprecated 11/22 Jin "5천원권도 모두 이길 수 있게" → 안 씀 (참가권과 상관없이 TOP3_EDGE).
  * 🔒 5천원권(A)이 3위 안 랭커에게 도전할 때 상대 점수에 곱하던 값.
  * 1만원 이상 1.14 대신 1.25 — 시뮬레이션(scratchpad aedge.ts, 2만 판): 같은 레벨 34% → 25% · LV2 vs LV4 25% → 18%.

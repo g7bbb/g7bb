@@ -13,7 +13,7 @@ import { BADGES, BadgeMilestone, badgePerks, countBadges, earnedBadges, heldBadg
 import { BadgeSnapshot, loadBadgeSnapshot } from '@/lib/badge-state';
 import { PerkChips } from '@/app/badges/perk-chips';
 import PlayStatusCard from '@/app/play-status';
-import { BattleResult, BattleSide, SideRoll, TOP3_EDGE, barPercents, battleHp, resolveBattle, rollBattle } from '@/lib/battle-engine';
+import { BattleResult, BattleSide, SideRoll, TOP3_EDGE, barPercents, takeoverScore, battleHp, resolveBattle, rollBattle } from '@/lib/battle-engine';
 import { statsForInsect } from '@/lib/insect-stats';
 import { BASE_CRIT, addXp, battleXpRate, critChance, defenseXpGain, levelProgress, xpDisplay } from '@/lib/leveling';
 import {
@@ -1346,7 +1346,8 @@ export default function BattlePage() {
     const quizRight = !practiceRef.current && !bossRef.current ? ladderRef.current?.quizRight ?? 0 : 0;
     const quizScore = Math.round(final.a.score * quizScoreMultiplier(quizRight));
     setQuizBonus(quizRight > 0 ? { right: quizRight, points: quizScore - Math.round(final.a.score) } : null);
-    const recordScore = takeOver ? Math.max(quizScore, theirBest + 1) : quizScore;
+    // 🏆 랭커를 이기면 그 아이 최고 점수 × 1.02 (최소 +1) — 12/6 Jin C안 (전엔 +1 이라 점수가 1점씩 계단)
+    const recordScore = takeOver ? takeoverScore(quizScore, theirBest) : quizScore;
     if (takeOver && !bossRef.current) setTookRank(rankTarget!.rank);
 
     try {
@@ -1358,7 +1359,7 @@ export default function BattlePage() {
         opponent_insect_id: isFakeFoe(foe.id) ? null : foe.id,
         // 예전에는 배틀마다 고른 환경을 적었다. 이제는 내 곤충의 출신지를 적는다.
         environment: myInsect.origin ?? 'meteor',
-        // 🏆 랭커를 이기면 그 아이 최고 점수보다 1점 높게 → 랭킹에서 그 자리를 차지한다 (10/4 Jin A안)
+        // 🏆 랭커를 이기면 그 아이 최고 점수보다 2% 높게 → 랭킹에서 그 자리를 차지한다 (10/4 A안 → 12/6 C안 TAKEOVER_EDGE)
         score: recordScore,
         result: final.winner === 'A' ? 'win' : final.winner === 'B' ? 'lose' : 'draw',
       });
