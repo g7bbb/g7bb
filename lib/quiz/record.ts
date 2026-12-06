@@ -40,7 +40,8 @@ export function readQuizLog(player: Pick<Player, 'survey'> | null | undefined): 
 
 export function seenQuizIds(player: Pick<Player, 'survey'> | null | undefined): string[] {
   const entry = (player?.survey as any)?.quiz?.entry?.answers;
-  return [...readQuizLog(player).map((e) => e.id), ...(entry ? Object.keys(entry) : [])];
+  // 오래된 것 → 최근 것 순서 (pickQuiz 가 다 본 아이에게 가장 오래전 문제를 고를 때 씀). 옛 시작 퀴즈(entry)가 제일 오래됨
+  return [...(entry ? Object.keys(entry) : []), ...readQuizLog(player).map((e) => e.id)];
 }
 
 /**

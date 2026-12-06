@@ -40,7 +40,7 @@ export const ENTRY_QUIZ: QuizQuestion[] = [
   },
 ];
 
-/** 🙂 기본 퀴즈 (시작 · 1판 뒤) — Jin 문제 2개 + 곤충·공룡 13개. 정답 1번 5개 · 2번 5개 · 3번 5개 */
+/** 🙂 기본 퀴즈 (시작 · 1판 뒤) — Jin 문제 2개 + 곤충·공룡 18개 = 20. 정답 1번 7개 · 2번 6개 · 3번 7개 */
 export const QUIZ_EASY: QuizQuestion[] = [
   ...ENTRY_QUIZ,
   {
@@ -134,6 +134,42 @@ export const QUIZ_EASY: QuizQuestion[] = [
     options: ['새끼를 그대로 낳았어', '씨앗에서 자랐어', '알을 낳았어'],
     answer: 2,
     explain: '공룡은 알을 낳았어! 공룡 알 화석도 세계 곳곳에서 많이 발견됐어.',
+  },
+  // ➕ 12/6 Jin "다시 온 친구에게 같은 퀴즈가 안 나가게, 비슷한 수준으로 5문제 더" (곤충 4 + 공룡 1, 설명은 Claude 초안 — Jin 확인)
+  {
+    id: 'ant-trail',
+    question: '개미들은 왜 줄을 지어 같은 길로 다닐까?',
+    options: ['먼저 간 개미가 남긴 냄새를 따라가서', '줄넘기 놀이를 해서', '눈이 아주 좋아서'],
+    answer: 0,
+    explain: '개미는 몸에서 나오는 냄새(페로몬)로 길을 표시해. 친구들이 그 냄새 길을 따라 줄지어 다니는 거야!',
+  },
+  {
+    id: 'bee-nectar',
+    question: '꿀벌은 꽃에서 무엇을 모아 꿀을 만들까?',
+    options: ['꽃잎', '꽃 속의 달콤한 즙(꽃꿀)', '아침 이슬'],
+    answer: 1,
+    explain: '꽃 속 달콤한 즙(꽃꿀)을 모아 벌집에서 꿀로 만들어. 꽃가루는 따로 모아서 아기 벌들의 먹이로 써!',
+  },
+  {
+    id: 'ladybug-aphid',
+    question: '칠성무당벌레가 아주 좋아하는 먹이는 뭘까?',
+    options: ['나뭇잎', '모래', '진딧물'],
+    answer: 2,
+    explain: '칠성무당벌레는 식물에 붙어 즙을 빨아먹는 진딧물을 잡아먹어. 그래서 농부들이 아주 좋아하는 곤충이야!',
+  },
+  {
+    id: 'water-strider',
+    question: '물 위를 미끄러지듯 걸어 다니는 곤충은 누구일까?',
+    options: ['메뚜기', '나비', '소금쟁이'],
+    answer: 2,
+    explain: '소금쟁이는 다리 끝의 아주 가는 털이 물을 밀어내서, 물에 빠지지 않고 물 위를 걸어 다녀!',
+  },
+  {
+    id: 'saurus-meaning',
+    question: '공룡 이름 끝에 자주 붙는 \'사우루스\'는 무슨 뜻일까?',
+    options: ['도마뱀', '물고기', '새'],
+    answer: 0,
+    explain: '\'사우루스\'는 옛날 그리스 말로 \'도마뱀\'이라는 뜻이야. 그래서 브라키오사우루스·티라노사우루스처럼 이름에 많이 붙어!',
   },
 ];
 
@@ -234,9 +270,18 @@ export const QUIZ_HARD: QuizQuestion[] = [
 ];
 
 /** 안 본 문제 중에서 하나 (다 봤으면 아무거나) */
+/**
+ * 안 본 문제부터 낸다. `seen` 은 **오래된 것 → 최근 것** 순서.
+ * 🔁 12/6 Jin "재접속하는 친구에게 같은 퀴즈가 안 나가게": 다 본 아이(게임을 아주 많이 한 아이)는 예전엔 아무거나 다시 골라서
+ * 방금 본 문제가 또 나올 수 있었다 → 이제 **가장 오래전에 본 문제**부터 다시 낸다 (한 바퀴를 다 돌기 전엔 같은 문제가 안 나온다).
+ */
 export function pickQuiz(pool: QuizQuestion[], seen: string[], rand: () => number = Math.random): QuizQuestion {
   const fresh = pool.filter((q) => !seen.includes(q.id));
-  const from = fresh.length ? fresh : pool;
+  if (fresh.length) return fresh[Math.floor(rand() * fresh.length)];
+  // 다 봤으면: 문제마다 마지막으로 본 때(순서 번호)를 재서 가장 오래된 것
+  const lastSeen = (id: string) => seen.lastIndexOf(id);
+  const oldest = Math.min(...pool.map((q) => lastSeen(q.id)));
+  const from = pool.filter((q) => lastSeen(q.id) === oldest);
   return from[Math.floor(rand() * from.length)];
 }
 
