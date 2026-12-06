@@ -223,7 +223,8 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
                 <div style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', fontSize: 19, fontWeight: 900, lineHeight: 1.15, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {locked.name}
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#fcd34d' }}>LV{SECOND_MOVE_LEVEL}부터 열려!</div>
+                {/* 12/6 Jin: 인쇄 카드엔 레벨 얘기를 안 쓴다 ("LV3부터 열려!" 뺌) → 그 자리엔 흐린 공격/수비 표시 */}
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#64748b' }}>{locked.kind === 'attack' ? '⚔️ 공격' : '🛡️ 수비'}</div>
               </div>
             </div>
           )}
