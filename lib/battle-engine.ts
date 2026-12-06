@@ -374,6 +374,18 @@ export function takeoverScore(myScore: number, theirBest: number): number {
 }
 
 /**
+ * 💪 2게임 이상 한 아이의 곤충에게 랭킹 도전으로 붙을 때 상대 점수 배수 (12/6 Jin, 부산: "2번 이상 게임한 친구들이 더 강해지고
+ * 이기기 어렵게, 절대 이길 수 없는 건 아니고 지금보다 15% 정도"). TOP3_EDGE 와 **곱해서** 같이 붙는다.
+ * 시뮬레이션(scratchpad vetsim.ts, 3만 판, 도전자는 타이밍 보너스 있음 · 랭커는 없음):
+ *   3위 밖  — 같은 레벨 63 → 47% · LV2 vs LV4 48 → 32% · LV1 vs LV5 42 → 28%
+ *   3위 안  — 같은 레벨 47 → 31% · LV2 vs LV4 32 → 20% · LV1 vs LV5 28 → 19%
+ * 연습 게임·연습 곤충·보스에는 안 붙는다.
+ */
+export const VETERAN_EDGE = 1.14;
+/** 몇 게임부터 💪 고수로 보나 (그 아이가 시작한 게임 수) */
+export const VETERAN_GAMES = 2;
+
+/**
  * @deprecated 11/22 Jin "5천원권도 모두 이길 수 있게" → 안 씀 (참가권과 상관없이 TOP3_EDGE).
  * 🔒 5천원권(A)이 3위 안 랭커에게 도전할 때 상대 점수에 곱하던 값.
  * 1만원 이상 1.14 대신 1.25 — 시뮬레이션(scratchpad aedge.ts, 2만 판): 같은 레벨 34% → 25% · LV2 vs LV4 25% → 18%.

@@ -13,7 +13,7 @@ import { BADGES, BadgeMilestone, badgePerks, countBadges, earnedBadges, heldBadg
 import { BadgeSnapshot, loadBadgeSnapshot } from '@/lib/badge-state';
 import { PerkChips } from '@/app/badges/perk-chips';
 import PlayStatusCard from '@/app/play-status';
-import { BattleResult, BattleSide, SideRoll, TOP3_EDGE, barPercents, takeoverScore, battleHp, resolveBattle, rollBattle } from '@/lib/battle-engine';
+import { BattleResult, BattleSide, SideRoll, TOP3_EDGE, VETERAN_EDGE, VETERAN_GAMES, barPercents, takeoverScore, battleHp, resolveBattle, rollBattle } from '@/lib/battle-engine';
 import { statsForInsect } from '@/lib/insect-stats';
 import { BASE_CRIT, addXp, battleXpRate, critChance, defenseXpGain, levelProgress, xpDisplay } from '@/lib/leveling';
 import {
@@ -355,9 +355,10 @@ export default function BattlePage() {
   /** 상대보다 레벨이 낮아서 크리티컬이 잘 터지는 배틀인지 (VS 화면 안내) */
   const [underdogNote, setUnderdogNote] = useState('');
   // 🏆 랭커 도전 규칙 (10/4 Jin): 이기면 그 자리 차지 · 3위 안은 더 강함 · 1.5만원은 2위 이상 못 이김
-  const rankRuleRef = useRef<{ target: OpponentSummary | null; top3: boolean; tierA: boolean; special: 'mirror' | 'golden' | null }>({
+  const rankRuleRef = useRef<{ target: OpponentSummary | null; top3: boolean; veteran: boolean; tierA: boolean; special: 'mirror' | 'golden' | null }>({
     target: null,
     top3: false,
+    veteran: false,
     tierA: false,
     special: null,
   });
@@ -878,14 +879,18 @@ export default function BattlePage() {
       const foe = data as Insect;
       // 상대 아이의 뱃지 개수 (버프). 그 아이가 마지막으로 센 값을 쓴다. 없으면 0.
       let foeBadges = 0;
+      // 💪 상대 아이가 시작한 게임 수 (2게임부터 더 강함, VETERAN_EDGE)
+      let foeGames = 0;
       try {
         const { data: owner } = await supabase.from('players').select('survey').eq('id', foe.player_id).maybeSingle();
-        foeBadges = readGameState(owner as any).badgeCount ?? 0;
+        const ownerState = readGameState(owner as any);
+        foeBadges = ownerState.badgeCount ?? 0;
+        foeGames = ownerState.sessions.length;
       } catch {
         foeBadges = 0;
       }
       setOpponent(foe);
-      await runFight(foe, foeBadges);
+      await runFight(foe, foeBadges, undefined, foeGames);
     } catch (err: any) {
       setError(err.message || '배틀을 시작 못 했어. 다시 눌러줘!');
       setPhase(null);
@@ -894,7 +899,7 @@ export default function BattlePage() {
     }
   }
 
-  async function runFight(foe: Insect, foeBadges = 0, foePerks?: { hp: number; def: number; special: number }) {
+  async function runFight(foe: Insect, foeBadges = 0, foePerks?: { hp: number; def: number; special: number }, foeGames = 0) {
     if (!player || !myInsect) return;
     hitSoundRef.current = { A: attackSoundFor(myInsect.species), B: attackSoundFor(foe.species) };
 
@@ -948,18 +953,22 @@ export default function BattlePage() {
     const special = target?.special ?? null;
     const ranker = !!target && !target.bot && !special;
     const top3 = ranker && target!.rank <= 3;
+    // 💪 12/6 Jin: 2게임 이상 한 아이의 곤충은 이기기 15% 더 어렵게 (3위 안이면 TOP3_EDGE 와 같이)
+    const veteran = ranker && foeGames >= VETERAN_GAMES;
     const tierA = tierForPlayer(playerRef.current ?? player).key === 'A';
-    rankRuleRef.current = { target: ranker ? target : null, top3, tierA, special };
+    rankRuleRef.current = { target: ranker ? target : null, top3, veteran, tierA, special };
     setRankNote(
       special === 'mirror'
         ? '🪞 1위의 상대는 또 다른 나! 상성만 달라 · 경험치 1.5배'
         : special === 'golden'
           ? '🚀 황금 우주인 보스 등장!! · 경험치 1.5배'
           : top3
-            ? `🏆 랭킹 ${target!.rank}위 곤충이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
-            : ranker
-              ? `🏆 이기면 ${target!.rank}위 자리를 차지해!`
-              : ''
+            ? `🏆 랭킹 ${target!.rank}위${veteran ? ' 💪 고수' : ''} 곤충이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
+            : veteran
+              ? `💪 게임을 많이 한 고수 곤충이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
+              : ranker
+                ? `🏆 이기면 ${target!.rank}위 자리를 차지해!`
+                : ''
     );
     setTookRank(null);
 
@@ -1183,7 +1192,7 @@ export default function BattlePage() {
         defTypeB: foeBase.kind === 'defense',
         edgeA: patternReadRef.current ? PRACTICE_EDGE : 1,
         // 11/22 Jin: 5천원권도 1만원과 똑같이 (참가권으로 이기기 어렵게 하지 않음)
-        edgeB: rankRuleRef.current.top3 ? TOP3_EDGE : 1,
+        edgeB: (rankRuleRef.current.top3 ? TOP3_EDGE : 1) * (rankRuleRef.current.veteran ? VETERAN_EDGE : 1),
       }
     );
     const final = resolved;
