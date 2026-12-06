@@ -33,8 +33,10 @@ function afterPaint(): Promise<void> {
 /** 판정선 높이 (위에서 %). globals.css 의 `rhythm-fall`(-10% → 105%, 1.25배 시간) 과 짝 — 0.8 지점이 82%. */
 const RHYTHM_LINE_PCT = 82;
 const LANE_COLORS = ['from-sky-300 to-sky-500', 'from-amber-200 to-amber-400', 'from-pink-300 to-pink-500'];
+/** 🦖 내려오는 음표 안 그림 (12/6 Jin "사슴 말고 공룡으로" — 전엔 기술 이모지라 사슴벌레가 🦌 사슴으로 보였다) */
+const RHYTHM_NOTE = '🦖';
 
-export function RhythmGame({ emoji, onDone }: { emoji: string; onDone: (tier: TimingTier | null) => void }) {
+export function RhythmGame({ onDone }: { emoji?: string; onDone: (tier: TimingTier | null) => void }) {
   const chart = useMemo(() => makeRhythmChart(), []);
   const start = useRef(0);
   const ready = useRef(false);
@@ -138,7 +140,7 @@ export function RhythmGame({ emoji, onDone }: { emoji: string; onDone: (tier: Ti
         {chart.map((n, i) => (
           <span
             key={i}
-            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-[22%] h-8 rounded-full bg-gradient-to-b ${LANE_COLORS[n.lane]} shadow-lg flex items-center justify-center text-lg rhythm-note ${
+            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-[22%] h-10 rounded-full bg-gradient-to-b ${LANE_COLORS[n.lane]} shadow-lg flex items-center justify-center text-2xl rhythm-note ${
               hits[i] !== undefined ? 'opacity-0 transition-opacity duration-150' : ''
             }`}
             style={{
@@ -147,7 +149,7 @@ export function RhythmGame({ emoji, onDone }: { emoji: string; onDone: (tier: Ti
               animationDelay: `${n.at - RHYTHM_FALL_MS}ms`,
             }}
           >
-            {emoji}
+            {RHYTHM_NOTE}
           </span>
         ))}
       </div>
@@ -225,7 +227,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
         {phase !== 'ready' && <div className="h-full bg-emerald-400 sap-timer" style={{ animationDuration: `${SAP_MS}ms` }} />}
       </div>
       <div className="mt-2 flex items-center gap-2">
-        <span className={`text-xs font-black shrink-0 ${attack ? 'text-rose-300' : 'text-emerald-300'}`}>
+        <span className={`text-sm font-black shrink-0 ${attack ? 'text-rose-300' : 'text-emerald-300'}`}>
           {attack ? '💥 상대 HP' : '💚 내 HP'}
         </span>
         <div className="flex-1 h-3 rounded-full bg-slate-700 overflow-hidden">
@@ -235,7 +237,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
 
       {/* 📣 12/5 Jin: 처음에 크게 — 몇 번 누르면 작아지고 아래 "마구마구 눌러!!" 만 */}
       {/* 자리는 늘 같은 높이 — 글씨가 바뀌어도 나무가 손가락 밑에서 움직이지 않게 */}
-      <p className="sap-shout mt-3 flex min-h-[4.4rem] items-center justify-center text-center text-[1.7rem] font-black leading-tight text-amber-300" style={{ wordBreak: 'keep-all' }}>
+      <p className="sap-shout mt-3 flex min-h-[5.8rem] items-center justify-center text-center text-[2.3rem] font-black leading-tight text-amber-300" style={{ wordBreak: 'keep-all' }}>
         {taps < 3 ? (
           <span>
             🍯 수액을 먹으려면
@@ -323,7 +325,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
       </button>
       )}
 
-      <p className="mt-2 text-center text-base font-black">
+      <p className="mt-2 text-center text-2xl font-black">
         {phase === 'ready' ? (
           <span className="text-slate-200 animate-pulse">준비… {look === 'tree' ? '🌳' : '🍯'}</span>
         ) : phase === 'go' ? (
@@ -339,7 +341,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
           <span key={m} className="absolute top-0 bottom-0 w-px bg-white/70" style={{ left: `${Math.min(99.5, m)}%` }} />
         ))}
       </div>
-      <p className="mt-0.5 flex justify-between text-[0.625rem] text-slate-400">
+      <p className="mt-0.5 flex justify-between text-[0.8rem] font-bold text-slate-300">
         <span>천천히</span>
         <span>👍 굿</span>
         <span>✨ 퍼펙트</span>
