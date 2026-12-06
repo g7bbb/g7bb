@@ -358,6 +358,22 @@ export function calculateBattle(
 export const TOP3_EDGE = 1.14;
 
 /**
+ * 🏆 랭커를 이기면 그 자리를 차지할 때 저장하는 점수 배수 (12/6 Jin C안, 부산 행사 뒤 적용).
+ * 전엔 "그 아이 최고 점수 + 1" 이라 사다리를 탄 아이들 점수가 1점씩 계단처럼 붙어 있었다("왜 다 1~2점 차이야?").
+ * 이제 그 아이 최고 점수 × 1.02. ⚠️ 뺏고 뺏길 때마다 위쪽 점수가 2%씩 부푼다 — 하루 10번 1.22배 · 30번 1.81배 · 50번 2.69배.
+ */
+export const TAKEOVER_EDGE = 1.02;
+
+/**
+ * 랭커를 이겼을 때 battles 에 적을 점수: max(내 점수, 그 아이 최고 점수 × TAKEOVER_EDGE).
+ * 반올림해도 최소 "그 아이 최고 점수 + 1" 은 되게 한다 (점수가 작을 때 같은 점수가 되면 자리를 못 차지함).
+ */
+export function takeoverScore(myScore: number, theirBest: number): number {
+  const edge = Math.max(Math.round(theirBest * TAKEOVER_EDGE), theirBest + 1);
+  return Math.max(myScore, edge);
+}
+
+/**
  * 💪 2게임 이상 한 아이의 곤충에게 랭킹 도전으로 붙을 때 상대 점수 배수 (12/6 Jin, 부산: "2번 이상 게임한 친구들이 더 강해지고
  * 이기기 어렵게, 절대 이길 수 없는 건 아니고 지금보다 15% 정도"). TOP3_EDGE 와 **곱해서** 같이 붙는다.
  * 시뮬레이션(scratchpad vetsim.ts, 3만 판, 도전자는 타이밍 보너스 있음 · 랭커는 없음):
