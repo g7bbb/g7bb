@@ -99,10 +99,12 @@ export function addXp(level: number, xp: number, rate: number): XpGain {
 
 /**
  * 레벨이 능력치(HP·공격·수비·지능)에 주는 보너스.
- * LV5 까지는 레벨마다 +3%, 그 뒤로는 +1.5% 씩만. (끝없이 세지면 다회차가 무조건 이긴다)
+ * 12/6 Jin(부산 현장) "레벨이 높아도 지는 게 많아 보여" → **모든 레벨 한 칸에 +8%** (전엔 LV5 까지 +3%, 그 뒤 +2%).
+ * 시뮬레이션(scratchpad lvsim.ts): 레벨 높은 랭커가 지킬 때 LV3v1 44 → 56% · LV6v3 36 → 49% · LV10v5 40 → 60%,
+ * 직접 도전할 때 LV3v1 74 → 81% · LV10v5 69 → 81%. 낮은 쪽도 20~50% 는 이긴다.
  */
-export const LEVEL_STAT_STEP = 0.03;
-export const LEVEL_STAT_STEP_AFTER5 = 0.02;
+export const LEVEL_STAT_STEP = 0.08;
+export const LEVEL_STAT_STEP_AFTER5 = 0.08;
 
 export function levelStatBonus(level: number): number {
   const l = Math.max(1, level);
