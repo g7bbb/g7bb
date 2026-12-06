@@ -39,7 +39,7 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
  * 폭 900px 이상이면 글자 기준을 16px 로 되돌리고(터치 노트북은 태블릿 확대 규칙에 걸려 26px 이 됨) 칸을 2줄('half')·3줄('third')로.
  * 폰·태블릿 세로(900 미만)는 그대로.
  */
-const PC_LAYOUT: 'half' | 'third' | 'quad' = 'half';
+const PC_LAYOUT: 'half' | 'third' | 'quad' = 'quad';
 
 export default function AdminHome() {
   const [pc, setPc] = useState<'half' | 'third' | 'quad'>(PC_LAYOUT);
