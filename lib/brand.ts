@@ -1,8 +1,9 @@
 // 게임 이름과 로고를 한곳에 모아둡니다 (2026-09-30, Jin 요청).
 // 이름이 바뀌면 이 파일만 고치면 브라우저 탭·홈 화면 아이콘·각 화면 제목에 퍼집니다.
 
-export const GAME_NAME = '꾸러기 G7BB 배틀';
-export const GAME_TITLE = `${GAME_NAME} (베타)`;
+// 🔁 12/9 Jin (공룡 버전): "꾸러기"·"(베타)" 둘 다 빼고 그냥 G7BB 배틀. 곤충 버전 옛 이름은 브랜치 insect-ver-2026-12.
+export const GAME_NAME = 'G7BB 배틀';
+export const GAME_TITLE = GAME_NAME;
 
 /**
  * 로고 그림 경로.
