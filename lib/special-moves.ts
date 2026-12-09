@@ -34,6 +34,17 @@ export type SpecialMoveKey =
   | 'bee'
   | 'butterfly'
   | 'other'
+  // 🦖 공룡 버전 (2026-12-09) — lib/species.ts DINO_SPECIES 의 key 와 1:1
+  | 'trex'
+  | 'triceratops'
+  | 'spino'
+  | 'raptor'
+  | 'allo'
+  | 'pachy'
+  | 'ankylo'
+  | 'stego'
+  | 'brachio'
+  | 'para'
   | 'commonDefense'
   | 'commonAttack';
 
@@ -134,6 +145,130 @@ export const SPECIAL_MOVES: Record<SpecialMoveKey, SpecialMove> = {
     normalMax: NORMAL_MAX,
     flashColor: 'bg-slate-300',
     textColor: 'text-slate-200',
+  },
+
+  // ── 🦖 공룡 기본기 (2026-12-09) ─────────────────────────
+  // 숫자는 곤충과 같은 범위(크리 0.5~0.6, 그 외 20~30%)라 밸런스가 그대로다.
+  // 공격형 6 · 수비형 4 (+ 기타 공룡 = 웅크리기, 수비형). 수비형은 DEF_TYPE_POWER 로 보정됨.
+  trex: {
+    key: 'trex',
+    name: '티라노 깨물기!',
+    emoji: '🦖',
+    description: '거대한 턱으로 콱! 제일 강한 한 입',
+    kind: 'attack',
+    critRate: 0.6,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-red-600',
+    textColor: 'text-red-400',
+  },
+  triceratops: {
+    key: 'triceratops',
+    name: '세뿔 돌진!',
+    emoji: '🔱',
+    description: '뿔 3개로 힘껏 들이받아',
+    kind: 'attack',
+    critRate: 0.55,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-orange-500',
+    textColor: 'text-orange-400',
+  },
+  spino: {
+    key: 'spino',
+    name: '물보라 습격!',
+    emoji: '🌊',
+    description: '물속에서 튀어나와 덮쳐',
+    kind: 'attack',
+    critRate: 0.55,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-cyan-500',
+    textColor: 'text-cyan-300',
+  },
+  raptor: {
+    key: 'raptor',
+    name: '갈고리 발톱!',
+    emoji: '🗡️',
+    description: '번개처럼 달려와 발톱으로 휙',
+    kind: 'attack',
+    critRate: 0.5,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-lime-500',
+    textColor: 'text-lime-400',
+  },
+  allo: {
+    key: 'allo',
+    name: '사냥꾼 돌격!',
+    emoji: '🔥',
+    description: '쥐라기 최강 사냥꾼의 돌진',
+    kind: 'attack',
+    critRate: 0.5,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-amber-500',
+    textColor: 'text-amber-300',
+  },
+  pachy: {
+    key: 'pachy',
+    name: '돌머리 박치기!',
+    emoji: '💢',
+    description: '단단한 머리로 쾅!',
+    kind: 'attack',
+    critRate: 0.5,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-rose-500',
+    textColor: 'text-rose-400',
+  },
+  ankylo: {
+    key: 'ankylo',
+    name: '갑옷 웅크리기!',
+    emoji: '🛡️',
+    description: '뼈 갑옷으로 꽉 막아',
+    kind: 'defense',
+    critRate: 0.6,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-stone-400',
+    textColor: 'text-stone-200',
+  },
+  stego: {
+    key: 'stego',
+    name: '골판 방패!',
+    emoji: '🔰',
+    description: '등의 뼈판으로 공격을 막아',
+    kind: 'defense',
+    critRate: 0.55,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-emerald-500',
+    textColor: 'text-emerald-300',
+  },
+  brachio: {
+    key: 'brachio',
+    name: '거인 버티기!',
+    emoji: '🏔️',
+    description: '산처럼 큰 몸으로 꿋꿋하게 버텨',
+    kind: 'defense',
+    critRate: 0.5,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-sky-400',
+    textColor: 'text-sky-300',
+  },
+  para: {
+    key: 'para',
+    name: '나팔 울음 회피!',
+    emoji: '🎺',
+    description: '뿌우~ 소리로 놀래키고 피해',
+    kind: 'defense',
+    critRate: 0.5,
+    normalMin: NORMAL_MIN,
+    normalMax: NORMAL_MAX,
+    flashColor: 'bg-violet-500',
+    textColor: 'text-violet-300',
   },
 
   // ── LV3 부터 추가되는 공통기 ─────────────────────────────

@@ -1,4 +1,5 @@
 import { EnvironmentKey } from './types';
+import { CREATURE, IS_DINO } from './theme';
 
 // ─────────────────────────────────────────────────────────────
 // 출신지 효과와 상성 (2026-09-30 Jin 설계)
@@ -44,7 +45,7 @@ export const ORIGIN_EFFECTS: Record<EnvironmentKey, OriginEffect> = {
     def: 5,
     eva: 0,
     beats: null,
-    story: '하늘에서 운석이 쾅! 떨어진 곳에서 살아남은 곤충이야. 몸이 아주 튼튼해.',
+    story: `하늘에서 운석이 쾅! 떨어진 곳에서 살아남은 ${CREATURE}이야. 몸이 아주 튼튼해.`,
     beatsWhy: null,
   },
   heat: {
@@ -52,7 +53,7 @@ export const ORIGIN_EFFECTS: Record<EnvironmentKey, OriginEffect> = {
     def: -5,
     eva: 0,
     beats: 'highland',
-    story: '뜨거운 땅에서 버텨온 곤충이야. 체력은 엄청 좋은데 껍질이 조금 물러졌어.',
+    story: `뜨거운 땅에서 버텨온 ${CREATURE}이야. 체력은 엄청 좋은데 ${IS_DINO ? '비늘' : '껍질'}이 조금 물러졌어.`,
     beatsWhy: '뜨거운 열기로 산꼭대기 얼음을 녹여버려!',
   },
   lowland: {
@@ -60,7 +61,7 @@ export const ORIGIN_EFFECTS: Record<EnvironmentKey, OriginEffect> = {
     def: 15,
     eva: 0,
     beats: 'water',
-    story: '낮은 땅에서 친구들과 부딪히며 자란 곤충이야. 껍질이 아주 단단해.',
+    story: `낮은 땅에서 친구들과 부딪히며 자란 ${CREATURE}이야. ${IS_DINO ? '비늘' : '껍질'}이 아주 단단해.`,
     beatsWhy: '단단한 땅이 둑처럼 물을 막아버려!',
   },
   water: {
@@ -68,7 +69,7 @@ export const ORIGIN_EFFECTS: Record<EnvironmentKey, OriginEffect> = {
     def: 0,
     eva: 30,
     beats: 'heat',
-    story: '물가에 사는 곤충이야. 몸이 미끌미끌해서 필살기를 쏙쏙 잘 피해.',
+    story: `물가에 사는 ${CREATURE}이야. 몸이 미끌미끌해서 필살기를 쏙쏙 잘 피해.`,
     beatsWhy: '시원한 물로 뜨거운 열기를 식혀버려!',
   },
   highland: {
@@ -76,7 +77,7 @@ export const ORIGIN_EFFECTS: Record<EnvironmentKey, OriginEffect> = {
     def: 10,
     eva: 0,
     beats: 'lowland',
-    story: '높은 산에서 사는 곤충이야. 체력도 껍질도 골고루 좋아.',
+    story: `높은 산에서 사는 ${CREATURE}이야. 체력도 ${IS_DINO ? '비늘' : '껍질'}도 골고루 좋아.`,
     beatsWhy: '높은 곳에서 내려다보며 먼저 공격해!',
   },
 };

@@ -176,6 +176,9 @@ export function attackSoundFor(species: string | null | undefined): SoundName {
   if (name === '나비' || name === '벌' || name === 'butterfly' || name === 'bee') return 'hitWing';
   if (name === '장수풍뎅이' || name === 'rhino') return 'hitHorn';
   if (name === '사마귀' || name === 'mantis') return 'hitMantis';
+  // 🦖 공룡 (12/9): 뿔·박치기·몸집 = 3번(쿵) · 날렵한 랍토르 = 사마귀 소리 · 나머지(이빨) = 2번
+  if (['트리케라톱스', '파키케팔로사우루스', '안킬로사우루스', '스테고사우루스', '브라키오사우루스'].includes(name)) return 'hitHorn';
+  if (name === '벨로키랍토르') return 'hitMantis';
   return 'hitJaw';
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { CREATURE, CREATURE_EMOJI, IS_DINO } from '@/lib/theme';
 import { readTicketPin } from '@/lib/ticket-pin-client';
 import { hasBadWord, BAD_WORD_MESSAGE } from '@/lib/bad-words';
 import LookTips, { LOOK_MAX, SCENE_MAX } from './look-tips';
@@ -160,7 +161,7 @@ export default function UploadPage() {
         if (typeof d.species === 'string') setSpecies(d.species);
         if (d.mutations && SHOW_MUTATIONS) setMutations(d.mutations);
         if (typeof d.customSpecies === 'string') setCustomSpecies(d.customSpecies);
-        if (d.dino) setDino(true);
+        if (d.dino && !IS_DINO) setDino(true);
         if (typeof d.customLook === 'string') setCustomLook(d.customLook);
         if (typeof d.customScene === 'string') setCustomScene(d.customScene);
         if (d.origin) setOrigin(d.origin);
@@ -255,7 +256,7 @@ export default function UploadPage() {
     // 그림이 바뀌면 지금까지 만든 결과는 다른 그림의 것이라 쓸모가 없습니다. 횟수도 새로 시작합니다.
     // (체험 모드는 한 번만이라 이미 만들었으면 사진을 바꿔도 다시 안 만든다)
     if (oneShot && attempts.length) {
-      setError('체험에서는 곤충을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.');
+      setError(`체험에서는 ${CREATURE}을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.`);
       return;
     }
     setAttempts([]);
@@ -267,11 +268,11 @@ export default function UploadPage() {
 
   async function handleConvert() {
     if (!file) {
-      setError('먼저 곤충 그림 사진을 골라줘!');
+      setError(`먼저 ${CREATURE} 그림 사진을 골라줘!`);
       return;
     }
     if (!species.trim()) {
-      setError('곤충 종류를 골라줘!');
+      setError(`${CREATURE} 종류를 골라줘!`);
       return;
     }
     if (hasBadWord(insectName) || (species === 'other' && hasBadWord(customSpecies))) {
@@ -279,7 +280,7 @@ export default function UploadPage() {
       return;
     }
     if (attempts.length >= maxAttempts) {
-      setError(oneShot ? '체험에서는 곤충을 한 번만 만들 수 있어!' : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
+      setError(oneShot ? `체험에서는 ${CREATURE}을 한 번만 만들 수 있어!` : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
       return;
     }
     setLoading(true);
@@ -386,10 +387,10 @@ export default function UploadPage() {
   if (blocked) {
     return (
       <main className="max-w-md mx-auto min-h-screen flex flex-col gap-4 justify-center px-6 py-10 text-center" style={{ wordBreak: 'keep-all' }}>
-        <p className="text-5xl">🐛</p>
-        <p className="text-lg font-bold">이번 게임의 곤충은 이미 만들었어!</p>
+        <p className="text-5xl">{CREATURE_EMOJI}</p>
+        <p className="text-lg font-bold">이번 게임의 {CREATURE}은 이미 만들었어!</p>
         <p className="text-sm text-slate-400">
-          새 곤충은 30분 뒤에 카드의 QR 로 다시 들어와서 &quot;새로운 곤충&quot;을 고르면 만들 수 있어.
+          새 {CREATURE}은 30분 뒤에 카드의 QR 로 다시 들어와서 &quot;새로운 {CREATURE}&quot;을 고르면 만들 수 있어.
         </p>
         <button onClick={() => router.push('/battle')} className="bg-emerald-500 text-slate-900 font-bold py-4 rounded-2xl">
           ⚔️ 배틀하러 가기
@@ -411,7 +412,7 @@ export default function UploadPage() {
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />내 곤충 만들기</h1>
+        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />내 {CREATURE} 만들기</h1>
         <button
           onClick={() => setShowHowTo(true)}
           className="shrink-0 whitespace-nowrap text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
@@ -428,7 +429,7 @@ export default function UploadPage() {
               onClick={() => setEditing(false)}
               className="self-start text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
             >
-              ← 만든 곤충 보러 가기
+              ← 만든 {CREATURE} 보러 가기
             </button>
           )}
 
@@ -495,20 +496,21 @@ export default function UploadPage() {
           <div>
             {/* 자유 입력이면 AI가 어떤 종인지 몰라 생김새를 틀리게 그립니다.
                 목록에서 고르게 해야 그 종의 실제 생김새 규칙을 함께 넘길 수 있습니다. */}
-            <p className="text-sm text-slate-400 mb-2">곤충종류</p>
+            <p className="text-sm text-slate-400 mb-2">{CREATURE} 종류</p>
             <div className="grid grid-cols-2 gap-2">
               {SPECIES.map((item) => (
                 <button
                   key={item.key}
                   onClick={() => chooseSpecies(item.key)}
-                  className={`rounded-xl py-2.5 text-sm font-semibold ${
-                    species === item.key && !dino ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'
-                  }`}
+                  className={`rounded-xl py-2.5 text-sm font-semibold break-keep ${
+                    item.key === 'other' && SPECIES.length % 2 === 1 ? 'col-span-2' : ''
+                  } ${species === item.key && !dino ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'}`}
                 >
                   {item.label}
                 </button>
               ))}
-              {/* 🦖 공룡 모드 (12/6 Jin) */}
+              {/* 🦖 공룡 모드 (12/6 Jin) — 곤충 버전에서만. 공룡 버전(12/9)은 위 목록이 곧 공룡 10종 + 기타 공룡 */}
+              {!IS_DINO && (
               <button
                 onClick={() => chooseSpecies('other', true)}
                 className={`col-span-2 rounded-xl py-3 text-base font-black ${
@@ -517,6 +519,7 @@ export default function UploadPage() {
               >
                 🦖 공룡으로 할래!
               </button>
+              )}
             </div>
             {species === 'other' && dino && (
               <div className="mt-3 bg-slate-800/60 border border-lime-400/60 rounded-xl p-3 flex flex-col gap-2">
@@ -547,13 +550,13 @@ export default function UploadPage() {
             )}
             {species === 'other' && !dino && (
               <div className="mt-3 bg-slate-800/60 border border-sky-500/40 rounded-xl p-3 flex flex-col gap-2">
-                <p className="text-sm font-bold text-sky-300">🔍 어떤 곤충(또는 동물)을 그릴 거야?</p>
+                <p className="text-sm font-bold text-sky-300">{IS_DINO ? '🔍 어떤 공룡(또는 다른 동물)을 그릴 거야?' : '🔍 어떤 곤충(또는 동물)을 그릴 거야?'}</p>
                 <input
                   type="text"
                   value={customSpecies}
                   onChange={(e) => setCustomSpecies(e.target.value.slice(0, 20))}
                   maxLength={20}
-                  placeholder="예: 물방개, 반딧불이, 강아지, 상어"
+                  placeholder={IS_DINO ? '예: 기가노토사우루스, 이구아노돈, 모사사우루스' : '예: 물방개, 반딧불이, 강아지, 상어'}
                   className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base font-bold placeholder:font-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
                 />
               </div>
@@ -580,7 +583,7 @@ export default function UploadPage() {
                   ① ✏️ 누구? <span className="text-base">(생김새 · 효과)</span>
                 </p>
                 <p className="text-sm font-bold text-amber-100/90" style={{ wordBreak: 'keep-all' }}>
-                  예) 날개 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!
+                  {IS_DINO ? '예) 꼬리 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!' : '예) 날개 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!'}
                 </p>
                 <textarea
                   value={customLook}
@@ -592,7 +595,7 @@ export default function UploadPage() {
                   }}
                   maxLength={LOOK_MAX}
                   rows={3}
-                  placeholder="내 곤충은 어떻게 생겼어? 어떤 효과를 넣을까?"
+                  placeholder={`내 ${CREATURE}은 어떻게 생겼어? 어떤 효과를 넣을까?`}
                   className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
                 />
               </div>
@@ -665,7 +668,7 @@ export default function UploadPage() {
           </div>
 
           <div>
-            <p className="text-sm text-slate-400 mb-2 break-keep">출신지 <span className="text-sky-300 font-bold">(상성에 따라 강한 곤충에게도 이길 수 있어)</span></p>
+            <p className="text-sm text-slate-400 mb-2 break-keep">출신지 <span className="text-sky-300 font-bold">(상성에 따라 강한 {CREATURE}에게도 이길 수 있어)</span></p>
             <div className="grid grid-cols-3 gap-2">
               {ENVIRONMENTS.map((e) => (
                 <button
@@ -778,7 +781,7 @@ export default function UploadPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-slate-400">곤충 그림 사진</p>
+            <p className="text-sm text-slate-400">{CREATURE} 그림 사진</p>
 
             {/* capture 속성이 있으면 폰에서 카메라만 열립니다.
                 미리 찍어둔 사진도 쓸 수 있도록 카메라용/앨범용 버튼을 따로 둡니다. */}
@@ -827,9 +830,9 @@ export default function UploadPage() {
             className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
             {loading
-              ? '곤충 그리는 중... 🐝'
+              ? `${CREATURE} 그리는 중... ${CREATURE_EMOJI}`
               : attempts.length === 0
-              ? '곤충으로 변신시키기'
+              ? `${CREATURE}으로 변신시키기`
               : `🔄 고친 대로 다시 만들기 (${attemptsLeft}번 남음)`}
           </button>
           {/* 한도를 다 쓴 뒤 설정만 고치러 들어오면 아무것도 못 하고 갇힙니다. 나가는 길을 알려줍니다. */}
@@ -851,7 +854,7 @@ export default function UploadPage() {
           <div className="relative w-full">
             <InsectCard
               data={{
-                nickname: insectName.trim() || player?.display_name || '내 곤충',
+                nickname: insectName.trim() || player?.display_name || `내 ${CREATURE}`,
                 ownerName: player?.display_name ?? null,
                 species: savedSpecies,
                 origin,
@@ -892,7 +895,7 @@ export default function UploadPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`data:${item.mime};base64,${item.image}`}
-                      alt={`${i + 1}번째 곤충`}
+                      alt={`${i + 1}번째 ${CREATURE}`}
                       className="w-20 h-20 object-contain bg-slate-800"
                     />
                   </button>
@@ -934,7 +937,7 @@ export default function UploadPage() {
             disabled={saving || loading}
             className="w-full bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            {saving ? '저장 중...' : '이 곤충으로 저장하고 배틀하러 가기'}
+            {saving ? '저장 중...' : `이 ${CREATURE}으로 저장하고 배틀하러 가기`}
           </button>
         </div>
       )}

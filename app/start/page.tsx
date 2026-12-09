@@ -1,5 +1,6 @@
 'use client';
 
+import { CREATURE, IS_DINO } from '@/lib/theme';
 import { isArenaDevice } from '@/lib/arena';
 import { clearDraft, readDraft, saveDraft } from '@/lib/draft';
 import { hasBadWord, BAD_WORD_MESSAGE } from '@/lib/bad-words';
@@ -32,6 +33,7 @@ import {
   FAVORITE_INSECTS,
   OTHER_INSECT_KEY,
   PRIZES,
+  FAVORITE_TITLE,
   prizeLabel,
 } from '@/lib/survey';
 
@@ -404,7 +406,7 @@ function friendlyError(message?: string): string {
             <p className="text-5xl">📷</p>
             <p className="text-xl font-black">종이 오른쪽 위 QR을 찍어줘!</p>
             <p className="text-[0.9375rem] text-slate-300 leading-relaxed">
-              ① 종이에 곤충을 다 그렸으면
+              ① 종이에 {CREATURE}을 다 그렸으면
               <br />② 폰 카메라로 <b className="text-amber-300">종이의 QR</b>을 찍어서 들어와!
             </p>
             <button
@@ -464,7 +466,7 @@ function friendlyError(message?: string): string {
         <label className="text-sm text-slate-400">내 닉네임 (랭킹에 나와!)</label>
         <input
           className="bg-slate-800 rounded-xl px-4 py-3 text-lg"
-          placeholder="예: 장수풍뎅이왕"
+          placeholder={IS_DINO ? "예: 티라노대장" : "예: 장수풍뎅이왕"}
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
         />
@@ -472,7 +474,7 @@ function friendlyError(message?: string): string {
 
       {/* ✂️ 곤충 닉네임 칸은 뺐다 (12/4 Jin "내 닉네임만 정하기로"). 곤충 이름은 곤충 만들기 화면에서 (비우면 아이 닉네임). */}
 
-      <Question title="1. 제일 좋아하는 곤충은?">
+      <Question title={FAVORITE_TITLE}>
         <ChoiceGrid
           options={[...FAVORITE_INSECTS, OTHER_INSECT_KEY]}
           selected={favorite}
@@ -481,7 +483,7 @@ function friendlyError(message?: string): string {
         {favorite === OTHER_INSECT_KEY && (
           <input
             className="mt-3 w-full bg-slate-800 rounded-xl px-4 py-3"
-            placeholder="어떤 곤충인지 적어줘!"
+            placeholder={`어떤 ${CREATURE}인지 적어줘!`}
             value={favoriteOther}
             onChange={(e) => setFavoriteOther(e.target.value)}
           />
@@ -531,7 +533,7 @@ function friendlyError(message?: string): string {
           <>
             {/* 초록 버튼이라 검은 로고가 잘 보입니다 */}
             <BrandMark size={30} tone="black" />
-            곤충 만들러 가기
+            {CREATURE} 만들러 가기
           </>
         )}
       </button>

@@ -1,3 +1,4 @@
+import { IS_DINO } from './theme';
 // 선물 목록과 설문 문항을 한곳에 모아둡니다.
 // 화면 / 구글 시트 / 인쇄용 종이가 모두 이 파일을 보고 같은 값을 쓰도록 하기 위함입니다.
 // 내용을 바꾸고 싶으면 이 파일만 고치면 됩니다.
@@ -11,7 +12,15 @@ export interface PrizeOption {
 // "받고 싶은 상품" 선택지 (2026-10-02 밤 Jin 이 새로 정한 랭킹 시상에 맞춤 — 카톡 채널 안내 글과 같음).
 // 위에서부터 높은 순위의 상품. 순위별 상품표는 RANKING_REWARDS.
 // 🔁 11/20 인천 상품으로 바꿈 (Jin 상품 안내 그림 그대로). 대전 때 선택지는 아래 PAST_PRIZES (옛 기록 이름 찾기용).
-export const PRIZES: PrizeOption[] = [
+// 🦖 12/9 Jin (송도 공룡 행사): 공룡 버전 상품 4개. 곤충 버전은 아래 INSECT_PRIZES (NEXT_PUBLIC_THEME=insect).
+const DINO_PRIZES: PrizeOption[] = [
+  { key: 'dino_standing_figure', label: '내가 만든 공룡 캐릭터 스탠딩 피규어', emoji: '🗿' },
+  { key: 'dino_monitor_figure', label: '내가 만든 공룡 캐릭터 모니터(TV) 장식 피규어', emoji: '🖥️' },
+  { key: 'dino_hoodie', label: '내가 만든 공룡 캐릭터 후드티', emoji: '👕' },
+  { key: 'dino_sticker_book', label: '내가 만든 공룡 캐릭터 스티커북', emoji: '📒' },
+];
+
+const INSECT_PRIZES: PrizeOption[] = [
   { key: 'stag_breeding_set', label: '왕사슴벌레 산란세트', emoji: '🪲' },
   { key: 'stag_pair_set', label: '사슴벌레 암수세트', emoji: '🦌' },
   { key: 'stag_one', label: '사슴벌레', emoji: '🐞' },
@@ -19,6 +28,9 @@ export const PRIZES: PrizeOption[] = [
   { key: 'jelly', label: '곤충젤리', emoji: '🍯' },
   { key: 'big_figure', label: '내 곤충 대형 피규어', emoji: '🗿' },
 ];
+
+/** 지금 주제의 상품 선택지 (/start 2번 질문) */
+export const PRIZES: PrizeOption[] = IS_DINO ? DINO_PRIZES : INSECT_PRIZES;
 
 /** 대전(10/3~4) 때 선택지 — 옛 기록의 이름을 찾을 때만 쓴다 */
 const PAST_PRIZES: PrizeOption[] = [
@@ -65,7 +77,21 @@ export const DRAWING_CONTEST_REWARDS: { rank: string; emoji: string; text: strin
 ];
 
 // 좋아하는 곤충 선택지. 목록에 없으면 '기타'를 눌러 직접 적을 수 있습니다.
-export const FAVORITE_INSECTS: string[] = [
+// 🦖 12/9: 공룡 버전은 "제일 좋아하는 공룡은?" (FAVORITE_TITLE)
+const FAVORITE_DINOS: string[] = [
+  '티라노사우루스',
+  '트리케라톱스',
+  '스피노사우루스',
+  '벨로키랍토르',
+  '브라키오사우루스',
+  '안킬로사우루스',
+  '스테고사우루스',
+  '파키케팔로사우루스',
+  '알로사우루스',
+  '기가노토사우루스',
+];
+
+const FAVORITE_INSECT_LIST: string[] = [
   '장수풍뎅이',
   '왕사슴벌레',
   '사슴벌레',
@@ -77,6 +103,9 @@ export const FAVORITE_INSECTS: string[] = [
   '반딧불이',
   '매미',
 ];
+
+export const FAVORITE_INSECTS: string[] = IS_DINO ? FAVORITE_DINOS : FAVORITE_INSECT_LIST;
+export const FAVORITE_TITLE = IS_DINO ? '1. 제일 좋아하는 공룡은?' : '1. 제일 좋아하는 곤충은?';
 
 export const OTHER_INSECT_KEY = '기타';
 
@@ -98,5 +127,5 @@ export interface SurveyAnswers {
 
 export function prizeLabel(key: string | null | undefined): string {
   if (!key) return '';
-  return [...PRIZES, ...PAST_PRIZES].find((prize) => prize.key === key)?.label ?? key;
+  return [...DINO_PRIZES, ...INSECT_PRIZES, ...PAST_PRIZES].find((prize) => prize.key === key)?.label ?? key;
 }

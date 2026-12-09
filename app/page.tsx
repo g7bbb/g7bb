@@ -13,6 +13,7 @@ import { BrandLogo } from '@/app/brand-logo';
 import { GAME_TITLE } from '@/lib/brand';
 import QrScanner from '@/app/start/qr-scanner';
 import { useExperienceMode } from '@/lib/experience';
+import { CREATURE, IS_DINO } from '@/lib/theme';
 
 const KAKAO_URL = process.env.NEXT_PUBLIC_KAKAO_CHANNEL_URL || '';
 
@@ -20,10 +21,12 @@ const KAKAO_URL = process.env.NEXT_PUBLIC_KAKAO_CHANNEL_URL || '';
 const HOME_NOTICE = '친구나 가족과 함께하면 더 강해져!!';
 const COMING_SOON = 'G7BB 시리즈 커밍순! (27년 상반기 앱출시 예정)';
 // 로고 그림은 public/series/ 에 넣으면 바로 그 그림이 나온다 (없으면 이모지 동그라미).
+// 🦖 12/9 Jin: 공룡 버전에서는 '공룡 버전' 대신 '곤충 버전'을 맨 왼쪽에 (곤충 그림 = 사슴벌레 연습 곤충 그림을 동그랗게 자른 것).
 const NEXT_SERIES: { emoji: string; name: string; from: string; to: string; img: string }[] = [
+  ...(IS_DINO ? [{ emoji: '🐞', name: '곤충 버전', from: '#a855f7', to: '#3b0764', img: '/series/insect.jpg' }] : []),
   { emoji: '🌱', name: '식물 버전', from: '#22c55e', to: '#14532d', img: '/series/plant.jpg' },
   { emoji: '🐟', name: '어류 버전', from: '#38bdf8', to: '#1e3a8a', img: '/series/fish.jpg' },
-  { emoji: '🦖', name: '공룡 버전', from: '#f97316', to: '#7c2d12', img: '/series/dino.jpg' },
+  ...(IS_DINO ? [] : [{ emoji: '🦖', name: '공룡 버전', from: '#f97316', to: '#7c2d12', img: '/series/dino.jpg' }]),
 ];
 
 function SeriesLogo({ v }: { v: (typeof NEXT_SERIES)[number] }) {
@@ -109,7 +112,7 @@ function HomeInner() {
       <main className="max-w-md mx-auto min-h-screen flex flex-col justify-center gap-6 px-6 py-10" style={{ wordBreak: 'keep-all' }}>
         <div className="text-center">
           <BrandLogo size={150} />
-          <h1 className="mt-4 text-2xl font-black">🧪 AI 곤충 만들기 체험</h1>
+          <h1 className="mt-4 text-2xl font-black">🧪 AI {CREATURE} 만들기 체험</h1>
           <p className="mt-1 text-amber-200 font-bold">🤖 AI를 재미있게 배우는 G7BB!</p>
           {player && <p className="mt-3 text-slate-300">{player.display_name}, 반가워!</p>}
         </div>
@@ -131,7 +134,7 @@ function HomeInner() {
         ) : (
           <div className="flex flex-col gap-3">
             <Link href="/card" className="block text-center bg-emerald-500 text-slate-900 font-black py-4 rounded-2xl text-lg">
-              🃏 내 곤충 카드 보기
+              🃏 내 {CREATURE} 카드 보기
             </Link>
             <p className="text-center text-sm text-slate-300">⚔️ 내 차례가 되면 선생님이 불러줄게! 배틀 태블릿 앞에 앉아서 내 QR 을 찍으면 돼.</p>
             <button
@@ -188,7 +191,7 @@ function HomeInner() {
             href="/upload"
             className="block text-center bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            📸 내 곤충 만들기
+            📸 내 {CREATURE} 만들기
           </Link>
           <Link
             href="/battle"
@@ -200,7 +203,7 @@ function HomeInner() {
             href="/gallery"
             className="block text-center bg-pink-500 hover:bg-pink-400 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            🎨 친구들 곤충 구경하기
+            🎨 친구들 {CREATURE} 구경하기
           </Link>
           <Link
             href="/ranking"

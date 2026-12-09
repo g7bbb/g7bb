@@ -1,5 +1,6 @@
 'use client';
 
+import { IS_DINO } from '@/lib/theme';
 import { createPortal } from 'react-dom';
 
 // ✏️ "어떻게 생겼어?" 칸 도우미 (2026-10-03 Jin: "아이들이 설명칸에 상세히 쓰니까 이미지가 엄청 자세히 멋지게 나와.
@@ -14,12 +15,12 @@ export const SCENE_MAX = 120;
 
 export const LOOK_EXAMPLES = [
   '⚡ 몸에서 파란 번개가 파지직 튀어',
-  '🔥 날개에서 불꽃이 활활 타올라',
+  IS_DINO ? '🔥 입에서 불꽃이 활활 뿜어져 나와' : '🔥 날개에서 불꽃이 활활 타올라',
   '❄️ 얼음 갑옷을 입었어',
   '💧 물방울이 사방으로 튀어',
-  '🌈 날개가 무지개빛으로 반짝여',
+  IS_DINO ? '🌈 비늘이 무지개빛으로 반짝여' : '🌈 날개가 무지개빛으로 반짝여',
   '✨ 반짝이 가루가 흩날려',
-  '💎 등껍질이 보석처럼 빛나',
+  IS_DINO ? '💎 등 가시가 보석처럼 빛나' : '💎 등껍질이 보석처럼 빛나',
   '🤖 로봇 갑옷을 입었어',
   '🌙 밤하늘 별빛 아래에 있어',
   '🌋 뒤에서 화산이 폭발해',
@@ -61,7 +62,7 @@ export default function LookTips({
         <div className="rounded-2xl bg-slate-800 px-4 py-3 text-sm">
           <p className="text-slate-400">이렇게 쓰면 좋아 👇</p>
           <p className="mt-1 font-bold text-emerald-300">
-            &quot;날개 끝에서 파란 번개가 파지직 튀고, 등껍질은 금색으로 반짝이고, 뒤에는 불꽃이 활활 타올라!&quot;
+            &quot;{IS_DINO ? '꼬리 끝에서 파란 번개가 파지직 튀고, 비늘은 금색으로 반짝이고, 뒤에는 화산이 펑펑 터져!' : '날개 끝에서 파란 번개가 파지직 튀고, 등껍질은 금색으로 반짝이고, 뒤에는 불꽃이 활활 타올라!'}&quot;
           </p>
           <p className="mt-2 text-slate-500 line-through">&quot;멋있게&quot;</p>
           <p className="text-xs text-slate-400">↑ 이렇게 짧게 쓰면 AI가 뭘 그릴지 몰라</p>

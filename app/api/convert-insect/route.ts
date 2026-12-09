@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { INSECT_ANATOMY_RULES, findSpecies } from '@/lib/species';
+import { ANATOMY_RULES, INSECT_ANATOMY_RULES, findSpecies } from '@/lib/species';
+import { CREATURE, IS_DINO } from '@/lib/theme';
 import { describeMutationsForPrompt } from '@/lib/mutations';
 import { appearancePrompt } from '@/lib/appearance';
 
@@ -20,7 +21,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
  */
 const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image-preview';
 
-const BODY_PART_LABELS: Record<string, string> = {
+const INSECT_PART_LABELS: Record<string, string> = {
   head: '머리(턱)',
   legs: '다리(발톱)',
   armor: '갑옷(몸통 두께)',
@@ -29,6 +30,14 @@ const BODY_PART_LABELS: Record<string, string> = {
   instinct: '육감',
   genetics: '유전적 특징',
 };
+// 🦖 공룡 버전 (12/9): 능력치 계산은 같은 칸(wings 등)을 쓰고 이름만 공룡 몸에 맞게. lib/insect-stats.ts BODY_PARTS 와 짝.
+const DINO_PART_LABELS: Record<string, string> = {
+  ...INSECT_PART_LABELS,
+  head: '머리(이빨·뿔)',
+  armor: '갑옷(비늘·뼈판)',
+  wings: '꼬리',
+};
+const BODY_PART_LABELS = IS_DINO ? DINO_PART_LABELS : INSECT_PART_LABELS;
 
 // 아이가 그린 곤충 그림 사진을 받아, 실사 느낌 + 멋진 이펙트가 들어간 곤충 일러스트로 변환합니다.
 // AI 그림은 10~20초, 붐비면 더 걸린다. Vercel 기본 시간 제한에 걸려 끊기지 않게 넉넉히 (최대 60초).
@@ -73,12 +82,17 @@ export async function POST(req: NextRequest) {
     // 🐶 11/22 Jin: 곤충 말고 동물·물고기·공룡 등을 그리는 아이도 있다 → "기타"에 적은 이름은 곤충이 아닐 수 있다.
     // 그때는 곤충 규칙(다리 6개·더듬이·몸 세 부분)을 빼고 그 생물 모습 그대로 ("내가 그린 거랑 다르다" 방지).
     // 곤충인지 아닌지는 AI 가 이름을 보고 판단한다 (물방개 → 곤충 규칙, 강아지 → 강아지 그대로).
-    const subject = ownName ? '생물' : '곤충';
+    const subject = ownName ? '생물' : CREATURE;
+    // 🦖 공룡 버전: 기타 공룡에 적은 이름이 곤충이면 곤충 규칙, 공룡이면 공룡 규칙, 그 밖이면 그 생물 그대로.
     const anatomyRules = ownName
-      ? `만약 "${ownName}"이(가) 곤충이라면 다음 규칙을 따라라: ${INSECT_ANATOMY_RULES} ` +
-        `"${ownName}"이(가) 곤충이 아니라면(동물·물고기·새·공룡·상상 속 생물 등) 이 곤충 규칙은 모두 무시하고, ` +
-        `${ownName}의 실제 몸 구조(다리 수·꼬리·털·비늘·지느러미 등) 그대로 그려라. 절대 곤충으로 바꾸지 마라.`
-      : INSECT_ANATOMY_RULES;
+      ? IS_DINO
+        ? `만약 "${ownName}"이(가) 공룡이라면 다음 규칙을 따라라: ${ANATOMY_RULES} ` +
+          `"${ownName}"이(가) 공룡이 아니라면(곤충·동물·물고기·새·상상 속 생물 등) 이 공룡 규칙은 모두 무시하고, ` +
+          `${ownName}의 실제 몸 구조 그대로 그려라.`
+        : `만약 "${ownName}"이(가) 곤충이라면 다음 규칙을 따라라: ${INSECT_ANATOMY_RULES} ` +
+          `"${ownName}"이(가) 곤충이 아니라면(동물·물고기·새·공룡·상상 속 생물 등) 이 곤충 규칙은 모두 무시하고, ` +
+          `${ownName}의 실제 몸 구조(다리 수·꼬리·털·비늘·지느러미 등) 그대로 그려라. 절대 곤충으로 바꾸지 마라.`
+      : ANATOMY_RULES;
     const ownLook = clean(customLook, 200);
     // 아이가 직접 쓴 생김새·효과 (10/3 Jin: 번개·불꽃 같은 효과를 자세히 쓰면 그림이 훨씬 멋지게 나옴)
     const lookText = ownLook
@@ -95,7 +109,7 @@ export async function POST(req: NextRequest) {
     const speciesText = speciesName ? `${speciesName} 종류를 기반으로, ` : '';
     const speciesAnatomy = ownName
       ? `아이가 직접 "${ownName}"을(를) 그렸다고 알려줬다. 실제 ${ownName}의 생김새를 따라 그려라. ` +
-        `${ownName}이(가) 곤충이 아니어도 곤충 모습으로 바꾸지 말고 ${ownName} 그대로 그려라. ` +
+        `${ownName}이(가) ${CREATURE}이 아니어도 ${CREATURE} 모습으로 바꾸지 말고 ${ownName} 그대로 그려라. ` +
         (ownLook ? lookText : '')
       : matchedSpecies?.anatomy
         ? `${speciesName}의 실제 생김새는 이렇다: ${matchedSpecies.anatomy} ` +
@@ -118,8 +132,8 @@ export async function POST(req: NextRequest) {
     // 이 체험의 핵심은 "내가 그린 곤충이 살아나는 것"이라, 여기서 고쳐버리면 안 됩니다.
     const mutationDescription = mutations ? describeMutationsForPrompt(mutations, species) : '';
     const mutationRule = mutationDescription
-      ? `이 아이는 상상으로 ${mutationDescription}인 곤충을 만들었다. ` +
-        '실제 곤충과 다르더라도 이 개수는 반드시 그대로 그려라. 아이의 상상이므로 절대 실제 개수로 고치지 마라. ' +
+      ? `이 아이는 상상으로 ${mutationDescription}인 ${subject}을 만들었다. ` +
+        `실제 ${subject}과 다르더라도` + ' 이 개수는 반드시 그대로 그려라. 아이의 상상이므로 절대 실제 개수로 고치지 마라. ' +
         '늘어난 부위는 어색하지 않게, 좌우 균형을 맞춰 자연스럽고 멋있게 배치해라. '
       : '';
 
@@ -143,7 +157,7 @@ export async function POST(req: NextRequest) {
       // 턱이나 다리 개수가 틀리면 바로 알아챕니다.
       // 색깔·느낌도 여기 넣습니다. 위쪽 연출 문장에 두면 "멋있게"를 핑계로 무시당합니다.
       // 🚨 절대 규칙 (2026-10-01 Jin): 1위 상품이 **3D 프린팅 피규어**라 얇은 부위는 출력하면 부러진다.
-      `🚨 절대 규칙 (무엇보다 우선): ① 이 ${subject}은 3D 프린팅으로 피규어를 만든다. 관절·다리·더듬이·발톱을 ` +
+      `🚨 절대 규칙 (무엇보다 우선): ① 이 ${subject}은 3D 프린팅으로 피규어를 만든다. ${IS_DINO ? '관절·다리·뿔·발톱·꼬리' : '관절·다리·더듬이·발톱'}을 ` +
       '너무 얇거나 가늘게 그리지 마라. 실제보다 조금 두툼하고 튼튼하게 그려라. ' +
       `② 아이가 고른 ${subject} 이름과 적어 준 설명을 최대한 그대로 따라 그려라. ` +
       `${speciesRule}\n\n` +

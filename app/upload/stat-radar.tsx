@@ -1,5 +1,6 @@
 'use client';
 
+import { CREATURE } from '@/lib/theme';
 import { useEffect, useRef, useState } from 'react';
 
 // 🕸️ 밸런스 도형 (2026-10-02 Jin: "1~5점 메길 때 클릭할 때마다 모양이 달라지는 밸런스 도형").
@@ -127,7 +128,7 @@ export default function StatRadar({ stats, base }: { stats: RadarStats; base: Ra
         })}
       </svg>
       <p className="text-center text-xs text-slate-400 -mt-1">
-        점선 = 보통 곤충 (전부 3점) · 바깥으로 갈수록 더 세!
+        점선 = 보통 {CREATURE} (전부 3점) · 바깥으로 갈수록 더 세!
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { CREATURE, CREATURE_EMOJI } from '@/lib/theme';
 import { useState } from 'react';
 import { BODY_PARTS } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
@@ -17,8 +18,8 @@ interface Slide {
 const SLIDES: Slide[] = [
   {
     emoji: '✏️',
-    title: '곤충 종류 · 사는 곳 · 나이를 골라!',
-    description: '어떤 곤충인지, 어디서 살던 곤충인지,\n얼마나 자란 곤충인지 골라줘.',
+    title: `${CREATURE} 종류 · 사는 곳 · 나이를 골라!`,
+    description: `어떤 ${CREATURE}인지, 어디서 살던 ${CREATURE}인지,\n얼마나 자란 ${CREATURE}인지 골라줘.`,
     visual: (
       <div className="grid grid-cols-3 gap-2 w-full">
         {ENVIRONMENTS.map((e) => (
@@ -57,7 +58,7 @@ const SLIDES: Slide[] = [
   {
     emoji: '📸',
     title: '그림을 찍으면 변신!',
-    description: '진짜 같은 곤충으로 변신하면\n바로 배틀하러 가자! ⚔️',
+    description: `진짜 같은 ${CREATURE}으로 변신하면\n바로 배틀하러 가자! ⚔️`,
   },
   {
     emoji: '🏅',
@@ -160,7 +161,7 @@ export default function HowTo({ onClose }: { onClose: () => void }) {
             onClick={() => (isLast ? onClose() : setIndex(index + 1))}
             className="flex-[2] bg-emerald-500 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            {isLast ? '곤충 만들러 가기! 🐛' : '다음 →'}
+            {isLast ? `${CREATURE} 만들러 가기! ${CREATURE_EMOJI}` : '다음 →'}
           </button>
         </div>
       </div>

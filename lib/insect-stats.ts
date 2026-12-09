@@ -1,4 +1,5 @@
 import { applyBonus, readBonus } from './bonus-stage';
+import { CREATURE, IS_DINO } from './theme';
 import {
   AgeStageKey,
   BodyPart,
@@ -30,10 +31,10 @@ import { levelStatBonus } from './leveling';
 // ─────────────────────────────────────────────────────────────
 
 export const BODY_PARTS: { key: BodyPart; label: string; hint: string }[] = [
-  { key: 'head', label: '머리 (턱)', hint: '공격력 · 지능 ↑ / 클수록 회피력 ↓' },
+  { key: 'head', label: IS_DINO ? '머리 (이빨·뿔)' : '머리 (턱)', hint: '공격력 · 지능 ↑ / 클수록 회피력 ↓' },
   { key: 'legs', label: '다리 (발톱)', hint: '공격력 · HP ↑ / 너무 크면 회피력 ↓' },
-  { key: 'armor', label: '갑옷 (두께)', hint: 'HP · 수비력 ↑ / 두꺼울수록 회피력 ↓' },
-  { key: 'wings', label: '날개', hint: 'HP · 수비력 ↑ / 클수록 회피력 ↓' },
+  { key: 'armor', label: IS_DINO ? '갑옷 (비늘·뼈판)' : '갑옷 (두께)', hint: 'HP · 수비력 ↑ / 두꺼울수록 회피력 ↓' },
+  { key: 'wings', label: IS_DINO ? '꼬리' : '날개', hint: 'HP · 수비력 ↑ / 클수록 회피력 ↓' },
   { key: 'eyes', label: '눈', hint: 'HP · 수비력 ↑ / 클수록 회피력 ↓' },
   { key: 'instinct', label: '육감', hint: '수비력 · 회피력 ↑ / 낮으면 성실함 💪 발동' },
   { key: 'genetics', label: '유전', hint: '높으면 HP ↑ / 낮으면 공격력 ↑' },
@@ -55,7 +56,7 @@ export interface AgeStage {
 export const AGE_STAGES: AgeStage[] = [
   {
     key: 'newborn',
-    label: '신생충',
+    label: IS_DINO ? '아기 공룡' : '신생충',
     // Jin 원안은 HP·공·수 −10%, 회피 +5% 였는데 시뮬레이션에서 신생충 승률 35% 였다.
     // 2026-09-30 Jin 승인(A안): 깎이는 폭을 줄이고 회피를 크게 ("작아서 잘 피한다"를 확실하게).
     // A안의 −5%/+30% 로는 44% 여서 같은 방향으로 더 밀어 −3%/+80% 로 맞췄다 (신생충 49.4%).
@@ -64,25 +65,25 @@ export const AGE_STAGES: AgeStage[] = [
     atk: -3,
     def: -3,
     eva: 80,
-    story: '이제 막 태어난 아기 곤충이야! 아직 힘은 약하지만 몸이 작고 재빨라서 잘 피해.',
+    story: `이제 막 태어난 아기 ${CREATURE}이야! 아직 힘은 약하지만 몸이 작고 재빨라서 잘 피해.`,
   },
   {
     key: 'yearling',
-    label: '1년충',
+    label: IS_DINO ? '어른 공룡' : '1년충',
     hp: 0,
     atk: 0,
     def: 0,
     eva: 0,
-    story: '1년 동안 쑥쑥 자란 곤충이야. 모든 능력치가 딱 기본이야!',
+    story: IS_DINO ? '쑥쑥 자라 어른이 된 공룡이야. 모든 능력치가 딱 기본이야!' : '1년 동안 쑥쑥 자란 곤충이야. 모든 능력치가 딱 기본이야!',
   },
   {
     key: 'veteran',
-    label: 'n년충',
+    label: IS_DINO ? '고대 공룡' : 'n년충',
     hp: -5,
     atk: 5,
     def: 5,
     eva: 10,
-    story: '오랫동안 살아남은 베테랑 곤충이야! 체력은 조금 줄었지만 싸움 경험이 많아서 세고, 필살기도 잘 피해.',
+    story: `오랫동안 살아남은 베테랑 ${CREATURE}이야! 체력은 조금 줄었지만 싸움 경험이 많아서 세고, 필살기도 잘 피해.`,
   },
 ];
 
