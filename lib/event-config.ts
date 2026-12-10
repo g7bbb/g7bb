@@ -49,14 +49,13 @@ export const BUSAN_EVENT: EventInfo = {
 export const PAST_EVENT: EventInfo = BUSAN_EVENT;
 
 /**
- * 이번 행사 = 🦖 인천 송도컨벤시아 1홀 (12/12~13) — 정식 이름은 "2026 제4회 공룡·파충류 박람회",
- * 앱에는 Jin 이 말한 대로 "인천송도 곤충파충류 박람회" 로 (12/9 Jin).
+ * 이번 행사 = 🦖 인천 송도컨벤시아 1홀 (12/12~13) — 이름 "2026 제4회 공룡·파충류 박람회 in 송도" (12/10 Jin 확정).
  * Vercel 환경변수 `NEXT_PUBLIC_EVENT_NAME` · `NEXT_PUBLIC_SEASON_FROM` 이 있으면 그게 이긴다.
  * 시작 시각은 행사 첫날(12/12) 0시 — 그 전 기록(대전·인천·부산·리허설)은 이번 랭킹·배틀 상대·N번째 손님에 안 들어간다.
  * 다음 행사 때: 지금 것을 위처럼 따로 빼서(to 넣고) PAST_EVENT·EVENTS 에 넣고, 여기 이름·날짜만 바꾸면 된다.
  */
 export const CURRENT_EVENT: EventInfo = {
-  name: process.env.NEXT_PUBLIC_EVENT_NAME || '인천송도 곤충파충류 박람회',
+  name: process.env.NEXT_PUBLIC_EVENT_NAME || '2026 제4회 공룡·파충류 박람회 in 송도',
   short: '송도',
   venue: '인천 송도컨벤시아',
   from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-11T15:00:00Z', // 12/12 0시 (한국)
