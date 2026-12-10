@@ -1,4 +1,4 @@
-import { CREATURE, IS_DINO } from './theme';
+import { THEME, creatureOf, type Theme } from './theme';
 // 그림 꾸미기 — 색깔 / 느낌 (2026-09-18 추가)
 //
 // 왜 필요한가:
@@ -45,13 +45,17 @@ export const COLORS: AppearanceOption[] = [
 //   무섭게      살짝 흔들리는 연출, 돌·불똥이 튀는 연출, 턱·발톱이 앞으로 튀어나올 것처럼
 //   멋있게·빛나게 곤충 외곽선이 은은하게 빛나게
 //   귀엽게      실사 50% + 만화·웹툰 50% (다른 느낌은 실사 100% · 만화 0%)
-export const MOODS: AppearanceOption[] = [
+/** 느낌 목록 — 주제(공룡/곤충)마다 프롬프트 글자만 다르다 (12/10) */
+export function moodsFor(theme: Theme): AppearanceOption[] {
+  const dino = theme === 'dino';
+  const CREATURE = creatureOf(theme);
+  return [
   {
     key: 'scary',
     label: '무섭게',
     prompt:
       '[무섭게] 실사 100%. 화면이 살짝 흔들리는 듯한 모션 블러 연출과, 주변에 돌 조각과 불똥이 튀는 연출을 넣어라. ' +
-      (IS_DINO
+      (dino
         ? '그 공룡이 실제로 가진 무기(이빨·뿔·발톱·꼬리 곤봉·등 가시 중 그 공룡에게 있는 것만)가 화면 앞(보는 사람 쪽)으로 튀어나올 것처럼 원근감 있게 표현해라. 그 공룡에게 없는 무기를 새로 붙이지 마라.'
         : '그 곤충이 실제로 가진 무기(큰턱·뿔·낫 앞다리·침·발톱 중 그 곤충에게 있는 것만)가 화면 앞(보는 사람 쪽)으로 튀어나올 것처럼 원근감 있게 표현해라. 그 곤충에게 없는 무기를 새로 붙이지 마라.'),
   },
@@ -82,10 +86,12 @@ export const MOODS: AppearanceOption[] = [
     label: '빛나게',
     prompt: `[빛나게] 실사 100%. ${CREATURE}의 외곽선(몸 테두리)이 은은하게 빛나고, 주위에 작은 빛 입자가 흩날리게 그려라.`,
   },
-];
+  ];
+}
+export const MOODS: AppearanceOption[] = moodsFor(THEME);
 
 // 아무것도 고르지 않았을 때 ("그냥") — 기본 곤충과 가장 흡사하게.
-const DEFAULT_MOOD_PROMPT = `[그냥] 실사 100%. 그 종류의 실제 ${CREATURE}과 가장 흡사하게, 자연스러운 자세로 그려라.`;
+const defaultMoodPrompt = (theme: Theme) => `[그냥] 실사 100%. 그 종류의 실제 ${creatureOf(theme)}과 가장 흡사하게, 자연스러운 자세로 그려라.`;
 
 export function findAppearance(
   options: AppearanceOption[],
@@ -103,15 +109,16 @@ export function findAppearance(
 /** 이미지 생성 프롬프트에 붙일 한 덩어리를 만듭니다. */
 export function appearancePrompt(
   color: string | null | undefined,
-  mood: string | null | undefined
+  mood: string | null | undefined,
+  theme: Theme = THEME
 ): string {
   const matchedColor = findAppearance(COLORS, color);
-  const matchedMood = findAppearance(MOODS, mood);
+  const matchedMood = findAppearance(moodsFor(theme), mood);
 
   const colorText = matchedColor
     ? matchedColor.prompt
     : '아이가 그림에 쓴 색을 최대한 그대로 살려라.';
-  const moodText = matchedMood ? matchedMood.prompt : DEFAULT_MOOD_PROMPT;
+  const moodText = matchedMood ? matchedMood.prompt : defaultMoodPrompt(theme);
 
   return `${colorText} ${moodText}`;
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ANATOMY_RULES, INSECT_ANATOMY_RULES, findSpecies } from '@/lib/species';
-import { CREATURE, IS_DINO } from '@/lib/theme';
+import { INSECT_ANATOMY_RULES, anatomyRulesFor, findSpecies, speciesFor } from '@/lib/species';
+import { asTheme, creatureOf } from '@/lib/theme';
 import { describeMutationsForPrompt } from '@/lib/mutations';
 import { appearancePrompt } from '@/lib/appearance';
 
@@ -37,7 +37,7 @@ const DINO_PART_LABELS: Record<string, string> = {
   armor: '갑옷(비늘·뼈판)',
   wings: '꼬리',
 };
-const BODY_PART_LABELS = IS_DINO ? DINO_PART_LABELS : INSECT_PART_LABELS;
+// 어느 쪽인지는 요청마다 아이가 고른 주제(theme)로 정한다 (12/10).
 
 // 아이가 그린 곤충 그림 사진을 받아, 실사 느낌 + 멋진 이펙트가 들어간 곤충 일러스트로 변환합니다.
 // AI 그림은 10~20초, 붐비면 더 걸린다. Vercel 기본 시간 제한에 걸려 끊기지 않게 넉넉히 (최대 60초).
@@ -45,8 +45,17 @@ export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
-    const { imageBase64, mimeType, species, customSpecies, customLook, customScene, bodyParts, mutations, color, mood } =
+    const { imageBase64, mimeType, species, customSpecies, customLook, customScene, bodyParts, mutations, color, mood, theme: rawTheme } =
       await req.json();
+    // 🦖🐞 아이가 만들기 화면에서 고른 주제 (12/10). 안 오면 기본 주제.
+    const theme = asTheme(rawTheme);
+    const IS_DINO = theme === 'dino';
+    const CREATURE = creatureOf(theme);
+    const BODY_PART_LABELS = IS_DINO ? DINO_PART_LABELS : INSECT_PART_LABELS;
+    const ANATOMY_RULES = anatomyRulesFor(theme);
+    // 'other' 처럼 두 주제에 같은 key 가 있으면 고른 주제 목록에서 먼저 찾는다
+    const findThemed = (v: unknown) =>
+      (typeof v === 'string' && speciesFor(theme).find((it) => it.key === v.trim() || it.label === v.trim())) || findSpecies(typeof v === 'string' ? v : null);
 
     if (!imageBase64 || !mimeType) {
       return NextResponse.json({ error: '사진이 없어. 사진을 먼저 골라줘!' }, { status: 400 });
@@ -63,7 +72,7 @@ export async function POST(req: NextRequest) {
     if (bodyParts && typeof bodyParts === 'object') {
       const sorted = Object.entries(bodyParts as Record<string, number>).sort((a, b) => b[1] - a[1]);
       // "머리(턱)" 을 모든 곤충에 쓰면 나비에게도 큰 집게 턱이 생긴다 → 종마다 머리 이름을 바꾼다.
-      const headLabel = findSpecies(species)?.head ?? '머리';
+      const headLabel = findThemed(species)?.head ?? '머리';
       const top = sorted
         .slice(0, 2)
         .map(([key]) => (key === 'head' ? headLabel : BODY_PART_LABELS[key] || key));
@@ -72,7 +81,7 @@ export async function POST(req: NextRequest) {
 
     // 종류를 알면 그 종의 실제 생김새 규칙까지 함께 알려줍니다.
     // 이게 없으면 AI가 "멋있게"를 우선해서 사슴벌레 턱을 4개 그리는 식의 오류를 냅니다.
-    const matchedSpecies = findSpecies(species);
+    const matchedSpecies = findThemed(species);
     // "기타 곤충"을 고른 아이는 곤충 이름과 생김새를 직접 적는다 (2026-09-30 Jin 요청).
     // 이게 없으면 AI 는 "기타 곤충"만 보고 아무 곤충이나 그린다.
     // 아이가 자유롭게 친 글이라 줄바꿈을 없애고 길이를 자른다 (프롬프트가 엉뚱하게 늘어나지 않게).
@@ -139,7 +148,7 @@ export async function POST(req: NextRequest) {
 
     // 아이가 종이에 표시한 색깔·느낌입니다. 안 골랐으면 "그림에 있는 색을 그대로 살려라"가 들어갑니다.
     // 연필로만 그린 그림이 많을 텐데, 그럴 때 AI가 색을 마음대로 정해버리는 것을 막아줍니다.
-    const lookRule = appearancePrompt(color, mood);
+    const lookRule = appearancePrompt(color, mood, theme);
 
     const prompt =
       `이 아이가 종이에 그린 ${subject} 그림을 참고해서, ${speciesText}실제 ${subject} 사진처럼 사실적인 질감과 디테일을 가진 ` +

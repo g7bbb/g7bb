@@ -1,6 +1,6 @@
 'use client';
 
-import { IS_DINO } from '@/lib/theme';
+import { THEME, type Theme } from '@/lib/theme';
 import { createPortal } from 'react-dom';
 
 // ✏️ "어떻게 생겼어?" 칸 도우미 (2026-10-03 Jin: "아이들이 설명칸에 상세히 쓰니까 이미지가 엄청 자세히 멋지게 나와.
@@ -13,7 +13,10 @@ export const LOOK_MAX = 200;
 /** ② 어디서 무엇을? (장면·배경) 칸 글자 수 (11/22) */
 export const SCENE_MAX = 120;
 
-export const LOOK_EXAMPLES = [
+// 🦖🐞 12/10: 고른 주제에 맞는 예시
+export function lookExamplesFor(theme: Theme): string[] {
+  const IS_DINO = theme === 'dino';
+  return [
   '⚡ 몸에서 파란 번개가 파지직 튀어',
   IS_DINO ? '🔥 입에서 불꽃이 활활 뿜어져 나와' : '🔥 날개에서 불꽃이 활활 타올라',
   '❄️ 얼음 갑옷을 입었어',
@@ -26,7 +29,8 @@ export const LOOK_EXAMPLES = [
   '🌋 뒤에서 화산이 폭발해',
   '🌸 꽃잎이 바람에 날려',
   '💨 회오리바람이 휘몰아쳐',
-];
+  ];
+}
 
 /** 예시 하나를 칸 뒤에 붙인다 (이모지는 빼고, 넘치면 안 붙임) */
 export function appendLook(current: string, example: string): string {
@@ -40,11 +44,15 @@ export default function LookTips({
   value,
   onChange,
   onClose,
+  theme = THEME,
 }: {
   value: string;
   onChange: (next: string) => void;
   onClose: () => void;
+  theme?: Theme;
 }) {
+  const IS_DINO = theme === 'dino';
+  const LOOK_EXAMPLES = lookExamplesFor(theme);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 px-4" onClick={onClose}>

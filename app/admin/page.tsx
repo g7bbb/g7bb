@@ -182,16 +182,20 @@ export default function AdminHome() {
   );
 }
 
-/** 🧪 체험 모드 스위치 (11/25 Jin) — 켜면 아이 화면에서 행사용 내용(랭킹·배틀·뱃지·참가권·레벨업)이 사라진다 (lib/experience.ts) */
+/**
+ * 🎪/🏫 행사용 · 체험용 고르기 (11/25 체험 모드 스위치 → 12/10 Jin "직원화면에서 행사용, 체험용 선택할 수 있게" 두 칸 버튼으로).
+ * 체험용 = 아이 화면에서 랭킹·배틀·뱃지·참가권 숨김 + 토너먼트 대결장 (lib/experience.ts). 저장은 전과 같다(T-ROOM survey.mode).
+ * 🦖🐞 공룡/곤충은 여기서가 아니라 아이가 만들기 화면에서 고른다 (두 모드 모두).
+ */
 function ModeSwitch() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void fetchExperienceMode().then(setOn);
   }, []);
-  async function flip() {
-    const next = !on;
-    if (!window.confirm(next ? '체험 모드를 켤까요?\n아이 화면에서 랭킹·배틀·뱃지·참가권이 숨겨져요.' : '체험 모드를 끌까요?\n행사용 화면으로 돌아가요.')) return;
+  async function pick(next: boolean) {
+    if (on === null || next === on) return;
+    if (!window.confirm(next ? '🏫 체험용으로 바꿀까요?\n아이 화면에서 랭킹·배틀·뱃지·참가권이 숨겨지고 토너먼트 대결장이 열려요.' : '🎪 행사용으로 바꿀까요?\n랭킹 도전·배틀·뱃지·참가권 화면으로 돌아가요.')) return;
     setBusy(true);
     try {
       await setExperienceMode(next);
@@ -202,22 +206,35 @@ function ModeSwitch() {
       setBusy(false);
     }
   }
+  const opts: { value: boolean; emoji: string; title: string; desc: string }[] = [
+    { value: false, emoji: '🎪', title: '행사용', desc: '랭킹 도전 · 참가권 · 순위판' },
+    { value: true, emoji: '🏫', title: '체험용', desc: '교실 · 토너먼트 · 발표' },
+  ];
   return (
-    <div className={`admin-item rounded-2xl px-5 py-4 border-2 ${on ? 'border-emerald-400 bg-emerald-500/15' : 'border-slate-600 bg-slate-800'}`} style={{ wordBreak: 'keep-all' }}>
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="admin-title text-lg font-black">🧪 체험 모드 {on === null ? '…' : on ? '켜짐' : '꺼짐 (행사용)'}</p>
-          <p className="admin-desc text-sm text-slate-400">켜면 아이 화면이 체험용으로 (랭킹·배틀·뱃지·참가권 숨김 · 토너먼트 대결장)</p>
-        </div>
-        <button
-          onClick={flip}
-          disabled={busy || on === null}
-          className={`shrink-0 rounded-full px-4 py-2 font-black disabled:opacity-50 ${on ? 'bg-slate-700 text-white' : 'bg-emerald-500 text-slate-900'}`}
-        >
-          {on ? '끄기' : '켜기'}
-        </button>
+    <div className="admin-item rounded-2xl px-4 py-3 border-2 border-slate-600 bg-slate-800" style={{ wordBreak: 'keep-all' }}>
+      <p className="admin-title text-lg font-black">🎛️ 게임 모드 {on === null && <span className="text-slate-400 text-sm">불러오는 중…</span>}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {opts.map((o) => {
+          const active = on === o.value;
+          return (
+            <button
+              key={o.title}
+              onClick={() => void pick(o.value)}
+              disabled={busy || on === null}
+              className={`rounded-xl px-3 py-2.5 text-left border-2 disabled:opacity-60 ${
+                active ? (o.value ? 'bg-emerald-500 text-slate-900 border-emerald-200' : 'bg-amber-400 text-slate-900 border-amber-200') : 'bg-slate-900 text-slate-200 border-slate-700'
+              }`}
+            >
+              <span className="block text-lg font-black">
+                {o.emoji} {o.title}
+                {active && ' ✓'}
+              </span>
+              <span className={`admin-desc block text-xs ${active ? 'text-slate-800' : 'text-slate-400'}`}>{o.desc}</span>
+            </button>
+          );
+        })}
       </div>
-      {on && <p className="mt-2 text-xs text-emerald-200">아이 기기는 화면을 새로 열 때부터 바뀌어요. 이미 열려 있으면 새로고침!</p>}
+      <p className="admin-desc mt-2 text-xs text-slate-400">🦖 공룡 / 🐞 곤충은 두 모드 모두 아이가 만들기 화면에서 골라요 (기본 공룡). 아이 기기는 새로 열 때부터 바뀌어요.</p>
     </div>
   );
 }

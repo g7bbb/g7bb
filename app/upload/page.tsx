@@ -1,6 +1,6 @@
 'use client';
 
-import { CREATURE, CREATURE_EMOJI, IS_DINO } from '@/lib/theme';
+import { THEME, THEMES, THEME_LABEL, asTheme, creatureEmojiOf, creatureOf, type Theme } from '@/lib/theme';
 import { readTicketPin } from '@/lib/ticket-pin-client';
 import { hasBadWord, BAD_WORD_MESSAGE } from '@/lib/bad-words';
 import LookTips, { LOOK_MAX, SCENE_MAX } from './look-tips';
@@ -14,11 +14,11 @@ import { playSound, unlockAudio } from '@/lib/sfx';
 import { supabase } from '@/lib/supabaseClient';
 import { markQuizLevelsApplied, pendingQuizLevels } from '@/lib/quiz/record';
 import { Player } from '@/lib/types';
-import { AGE_STAGES, BODY_PARTS, calculateStats, defaultBodyParts } from '@/lib/insect-stats';
+import { ageStagesFor, bodyPartsFor, calculateStats, defaultBodyParts } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
-import { ORIGIN_EFFECTS, weakTo } from '@/lib/origins';
-import { SPECIES, speciesLabel } from '@/lib/species';
-import { COLORS, MOODS, describeAppearance } from '@/lib/appearance';
+import { ORIGIN_EFFECTS, originStoryFor, weakTo } from '@/lib/origins';
+import { speciesFor, speciesLabelFor } from '@/lib/species';
+import { COLORS, describeAppearance, moodsFor } from '@/lib/appearance';
 import { shrinkForStorage } from '@/lib/shrink-image';
 import { shrinkPhotoForUpload, readJsonOrExplain } from '@/lib/shrink-photo';
 import { countInsectsForPlayer } from '@/lib/visit-count';
@@ -63,15 +63,13 @@ interface Attempt {
   mime: string;
 }
 
-// 🦖 공룡 모드에서 누르기만 하면 되는 이름들 (12/6 Jin)
-const DINO_NAMES = ['티라노사우루스', '트리케라톱스', '스피노사우루스', '브라키오사우루스', '안킬로사우루스', '벨로키랍토르'];
-
 /** 📝 임시 저장하는 칸들 (lib/draft.ts) */
 interface UploadDraft {
   species: string;
   mutations: ReturnType<typeof defaultMutations>;
   customSpecies: string;
-  dino?: boolean;
+  /** 🦖🐞 고른 주제 (12/10) */
+  theme?: Theme;
   customLook: string;
   customScene?: string;
   origin: EnvironmentKey;
@@ -95,9 +93,9 @@ export default function UploadPage() {
    * 이름은 곤충 종류로 저장되고(카드에 "물방개"로 나옴), 생김새는 그림 만들 때만 쓴다.
    */
   const [customSpecies, setCustomSpecies] = useState('');
-  // 🦖 공룡 모드 (12/6 Jin, 부산 행사 중): 따로 종류를 만들지 않고 '기타 곤충' 길을 그대로 탄다 → 배틀·DB·뱃지 그대로.
-  //   종류 이름(insects.species)에 공룡 이름이 저장되고, AI 프롬프트는 원래 있던 '곤충이 아니면 그 생물 그대로' 규칙을 쓴다.
-  const [dino, setDino] = useState(false);
+  // 🦖🐞 주제 (12/10 Jin: "기본은 공룡, 곤충을 누르면 곤충 모드로") — 종류 목록·글자·AI 그림 규칙이 따라 바뀐다.
+  //   (12/6 부산 때의 '🦖 공룡으로 할래!' 버튼은 이걸로 대신한다)
+  const [theme, setTheme] = useState<Theme>(THEME);
   const [customLook, setCustomLook] = useState('');
   // 📍 두 번째 프롬프트 칸 "어디서 무엇을?" — 장면·배경 (11/22 Jin: 프롬프트를 '누구 + 어디서 무엇을' 두 칸으로 나눠 쓰는 연습)
   const [customScene, setCustomScene] = useState('');
@@ -161,7 +159,7 @@ export default function UploadPage() {
         if (typeof d.species === 'string') setSpecies(d.species);
         if (d.mutations && SHOW_MUTATIONS) setMutations(d.mutations);
         if (typeof d.customSpecies === 'string') setCustomSpecies(d.customSpecies);
-        if (d.dino && !IS_DINO) setDino(true);
+        if (d.theme) setTheme(asTheme(d.theme));
         if (typeof d.customLook === 'string') setCustomLook(d.customLook);
         if (typeof d.customScene === 'string') setCustomScene(d.customScene);
         if (d.origin) setOrigin(d.origin);
@@ -199,10 +197,10 @@ export default function UploadPage() {
   useEffect(() => {
     if (!draftReady || !player) return;
     const draft: UploadDraft = {
-      species, mutations, customSpecies, dino, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
+      species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
     };
     saveDraft(`upload:${player.ticket_code}`, draft);
-  }, [draftReady, player, species, mutations, customSpecies, dino, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
+  }, [draftReady, player, species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
   useEffect(() => {
     if (!draftReady || !player || !attempts.length) return;
     // 그림 3장이면 1.5MB 남짓 — 저장 공간이 모자라면 조용히 건너뛴다
@@ -222,9 +220,14 @@ export default function UploadPage() {
 
   // 기타 곤충이고 이름을 적었으면 그 이름을 종류로 저장합니다 ("물방개").
   // 목록에 없는 이름은 필살기·날개 기준이 자동으로 "기타 곤충" 것을 따라가서 안전합니다 (findSpecies).
-  // 🦖 공룡 모드에서 이름을 안 적었으면 그냥 '공룡'.
-  const ownSpeciesName = species === 'other' ? customSpecies.trim() || (dino ? '공룡' : '') : '';
-  const savedSpecies = ownSpeciesName || speciesLabel(species);
+  const ownSpeciesName = species === 'other' ? customSpecies.trim() : '';
+  // 'other' 는 주제마다 '기타 공룡' / '기타 곤충' 으로 저장된다
+  const savedSpecies = ownSpeciesName || speciesLabelFor(species, theme);
+  // 🦖🐞 화면 글자 (12/10)
+  const isDino = theme === 'dino';
+  const creature = creatureOf(theme);
+  const creatureEmoji = creatureEmojiOf(theme);
+  const speciesList = speciesFor(theme);
 
   const result = attempts[picked] ?? null;
   // 🧪 체험 모드: 다시 만들기 없음 — 한 번만 (11/26 Jin, AI 비용). 테스트 번호(900~)는 그대로 3번
@@ -237,12 +240,18 @@ export default function UploadPage() {
 
   // 종을 바꾸면 "정상 개수"가 달라지므로 특별 진화 선택을 그 종 기준으로 되돌립니다.
   // (나비를 골랐는데 날개가 2장으로 남아 있으면 아이 그림과 어긋납니다.)
-  function chooseSpecies(key: string, asDino = false) {
-    // 곤충 ↔ 공룡을 바꾸면 적어둔 이름은 비운다 (공룡을 골랐는데 '물방개'가 남아 있으면 헷갈림)
-    if (asDino !== dino) setCustomSpecies('');
-    setDino(asDino);
+  function chooseSpecies(key: string) {
     setSpecies(key);
     setMutations(defaultMutations(key));
+  }
+
+  // 🦖🐞 주제를 바꾸면 고른 종류·적어둔 이름은 비운다 (공룡을 골랐는데 '물방개'가 남아 있으면 헷갈림)
+  function chooseTheme(next: Theme) {
+    if (next === theme) return;
+    setTheme(next);
+    setSpecies('');
+    setCustomSpecies('');
+    setMutations(defaultMutations(''));
   }
 
   function updatePart(part: BodyPart, value: number) {
@@ -256,7 +265,7 @@ export default function UploadPage() {
     // 그림이 바뀌면 지금까지 만든 결과는 다른 그림의 것이라 쓸모가 없습니다. 횟수도 새로 시작합니다.
     // (체험 모드는 한 번만이라 이미 만들었으면 사진을 바꿔도 다시 안 만든다)
     if (oneShot && attempts.length) {
-      setError(`체험에서는 ${CREATURE}을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.`);
+      setError(`체험에서는 ${creature}을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.`);
       return;
     }
     setAttempts([]);
@@ -268,11 +277,11 @@ export default function UploadPage() {
 
   async function handleConvert() {
     if (!file) {
-      setError(`먼저 ${CREATURE} 그림 사진을 골라줘!`);
+      setError(`먼저 ${creature} 그림 사진을 골라줘!`);
       return;
     }
     if (!species.trim()) {
-      setError(`${CREATURE} 종류를 골라줘!`);
+      setError(`${creature} 종류를 골라줘!`);
       return;
     }
     if (hasBadWord(insectName) || (species === 'other' && hasBadWord(customSpecies))) {
@@ -280,7 +289,7 @@ export default function UploadPage() {
       return;
     }
     if (attempts.length >= maxAttempts) {
-      setError(oneShot ? `체험에서는 ${CREATURE}을 한 번만 만들 수 있어!` : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
+      setError(oneShot ? `체험에서는 ${creature}을 한 번만 만들 수 있어!` : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
       return;
     }
     setLoading(true);
@@ -307,6 +316,8 @@ export default function UploadPage() {
           mutations,
           color,
           mood,
+          // 🦖🐞 고른 주제 — AI 그림 규칙(공룡: 다리 4·비늘·꼬리 / 곤충: 다리 6·더듬이)이 여기에 따라 바뀐다
+          theme,
         }),
       });
       // 서버가 JSON 이 아닌 걸 돌려줘도 화면이 깨지지 않게 합니다.
@@ -387,10 +398,10 @@ export default function UploadPage() {
   if (blocked) {
     return (
       <main className="max-w-md mx-auto min-h-screen flex flex-col gap-4 justify-center px-6 py-10 text-center" style={{ wordBreak: 'keep-all' }}>
-        <p className="text-5xl">{CREATURE_EMOJI}</p>
-        <p className="text-lg font-bold">이번 게임의 {CREATURE}은 이미 만들었어!</p>
+        <p className="text-5xl">{creatureEmoji}</p>
+        <p className="text-lg font-bold">이번 게임의 {creature}은 이미 만들었어!</p>
         <p className="text-sm text-slate-400">
-          새 {CREATURE}은 30분 뒤에 카드의 QR 로 다시 들어와서 &quot;새로운 {CREATURE}&quot;을 고르면 만들 수 있어.
+          새 {creature}은 30분 뒤에 카드의 QR 로 다시 들어와서 &quot;새로운 {creature}&quot;을 고르면 만들 수 있어.
         </p>
         <button onClick={() => router.push('/battle')} className="bg-emerald-500 text-slate-900 font-bold py-4 rounded-2xl">
           ⚔️ 배틀하러 가기
@@ -404,7 +415,7 @@ export default function UploadPage() {
 
   return (
     <main className="max-w-md mx-auto min-h-screen flex flex-col gap-6 px-6 py-10">
-      {showHowTo && <HowTo onClose={() => setShowHowTo(false)} />}
+      {showHowTo && <HowTo theme={theme} onClose={() => setShowHowTo(false)} />}
       {draftRestored && (
         <div className="fixed top-3 inset-x-3 z-[70] mx-auto max-w-md rounded-2xl bg-emerald-500 text-slate-900 font-black px-4 py-3 text-center shadow-xl animate-pop" style={{ wordBreak: 'keep-all' }}>
           📝 아까 쓰던 거 불러왔어! 이어서 하면 돼
@@ -412,7 +423,7 @@ export default function UploadPage() {
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />내 {CREATURE} 만들기</h1>
+        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />내 {creature} 만들기</h1>
         <button
           onClick={() => setShowHowTo(true)}
           className="shrink-0 whitespace-nowrap text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
@@ -429,7 +440,7 @@ export default function UploadPage() {
               onClick={() => setEditing(false)}
               className="self-start text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
             >
-              ← 만든 {CREATURE} 보러 가기
+              ← 만든 {creature} 보러 가기
             </button>
           )}
 
@@ -496,67 +507,49 @@ export default function UploadPage() {
           <div>
             {/* 자유 입력이면 AI가 어떤 종인지 몰라 생김새를 틀리게 그립니다.
                 목록에서 고르게 해야 그 종의 실제 생김새 규칙을 함께 넘길 수 있습니다. */}
-            <p className="text-sm text-slate-400 mb-2">{CREATURE} 종류</p>
+            {/* 🦖🐞 주제 고르기 (12/10 Jin) — 기본 공룡 */}
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              {THEMES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => chooseTheme(t)}
+                  className={`rounded-2xl py-3 text-lg font-black border-2 ${
+                    theme === t
+                      ? t === 'dino'
+                        ? 'bg-lime-400 text-slate-900 border-lime-200'
+                        : 'bg-amber-400 text-slate-900 border-amber-200'
+                      : 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {THEME_LABEL[t]}
+                  {theme === t && ' ✓'}
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-slate-400 mb-2">{creature} 종류</p>
             <div className="grid grid-cols-2 gap-2">
-              {SPECIES.map((item) => (
+              {speciesList.map((item) => (
                 <button
                   key={item.key}
                   onClick={() => chooseSpecies(item.key)}
                   className={`rounded-xl py-2.5 text-sm font-semibold break-keep ${
-                    item.key === 'other' && SPECIES.length % 2 === 1 ? 'col-span-2' : ''
-                  } ${species === item.key && !dino ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'}`}
+                    item.key === 'other' && speciesList.length % 2 === 1 ? 'col-span-2' : ''
+                  } ${species === item.key ? 'bg-sky-500 text-slate-900' : 'bg-slate-800'}`}
                 >
                   {item.label}
                 </button>
               ))}
-              {/* 🦖 공룡 모드 (12/6 Jin) — 곤충 버전에서만. 공룡 버전(12/9)은 위 목록이 곧 공룡 10종 + 기타 공룡 */}
-              {!IS_DINO && (
-              <button
-                onClick={() => chooseSpecies('other', true)}
-                className={`col-span-2 rounded-xl py-3 text-base font-black ${
-                  dino ? 'bg-lime-400 text-slate-900' : 'bg-lime-900/60 text-lime-200 border border-lime-400/60'
-                }`}
-              >
-                🦖 공룡으로 할래!
-              </button>
-              )}
             </div>
-            {species === 'other' && dino && (
-              <div className="mt-3 bg-slate-800/60 border border-lime-400/60 rounded-xl p-3 flex flex-col gap-2">
-                <p className="text-sm font-bold text-lime-300" style={{ wordBreak: 'keep-all' }}>🦖 어떤 공룡을 그릴 거야? <span className="text-xs text-slate-400">(안 고르면 그냥 공룡)</span></p>
-                <div className="flex flex-wrap gap-1.5">
-                  {DINO_NAMES.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => setCustomSpecies(name)}
-                      className={`rounded-full px-3 py-1.5 text-sm font-bold ${
-                        customSpecies === name ? 'bg-lime-400 text-slate-900' : 'bg-slate-900 text-lime-100'
-                      }`}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  value={customSpecies}
-                  onChange={(e) => setCustomSpecies(e.target.value.slice(0, 20))}
-                  maxLength={20}
-                  placeholder="다른 공룡이면 여기 적어줘"
-                  className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base font-bold placeholder:font-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-lime-400"
-                />
-              </div>
-            )}
-            {species === 'other' && !dino && (
+            {species === 'other' && (
               <div className="mt-3 bg-slate-800/60 border border-sky-500/40 rounded-xl p-3 flex flex-col gap-2">
-                <p className="text-sm font-bold text-sky-300">{IS_DINO ? '🔍 어떤 공룡(또는 다른 동물)을 그릴 거야?' : '🔍 어떤 곤충(또는 동물)을 그릴 거야?'}</p>
+                <p className="text-sm font-bold text-sky-300">{isDino ? '🔍 어떤 공룡(또는 다른 동물)을 그릴 거야?' : '🔍 어떤 곤충(또는 동물)을 그릴 거야?'}</p>
                 <input
                   type="text"
                   value={customSpecies}
                   onChange={(e) => setCustomSpecies(e.target.value.slice(0, 20))}
                   maxLength={20}
-                  placeholder={IS_DINO ? '예: 기가노토사우루스, 이구아노돈, 모사사우루스' : '예: 물방개, 반딧불이, 강아지, 상어'}
+                  placeholder={isDino ? '예: 기가노토사우루스, 이구아노돈, 모사사우루스' : '예: 물방개, 반딧불이, 강아지, 상어'}
                   className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base font-bold placeholder:font-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
                 />
               </div>
@@ -583,7 +576,7 @@ export default function UploadPage() {
                   ① ✏️ 누구? <span className="text-base">(생김새 · 효과)</span>
                 </p>
                 <p className="text-sm font-bold text-amber-100/90" style={{ wordBreak: 'keep-all' }}>
-                  {IS_DINO ? '예) 꼬리 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!' : '예) 날개 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!'}
+                  {isDino ? '예) 꼬리 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!' : '예) 날개 끝에서 파란 번개가 파지직 튀고, 등은 금색으로 반짝여!'}
                 </p>
                 <textarea
                   value={customLook}
@@ -595,7 +588,7 @@ export default function UploadPage() {
                   }}
                   maxLength={LOOK_MAX}
                   rows={3}
-                  placeholder={`내 ${CREATURE}은 어떻게 생겼어? 어떤 효과를 넣을까?`}
+                  placeholder={`내 ${creature}은 어떻게 생겼어? 어떤 효과를 넣을까?`}
                   className="w-full bg-slate-900 rounded-lg px-3 py-2.5 text-base placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
                 />
               </div>
@@ -621,7 +614,7 @@ export default function UploadPage() {
                 💡 <b>누구 + 어디서 무엇을</b> 나눠서 자세히 쓸수록 AI 가 내 상상대로 그려줘!
               </p>
             </div>
-            {lookTips && <LookTips value={customLook} onChange={setCustomLook} onClose={() => setLookTips(false)} />}
+            {lookTips && <LookTips theme={theme} value={customLook} onChange={setCustomLook} onClose={() => setLookTips(false)} />}
           </div>
 
           <div>
@@ -650,7 +643,7 @@ export default function UploadPage() {
             <p className="text-[0.825rem] font-bold text-slate-300 mb-1">느낌</p>
             <div className="grid grid-cols-3 gap-2">
               <PickButton label="그냥" active={mood === ''} onClick={() => setMood('')} />
-              {MOODS.map((item) => (
+              {moodsFor(theme).map((item) => (
                 <PickButton
                   key={item.key}
                   label={item.label}
@@ -668,7 +661,7 @@ export default function UploadPage() {
           </div>
 
           <div>
-            <p className="text-sm text-slate-400 mb-2 break-keep">출신지 <span className="text-sky-300 font-bold">(상성에 따라 강한 {CREATURE}에게도 이길 수 있어)</span></p>
+            <p className="text-sm text-slate-400 mb-2 break-keep">출신지 <span className="text-sky-300 font-bold">(상성에 따라 강한 {creature}에게도 이길 수 있어)</span></p>
             <div className="grid grid-cols-3 gap-2">
               {ENVIRONMENTS.map((e) => (
                 <button
@@ -683,13 +676,13 @@ export default function UploadPage() {
               ))}
             </div>
             {/* 누르면 바로 아래에 설명이 뜹니다. 부스에서 아이·부모님이 폰/태블릿으로 같이 봅니다. */}
-            <OriginExplain origin={origin} />
+            <OriginExplain origin={origin} theme={theme} />
           </div>
 
           <div>
             <p className="text-sm text-slate-400 mb-2">성장단계</p>
             <div className="grid grid-cols-3 gap-2">
-              {AGE_STAGES.map((s) => (
+              {ageStagesFor(theme).map((s) => (
                 <button
                   key={s.key}
                   onClick={() => setAgeStage(s.key)}
@@ -701,7 +694,7 @@ export default function UploadPage() {
                 </button>
               ))}
             </div>
-            <AgeExplain ageStage={ageStage} />
+            <AgeExplain ageStage={ageStage} theme={theme} />
           </div>
 
           {SHOW_MUTATIONS && (
@@ -754,9 +747,9 @@ export default function UploadPage() {
             <p className="text-sm text-slate-400">신체 부위 강화 (1~5점)</p>
             {/* 🕸️ 누를 때마다 모양이 바뀌는 밸런스 도형 (10/2 Jin). 점수를 고르는 동안 화면 위에 붙어 있다. */}
             <div className="sticky top-1 z-20">
-              <StatRadar stats={stats} base={radarBase} />
+              <StatRadar theme={theme} stats={stats} base={radarBase} />
             </div>
-            {BODY_PARTS.map((part) => (
+            {bodyPartsFor(theme).map((part) => (
               <div key={part.key} className="bg-slate-800 rounded-xl px-4 py-3">
                 {/* Jin 10/1: 설명을 조금 크고 두껍게 */}
                 <div className="text-[0.9375rem] mb-2">
@@ -781,7 +774,7 @@ export default function UploadPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-slate-400">{CREATURE} 그림 사진</p>
+            <p className="text-sm text-slate-400">{creature} 그림 사진</p>
 
             {/* capture 속성이 있으면 폰에서 카메라만 열립니다.
                 미리 찍어둔 사진도 쓸 수 있도록 카메라용/앨범용 버튼을 따로 둡니다. */}
@@ -830,9 +823,9 @@ export default function UploadPage() {
             className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
             {loading
-              ? `${CREATURE} 그리는 중... ${CREATURE_EMOJI}`
+              ? `${creature} 그리는 중... ${creatureEmoji}`
               : attempts.length === 0
-              ? `${CREATURE}으로 변신시키기`
+              ? `${creature}으로 변신시키기`
               : `🔄 고친 대로 다시 만들기 (${attemptsLeft}번 남음)`}
           </button>
           {/* 한도를 다 쓴 뒤 설정만 고치러 들어오면 아무것도 못 하고 갇힙니다. 나가는 길을 알려줍니다. */}
@@ -854,7 +847,7 @@ export default function UploadPage() {
           <div className="relative w-full">
             <InsectCard
               data={{
-                nickname: insectName.trim() || player?.display_name || `내 ${CREATURE}`,
+                nickname: insectName.trim() || player?.display_name || `내 ${creature}`,
                 ownerName: player?.display_name ?? null,
                 species: savedSpecies,
                 origin,
@@ -895,7 +888,7 @@ export default function UploadPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`data:${item.mime};base64,${item.image}`}
-                      alt={`${i + 1}번째 ${CREATURE}`}
+                      alt={`${i + 1}번째 ${creature}`}
                       className="w-20 h-20 object-contain bg-slate-800"
                     />
                   </button>
@@ -937,7 +930,7 @@ export default function UploadPage() {
             disabled={saving || loading}
             className="w-full bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            {saving ? '저장 중...' : `이 ${CREATURE}으로 저장하고 배틀하러 가기`}
+            {saving ? '저장 중...' : `이 ${creature}으로 저장하고 배틀하러 가기`}
           </button>
         </div>
       )}
@@ -998,7 +991,7 @@ function Delta({ label, value }: { label: string; value: number }) {
 }
 
 /** 출신지를 누르면 아래에 뜨는 설명: 이야기 + 능력치 변화 + 상성 */
-function OriginExplain({ origin }: { origin: EnvironmentKey }) {
+function OriginExplain({ origin, theme }: { origin: EnvironmentKey; theme: Theme }) {
   const me = ENVIRONMENTS.find((e) => e.key === origin);
   const effect = ORIGIN_EFFECTS[origin];
   if (!me || !effect) return null;
@@ -1011,7 +1004,7 @@ function OriginExplain({ origin }: { origin: EnvironmentKey }) {
       <p className="font-black text-xl">
         {me.emoji} {me.label}
       </p>
-      <p className="mt-2 text-base leading-relaxed text-slate-200">{effect.story}</p>
+      <p className="mt-2 text-base leading-relaxed text-slate-200">{originStoryFor(origin, theme)}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Delta label="HP" value={effect.hp} />
         <Delta label="수비력" value={effect.def} />
@@ -1037,8 +1030,8 @@ function OriginExplain({ origin }: { origin: EnvironmentKey }) {
 }
 
 /** 성장단계를 누르면 아래에 뜨는 설명 */
-function AgeExplain({ ageStage }: { ageStage: AgeStageKey }) {
-  const stage = AGE_STAGES.find((s) => s.key === ageStage);
+function AgeExplain({ ageStage, theme }: { ageStage: AgeStageKey; theme: Theme }) {
+  const stage = ageStagesFor(theme).find((s) => s.key === ageStage);
   if (!stage) return null;
   const changes = [stage.hp, stage.atk, stage.def, stage.eva].some((v) => v !== 0);
   return (

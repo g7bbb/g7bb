@@ -1,5 +1,5 @@
 import { EnvironmentKey } from './types';
-import { CREATURE, IS_DINO } from './theme';
+import { CREATURE, IS_DINO, creatureOf, type Theme } from './theme';
 
 // ─────────────────────────────────────────────────────────────
 // 출신지 효과와 상성 (2026-09-30 Jin 설계)
@@ -102,4 +102,15 @@ export function matchup(mine: EnvironmentKey | null | undefined, theirs: Environ
   if (ORIGIN_EFFECTS[mine]?.beats === theirs) return 1;
   if (ORIGIN_EFFECTS[theirs]?.beats === mine) return -1;
   return 0;
+}
+
+/** 출신지 설명을 고른 주제로 (12/10 — 만들기 화면에서 공룡/곤충을 바꿀 때). ORIGIN_EFFECTS 의 story 는 기본 주제 글자. */
+export function originStoryFor(key: EnvironmentKey, theme: Theme): string {
+  const story = ORIGIN_EFFECTS[key].story;
+  const from = CREATURE;
+  const to = creatureOf(theme);
+  if (from === to) return story;
+  const skinFrom = IS_DINO ? '비늘' : '껍질';
+  const skinTo = theme === 'dino' ? '비늘' : '껍질';
+  return story.split(from).join(to).split(skinFrom).join(skinTo);
 }

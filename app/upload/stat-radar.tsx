@@ -1,6 +1,6 @@
 'use client';
 
-import { CREATURE } from '@/lib/theme';
+import { THEME, creatureOf, type Theme } from '@/lib/theme';
 import { useEffect, useRef, useState } from 'react';
 
 // 🕸️ 밸런스 도형 (2026-10-02 Jin: "1~5점 메길 때 클릭할 때마다 모양이 달라지는 밸런스 도형").
@@ -41,7 +41,8 @@ function point(i: number, r: number): [number, number] {
 }
 const poly = (rs: number[]) => rs.map((r, i) => point(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
 
-export default function StatRadar({ stats, base }: { stats: RadarStats; base: RadarStats }) {
+export default function StatRadar({ stats, base, theme = THEME }: { stats: RadarStats; base: RadarStats; theme?: Theme }) {
+  const CREATURE = creatureOf(theme);
   const target = AXES.map((a) => radius(a.key, stats[a.key], base[a.key]));
   const [shown, setShown] = useState(target);
   const shownRef = useRef(target);

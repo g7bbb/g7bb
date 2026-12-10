@@ -15,3 +15,19 @@ export const IS_DINO = THEME === 'dino';
 export const CREATURE = IS_DINO ? '공룡' : '곤충';
 /** 주제 이모지 */
 export const CREATURE_EMOJI = IS_DINO ? '🦖' : '🐞';
+
+// 🦖🐞 12/10 Jin: "모든 모드에서 공룡·곤충을 고를 수 있게 — 만들기 화면 기본은 공룡, 곤충을 누르면 곤충 모드"
+// → 만들기 화면(/upload)과 AI 그림 서버(convert-insect)는 위 THEME 대신 **아이가 고른 주제**를 쓴다.
+//   다른 화면(첫 화면·설문 등)의 글자는 그대로 THEME(기본) 을 따른다.
+export const THEMES: Theme[] = ['dino', 'insect'];
+export const THEME_LABEL: Record<Theme, string> = { dino: '🦖 공룡', insect: '🐞 곤충' };
+export function creatureOf(theme: Theme): string {
+  return theme === 'dino' ? '공룡' : '곤충';
+}
+export function creatureEmojiOf(theme: Theme): string {
+  return theme === 'dino' ? '🦖' : '🐞';
+}
+/** 요청·임시 저장에서 온 값 → 주제 (모르는 값이면 기본) */
+export function asTheme(value: unknown): Theme {
+  return value === 'insect' || value === 'dino' ? value : THEME;
+}

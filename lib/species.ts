@@ -10,7 +10,7 @@
 // 2026-09-18 확정: 사슴벌레를 종별로 쪼개는 대신 곤충의 종류 자체를 넓혔습니다.
 // (사장님 판단: "사슴벌레를 세분화하기보다 곤충 종류를 늘리는 게 낫다")
 
-import { IS_DINO } from './theme';
+import { IS_DINO, type Theme } from './theme';
 
 export interface SpeciesOption {
   key: string;
@@ -207,6 +207,14 @@ export const DINO_SPECIES: SpeciesOption[] = [
 
 /** 지금 주제의 종류 목록 (화면·종이·AI 프롬프트가 쓰는 것) */
 export const SPECIES: SpeciesOption[] = IS_DINO ? DINO_SPECIES : INSECT_SPECIES;
+/** 고른 주제의 종류 목록 (12/10 — 만들기 화면에서 공룡/곤충을 바꿀 수 있게) */
+export function speciesFor(theme: Theme): SpeciesOption[] {
+  return theme === 'dino' ? DINO_SPECIES : INSECT_SPECIES;
+}
+/** 고른 주제 목록에서 key → 이름 ('other' 는 주제마다 '기타 공룡'/'기타 곤충') */
+export function speciesLabelFor(key: string, theme: Theme): string {
+  return speciesFor(theme).find((item) => item.key === key)?.label ?? speciesLabel(key);
+}
 /** 다른 주제 목록 — 옛 기록(공룡 버전에서 보는 곤충 등)을 찾을 때만 */
 const OTHER_SPECIES: SpeciesOption[] = IS_DINO ? INSECT_SPECIES : DINO_SPECIES;
 
@@ -238,6 +246,9 @@ export const DINO_ANATOMY_RULES = [
 
 /** 지금 주제의 기본 생김새 규칙 */
 export const ANATOMY_RULES = IS_DINO ? DINO_ANATOMY_RULES : INSECT_ANATOMY_RULES;
+export function anatomyRulesFor(theme: Theme): string {
+  return theme === 'dino' ? DINO_ANATOMY_RULES : INSECT_ANATOMY_RULES;
+}
 
 export function speciesLabel(key: string | null | undefined): string {
   if (!key) return '';

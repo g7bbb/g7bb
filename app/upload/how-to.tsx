@@ -1,8 +1,8 @@
 'use client';
 
-import { CREATURE, CREATURE_EMOJI } from '@/lib/theme';
+import { THEME, creatureEmojiOf, creatureOf, type Theme } from '@/lib/theme';
 import { useState } from 'react';
-import { BODY_PARTS } from '@/lib/insect-stats';
+import { bodyPartsFor } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
 
 interface Slide {
@@ -15,7 +15,11 @@ interface Slide {
 }
 
 // 🔁 11/20 Jin (인천): 7장 → 4장. "종이에 그려" 는 뺐다 (그림을 다 그리고 QR 을 찍어야 여기 온다).
-const SLIDES: Slide[] = [
+// 🦖🐞 12/10: 고른 주제 글자로
+function slidesFor(theme: Theme): Slide[] {
+  const CREATURE = creatureOf(theme);
+  const BODY_PARTS = bodyPartsFor(theme);
+  return [
   {
     emoji: '✏️',
     title: `${CREATURE} 종류 · 사는 곳 · 나이를 골라!`,
@@ -74,9 +78,13 @@ const SLIDES: Slide[] = [
       </div>
     ),
   },
-];
+  ];
+}
 
-export default function HowTo({ onClose }: { onClose: () => void }) {
+export default function HowTo({ onClose, theme = THEME }: { onClose: () => void; theme?: Theme }) {
+  const SLIDES = slidesFor(theme);
+  const CREATURE = creatureOf(theme);
+  const CREATURE_EMOJI = creatureEmojiOf(theme);
   const [index, setIndex] = useState(0);
   const slide = SLIDES[index];
   const isLast = index === SLIDES.length - 1;
