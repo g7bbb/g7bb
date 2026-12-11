@@ -605,7 +605,7 @@ function StartGate() {
     (async () => {
       try {
         if (isBoothDevice()) return pass();
-        if (await fetchExperienceMode()) return pass();
+        if (await fetchExperienceMode(t)) return pass(); // 사이트 전체 체험용 · 또는 📚 도서관 반 번호 안의 종이
         if (await shouldShowFinal(t!)) {
           if (alive && !passed) router.replace(`/final?${params.toString()}`);
           return;

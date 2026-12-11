@@ -5,7 +5,7 @@ import AdminGate from './admin-gate';
 import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
-import { fetchExperienceMode, setExperienceMode } from '@/lib/experience';
+import { fetchRoomSettings, setClassRange, setExperienceMode } from '@/lib/experience';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
@@ -190,8 +190,12 @@ export default function AdminHome() {
 function ModeSwitch() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
   useEffect(() => {
-    void fetchExperienceMode().then(setOn);
+    void fetchRoomSettings().then((r) => {
+      setOn(r.on);
+      setRange(r.range);
+    });
   }, []);
   async function pick(next: boolean) {
     if (on === null || next === on) return;
@@ -235,6 +239,63 @@ function ModeSwitch() {
         })}
       </div>
       <p className="admin-desc mt-2 text-xs text-slate-400">🦖 공룡 / 🐞 곤충은 두 모드 모두 아이가 만들기 화면에서 골라요 (기본 공룡). 아이 기기는 새로 열 때부터 바뀌어요.</p>
+      {on === false && <ClassRangeBox range={range} onSaved={setRange} />}
+    </div>
+  );
+}
+
+/**
+ * 📚 도서관 반 번호 (12/11 Jin "토요일 행사 + 도서관, 일요일 행사 + 도서관 + 도서관"):
+ * 행사용은 그대로 두고, 이 번호 범위의 종이로 들어온 아이만 체험용(토너먼트). 다같이 보기·토너먼트 표도 이 번호들만.
+ * 저장 = T-ROOM survey.classRange (lib/tournament.ts).
+ */
+function ClassRangeBox({ range, onSaved }: { range: { from: number; to: number } | null; onSaved: (r: { from: number; to: number } | null) => void }) {
+  const [from, setFrom] = useState(range ? String(range.from) : '');
+  const [to, setTo] = useState(range ? String(range.to) : '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setFrom(range ? String(range.from) : '');
+    setTo(range ? String(range.to) : '');
+  }, [range]);
+  async function save(next: { from: number; to: number } | null) {
+    setBusy(true);
+    try {
+      await setClassRange(next);
+      onSaved(next);
+    } catch {
+      window.alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit() {
+    const a = Number(from.replace(/\D/g, ''));
+    const b = Number(to.replace(/\D/g, ''));
+    if (!a || !b || a > b || b > 999) {
+      window.alert('번호를 확인해 주세요. 예: 301 ~ 320');
+      return;
+    }
+    void save({ from: a, to: b });
+  }
+  const pad = (n: number) => String(n).padStart(3, '0');
+  return (
+    <div className="mt-3 rounded-xl border-2 border-sky-500/60 bg-sky-500/10 px-3 py-3">
+      <p className="text-base font-black">📚 도서관 반 번호 {range && <span className="text-sky-300">✓ {pad(range.from)} ~ {pad(range.to)}번</span>}</p>
+      <p className="admin-desc mt-1 text-xs text-slate-300">
+        행사용은 그대로! 이 번호 종이로 들어온 아이만 🏫 체험용(곤충 한 번 만들기 · 토너먼트)이 되고, 다같이 보기 · 토너먼트 표에도 이 번호들만 나와요.
+        다음 반이 오면 번호만 바꾸고 토너먼트 표를 새로 만들어요. ⚠️ 이날은 🧹 오늘 기록 지우기를 누르지 마세요 — 부스 아이 기록까지 지워져요.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="301" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <span className="font-black">~</span>
+        <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="320" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <button onClick={submit} disabled={busy} className="rounded-lg bg-sky-400 text-slate-900 font-black px-3 py-2 disabled:opacity-60">저장</button>
+        {range && (
+          <button onClick={() => window.confirm('도서관 반 번호를 지울까요? (모든 아이가 행사용)') && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
+            지우기
+          </button>
+        )}
+      </div>
     </div>
   );
 }
