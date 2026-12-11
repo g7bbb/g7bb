@@ -49,6 +49,7 @@ import QuizPopup from '@/app/quiz/quiz-popup';
 import { QUIZ_EASY, QUIZ_HARD, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import { needStartQuiz, quizScoreMultiplier, QUIZ_SCORE_BONUS, readQuizLog, saveQuizAnswer, seenQuizIds, type QuizLogEntry, type QuizStage } from '@/lib/quiz/record';
 import { RhythmGame, SapGame } from './chance-games';
+import { isDinoSpecies } from '@/lib/species';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -371,6 +372,8 @@ export default function BattlePage() {
   const [practiceToast, setPracticeToast] = useState(false);
   // 준비 화면에서 "내 기술"을 미리 보여줄 때 쓰는 기본기.
   const myMove = myInsect ? baseMoveFor(myInsect.species) : null;
+  // 🥚 12/11 Jin: 공룡이면 🍯 수액 연타 대신 공룡 알 깨우기 (등급·숫자는 같고 그림만 다름)
+  const eggGame = isDinoSpecies(myInsect?.species);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -1786,15 +1789,19 @@ export default function BattlePage() {
               <p className="text-base font-black text-white mb-2">
                 {chanceKind === 'rhythm'
                   ? '🎵 음표가 노란 선에 닿을 때 그 줄을 눌러!'
-                  : chanceMove.kind === 'attack'
-                    ? '🍯 수액을 연타해서 상대 HP 를 깎아!'
-                    : '🍯 수액을 연타해서 내 HP 를 채워!'}
+                  : eggGame
+                    ? chanceMove.kind === 'attack'
+                      ? '🥚 알을 연타해서 공룡을 깨워! 상대 HP 를 깎아!'
+                      : '🥚 알을 연타해서 공룡을 깨워! 내 HP 를 채워!'
+                    : chanceMove.kind === 'attack'
+                      ? '🍯 수액을 연타해서 상대 HP 를 깎아!'
+                      : '🍯 수액을 연타해서 내 HP 를 채워!'}
               </p>
               <div className="relative">
                 {chanceKind === 'rhythm' ? (
                   <RhythmGame key={chanceId} emoji={chanceMove.emoji} onDone={(t) => gameDoneRef.current?.(t)} />
                 ) : (
-                  <SapGame key={chanceId} attack={chanceMove.kind === 'attack'} onDone={(t) => gameDoneRef.current?.(t)} />
+                  <SapGame key={chanceId} attack={chanceMove.kind === 'attack'} look={eggGame ? 'egg' : undefined} onDone={(t) => gameDoneRef.current?.(t)} />
                 )}
                 {timing && (
                   <div className="pointer-events-none absolute left-1/2 top-1/2 animate-judge-pop drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
@@ -2279,7 +2286,7 @@ export default function BattlePage() {
           </p>
           {/* 🎮 11/28 Jin: 고리 · 리듬 · 수액 — 무엇이 나올지 미리 알려준다 */}
           <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-            ⏱ <b>모양이 딱 겹칠 때</b> 누르기 · 🎵 <b>음표가 선에 닿을 때</b> 누르기 · 🍯 <b>수액 마구 연타</b>
+            ⏱ <b>모양이 딱 겹칠 때</b> 누르기 · 🎵 <b>음표가 선에 닿을 때</b> 누르기 · {eggGame ? <>🥚 <b>공룡 알 마구 연타</b></> : <>🍯 <b>수액 마구 연타</b></>}
           </p>
         </div>
       )}

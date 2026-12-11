@@ -1034,3 +1034,82 @@ html, body { overflow-x: clip; }
 /* 🃏 카드·엽서 글씨 (12/5 Jin B안, app/fonts.ts): 바탕 본고딕 · 제목(곤충 이름·LV·필살기·출신지) 도현체 */
 .card-font { font-family: var(--font-card-body), sans-serif; }
 .card-font-title { font-family: var(--font-card-title), var(--font-card-body), sans-serif; }
+
+/* 🥚 공룡 알 깨우기 (12/11 Jin — 공룡 버전 수액 연타 대신) */
+@keyframes egg-idle {
+  0%, 100% { transform: translateX(-50%) rotate(0deg); }
+  25% { transform: translateX(-50%) rotate(-3deg); }
+  75% { transform: translateX(-50%) rotate(3deg); }
+}
+.egg-idle { animation: egg-idle 1.4s ease-in-out infinite; }
+@keyframes egg-shake-a {
+  0% { transform: translateX(-50%) rotate(0deg) scale(1); }
+  25% { transform: translateX(-50%) rotate(-7deg) scale(0.96, 1.03); }
+  60% { transform: translateX(-50%) rotate(6deg) scale(1.03, 0.97); }
+  100% { transform: translateX(-50%) rotate(0deg) scale(1); }
+}
+@keyframes egg-shake-b {
+  0% { transform: translateX(-50%) rotate(0deg) scale(1); }
+  25% { transform: translateX(-50%) rotate(7deg) scale(0.96, 1.03); }
+  60% { transform: translateX(-50%) rotate(-6deg) scale(1.03, 0.97); }
+  100% { transform: translateX(-50%) rotate(0deg) scale(1); }
+}
+.egg-shake-a { animation: egg-shake-a 0.18s ease-out; }
+.egg-shake-b { animation: egg-shake-b 0.18s ease-out; }
+.egg-inner-glow {
+  background: radial-gradient(ellipse, rgba(253, 224, 71, 0.95), rgba(251, 146, 60, 0.5) 50%, transparent 72%);
+  filter: blur(6px);
+  transition: opacity 0.15s;
+}
+@keyframes egg-crack-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.egg-crack-in { animation: egg-crack-in 0.25s ease-out both; }
+@keyframes egg-chip {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(260deg); opacity: 0; }
+}
+.egg-chip {
+  width: 0.7rem;
+  height: 0.55rem;
+  background: #f5deb3;
+  border: 2px solid #7c5a2e;
+  border-radius: 30% 60% 40% 50%;
+  animation: egg-chip 0.55s ease-out forwards;
+}
+@keyframes egg-top-off {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(42%, -62%) rotate(38deg); opacity: 0; }
+}
+.egg-top-off { animation: egg-top-off 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+@keyframes egg-dino-rise {
+  0% { transform: translate(-50%, 70%) scale(0.5); opacity: 0; }
+  60% { transform: translate(-50%, -12%) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+.egg-dino-rise { animation: egg-dino-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes egg-dino-bump-a {
+  0% { transform: scale(1) rotate(0deg); }
+  40% { transform: scale(1.12) rotate(-6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes egg-dino-bump-b {
+  0% { transform: scale(1) rotate(0deg); }
+  40% { transform: scale(1.12) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.egg-dino-bump-a { animation: egg-dino-bump-a 0.2s ease-out; }
+.egg-dino-bump-b { animation: egg-dino-bump-b 0.2s ease-out; }
+@keyframes egg-burst {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0.55; }
+}
+.egg-burst {
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.9), rgba(163, 230, 53, 0.35) 45%, transparent 70%);
+  animation: egg-burst 0.7s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .egg-idle, .egg-shake-a, .egg-shake-b, .egg-dino-bump-a, .egg-dino-bump-b { animation: none; }
+  .egg-chip { animation: none; opacity: 0; }
+}

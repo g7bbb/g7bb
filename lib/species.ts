@@ -272,3 +272,17 @@ export function findSpecies(value: string | null | undefined): SpeciesOption | n
     null
   );
 }
+
+/**
+ * 이 종류가 공룡인가? (12/11 Jin — 공룡이면 🍯 수액 연타 대신 🥚 공룡 알 깨우기)
+ * 공룡 목록(key·이름)에 있으면 공룡, 곤충 목록에 있으면 곤충.
+ * 둘 다 아니면(기타 + 직접 적은 이름 "기가노토사우루스") 이름에 '공룡'·'사우루스' 가 있으면 공룡, 그 밖엔 지금 주제를 따른다.
+ */
+export function isDinoSpecies(value: string | null | undefined): boolean {
+  const v = (value ?? '').trim();
+  if (!v) return IS_DINO;
+  if (DINO_SPECIES.some((s) => s.key === v || s.label === v)) return true;
+  if (INSECT_SPECIES.some((s) => s.key === v || s.label === v)) return false;
+  if (/공룡|사우루스|랍토르|돈$/.test(v)) return true;
+  return IS_DINO;
+}

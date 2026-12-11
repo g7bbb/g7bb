@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { TimingTier } from '@/lib/special-moves';
 import { playTap } from '@/lib/sfx';
 import {
@@ -173,7 +173,8 @@ export function RhythmGame({ onDone }: { emoji?: string; onDone: (tier: TimingTi
  * 'tree' = 참나무 줄기 사진(public/minigame/sap-tree.jpg, Jin 사진 위아래 뒤집음) 위로 누를수록 금빛 수액이 차오르고 흘러내림 · 'honey' = 원래 꿀단지.
  * ⚠️ 지금 사진은 Jin 이 "다른 걸로 줄게" 한 임시 사진 — 바꿀 땐 파일만 갈아끼우고, 상처 자리가 다르면 SAP_WOUND 만.
  */
-export type SapLook = 'tree' | 'honey';
+/** 'egg' = 🥚 공룡 알 깨우기 (12/11 Jin "공룡 버전은 수액 말고, 연타하면 공룡이 깨어나는 거") — 공룡 아이에게만 (battle page 가 isDinoSpecies 로 고름) */
+export type SapLook = 'tree' | 'honey' | 'egg';
 export const SAP_LOOK: SapLook = 'tree'; // 12/4 Jin "나무로 바꿔서 하자"
 /** 사진에서 수액이 나오는 자리 (가로·세로 %) */
 const SAP_WOUND = { x: 50, y: 22 };
@@ -218,6 +219,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
   const power = Math.min(1, taps / SAP_TAPS.perfect);
   // 보여주기용 HP: 공격이면 상대 HP 가 깎이고, 수비면 내 HP 가 찬다 (진짜 승패는 등급으로 계산)
   const hp = attack ? Math.round(100 - power * 60) : Math.round(40 + power * 60);
+  const hatched = taps >= SAP_TAPS.perfect; // 🥚 퍼펙트 = 공룡이 깨어남
   const marks = [SAP_TAPS.good, SAP_TAPS.great, SAP_TAPS.perfect].map((v) => Math.round((v / SAP_TAPS.perfect) * 100));
 
   return (
@@ -238,17 +240,31 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
       {/* 📣 12/5 Jin: 처음에 크게 — 몇 번 누르면 작아지고 아래 "마구마구 눌러!!" 만 */}
       {/* 자리는 늘 같은 높이 — 글씨가 바뀌어도 나무가 손가락 밑에서 움직이지 않게 */}
       <p className="sap-shout mt-3 flex min-h-[5.8rem] items-center justify-center text-center text-[2.3rem] font-black leading-tight text-amber-300" style={{ wordBreak: 'keep-all' }}>
-        {taps < 3 ? (
+        {look === 'egg' && hatched ? (
           <span>
-            🍯 수액을 먹으려면
-            <br />막 눌러야해!!!!
+            🦖 깨어났다!!!!
+            <br />더 눌러서 힘내!
           </span>
+        ) : taps < 3 ? (
+          look === 'egg' ? (
+            <span>
+              🥚 공룡을 깨우려면
+              <br />막 눌러야해!!!!
+            </span>
+          ) : (
+            <span>
+              🍯 수액을 먹으려면
+              <br />막 눌러야해!!!!
+            </span>
+          )
         ) : (
           <span>🔥 더더더 눌러!!!!</span>
         )}
       </p>
 
-      {look === 'tree' ? (
+      {look === 'egg' ? (
+        <EggButton taps={taps} power={power} hatched={hatched} showCount={phase === 'go'} onPress={press} />
+      ) : look === 'tree' ? (
         <button
           type="button"
           onPointerDown={(e) => {
@@ -327,7 +343,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
 
       <p className="mt-2 text-center text-2xl font-black">
         {phase === 'ready' ? (
-          <span className="text-slate-200 animate-pulse">준비… {look === 'tree' ? '🌳' : '🍯'}</span>
+          <span className="text-slate-200 animate-pulse">준비… {look === 'egg' ? '🥚' : look === 'tree' ? '🌳' : '🍯'}</span>
         ) : phase === 'go' ? (
           <span className="text-amber-300">마구마구 눌러!!</span>
         ) : (
@@ -347,5 +363,141 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
         <span>✨ 퍼펙트</span>
       </p>
     </div>
+  );
+}
+
+// ── 🥚 공룡 알 깨우기 (12/11 Jin) ─────────────────────────────
+// 흙 둥지에 묻힌 공룡 알을 연타 → 누를 때마다 알이 흔들리고 껍질 조각이 튀고, 금이 점점 길어지며 안에서 빛이 샌다.
+// 굿(10번)·그레이트(19번)에서 금이 가지를 치고, 퍼펙트(28번)에서 윗껍질이 튀어 날아가며 아기 공룡이 쑥 올라온다.
+// 등급·숫자는 수액과 똑같다(SAP_TAPS) — 그림만 다르다. 그림 파일 없이 SVG + 이모지.
+const EGG_PATH = 'M100 18 C150 18 176 108 176 150 C176 202 142 232 100 232 C58 232 24 202 24 150 C24 108 50 18 100 18 Z';
+/** 금 가는 자리 (알 가운데를 가로지르는 지그재그) — 윗껍질/아랫껍질을 이 선으로 나눈다 */
+const EGG_CRACK = [
+  [20, 128], [44, 112], [62, 134], [82, 108], [102, 132], [120, 106], [140, 130], [158, 110], [180, 126],
+];
+const EGG_CRACK_D = 'M' + EGG_CRACK.map(([x, y]) => `${x} ${y}`).join(' L');
+const EGG_TOP_CLIP = `0,0 200,0 200,${EGG_CRACK[EGG_CRACK.length - 1][1]} ` + [...EGG_CRACK].reverse().map(([x, y]) => `${x},${y}`).join(' ') + ` 0,${EGG_CRACK[0][1]}`;
+const EGG_BOTTOM_CLIP = `0,${EGG_CRACK[0][1]} ` + EGG_CRACK.map(([x, y]) => `${x},${y}`).join(' ') + ` 200,${EGG_CRACK[EGG_CRACK.length - 1][1]} 200,240 0,240`;
+/** 굿·그레이트에서 생기는 잔금 */
+const EGG_BRANCH_GOOD = 'M82 108 L76 88 L84 72 M120 106 L128 90';
+const EGG_BRANCH_GREAT = 'M62 134 L56 156 L66 172 M140 130 L148 152 L140 168 M102 132 L104 150';
+
+function EggShell({ part, uid }: { part: 'top' | 'bottom'; uid: string }) {
+  const clipId = `${uid}-${part}`;
+  const gradId = `${uid}-g-${part}`;
+  return (
+    <svg viewBox="0 0 200 240" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+      <defs>
+        <clipPath id={clipId}>
+          <polygon points={part === 'top' ? EGG_TOP_CLIP : EGG_BOTTOM_CLIP} />
+        </clipPath>
+        <radialGradient id={gradId} cx="38%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#fffbeb" />
+          <stop offset="55%" stopColor="#f5deb3" />
+          <stop offset="100%" stopColor="#b08850" />
+        </radialGradient>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <path d={EGG_PATH} fill={`url(#${gradId})`} stroke="#7c5a2e" strokeWidth="3" />
+        {/* 공룡 알 점박이 */}
+        <ellipse cx="70" cy="70" rx="11" ry="8" fill="#65a30d" opacity="0.55" />
+        <ellipse cx="128" cy="58" rx="8" ry="6" fill="#65a30d" opacity="0.5" />
+        <ellipse cx="146" cy="96" rx="12" ry="9" fill="#4d7c0f" opacity="0.5" />
+        <ellipse cx="58" cy="170" rx="13" ry="9" fill="#4d7c0f" opacity="0.5" />
+        <ellipse cx="120" cy="190" rx="10" ry="8" fill="#65a30d" opacity="0.55" />
+        <ellipse cx="150" cy="160" rx="7" ry="6" fill="#65a30d" opacity="0.5" />
+        <ellipse cx="96" cy="150" rx="6" ry="5" fill="#4d7c0f" opacity="0.45" />
+        {/* 윗부분 반짝 */}
+        <ellipse cx="72" cy="52" rx="14" ry="22" fill="#ffffff" opacity="0.35" transform="rotate(-20 72 52)" />
+      </g>
+    </svg>
+  );
+}
+
+function EggButton({ taps, power, hatched, showCount, onPress }: { taps: number; power: number; hatched: boolean; showCount: boolean; onPress: () => void }) {
+  const uid = 'egg' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const good = taps >= SAP_TAPS.good;
+  const great = taps >= SAP_TAPS.great;
+  // 누를 때마다 흔들림 — 애니메이션 이름을 a/b 로 번갈아 바꾸면 다시 처음부터 돈다 (key 로 다시 그리면 깨어나는 연출이 끊김)
+  const shake = taps === 0 ? 'egg-idle' : taps % 2 ? 'egg-shake-a' : 'egg-shake-b';
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        onPress();
+      }}
+      className="relative mx-auto mt-3 block h-[15.6rem] w-[15.6rem] touch-manipulation"
+      aria-label="공룡 알 연타"
+    >
+      {/* 🌋 바탕 — 화산 하늘 + 흙바닥 */}
+      <span className="absolute inset-0 overflow-hidden rounded-[2rem] border-4 border-lime-500/80 bg-[linear-gradient(180deg,#1e1b4b_0%,#7c2d12_58%,#57351b_60%,#3f2a14_100%)] shadow-[0_0_32px_rgba(132,204,22,0.45)]">
+        {/* 저 멀리 화산 */}
+        <span className="absolute bottom-[40%] left-[6%] h-0 w-0 border-x-[2.4rem] border-b-[3.2rem] border-x-transparent border-b-[#3b1d0e] opacity-80" />
+        <span className="absolute bottom-[40%] right-[4%] h-0 w-0 border-x-[1.8rem] border-b-[2.4rem] border-x-transparent border-b-[#2a150a] opacity-80" />
+        {/* 흙 둥지 */}
+        <span className="absolute bottom-[6%] left-1/2 h-[26%] w-[78%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_50%_30%,#a16207,#713f12_60%,#422006)]" />
+        {/* 깨어나면 뒤에서 빛이 퍼짐 */}
+        {hatched && <span className="egg-burst absolute left-1/2 top-[42%] h-[90%] w-[90%] -translate-x-1/2 -translate-y-1/2 rounded-full" />}
+      </span>
+
+      {/* 🥚 알 (흔들림은 알 전체에) */}
+      <span className={`absolute left-1/2 top-[8%] h-[72%] w-[60%] -translate-x-1/2 ${hatched ? '' : shake}`} style={{ transformOrigin: '50% 92%' }}>
+        {/* 금 사이로 새어 나오는 빛 (안쪽 공룡이 꿈틀) */}
+        <span
+          className="egg-inner-glow absolute left-1/2 top-[50%] h-[36%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ opacity: hatched ? 0 : power * 0.9 }}
+        />
+        {/* 🦖 아기 공룡 — 아랫껍질 뒤에서 올라온다 */}
+        {hatched && (
+          <span className="egg-dino-rise absolute left-1/2 top-[6%] -translate-x-1/2 text-[5.2rem] leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]">
+            <span className={`inline-block ${taps % 2 ? 'egg-dino-bump-a' : 'egg-dino-bump-b'}`}>🦖</span>
+          </span>
+        )}
+        {/* 윗껍질 — 깨어나면 튀어 날아감 */}
+        <span className={`absolute inset-0 ${hatched ? 'egg-top-off' : ''}`}>
+          <EggShell part="top" uid={uid} />
+        </span>
+        {/* 아랫껍질 — 공룡보다 앞 */}
+        <span className="absolute inset-0">
+          <EggShell part="bottom" uid={uid} />
+        </span>
+        {/* 금 — 누를수록 길어지고, 굿·그레이트에서 가지를 친다 */}
+        {!hatched && (
+          <svg viewBox="0 0 200 240" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+            <path d={EGG_CRACK_D} pathLength={100} fill="none" stroke="#fde047" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round"
+              strokeDasharray="100" strokeDashoffset={100 - power * 100} opacity={0.25 + power * 0.6} className="transition-all duration-150" />
+            <path d={EGG_CRACK_D} pathLength={100} fill="none" stroke="#3f2a14" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"
+              strokeDasharray="100" strokeDashoffset={100 - power * 100} className="transition-all duration-150" />
+            {good && <path d={EGG_BRANCH_GOOD} fill="none" stroke="#3f2a14" strokeWidth="3" strokeLinecap="round" className="egg-crack-in" />}
+            {great && <path d={EGG_BRANCH_GREAT} fill="none" stroke="#3f2a14" strokeWidth="3" strokeLinecap="round" className="egg-crack-in" />}
+          </svg>
+        )}
+      </span>
+
+      {/* 💥 튀는 껍질 조각 (최근 5번 누른 만큼) */}
+      <span className="pointer-events-none absolute inset-0">
+        {[taps, taps - 1, taps - 2, taps - 3, taps - 4]
+          .filter((n) => n > 0)
+          .map((n) => (
+            <span
+              key={n}
+              className="egg-chip absolute"
+              style={{
+                left: `${44 + ((n * 23) % 14)}%`,
+                top: '44%',
+                ['--dx' as string]: `${(n % 2 ? 1 : -1) * (30 + ((n * 17) % 40))}px`,
+                ['--dy' as string]: `${-40 - ((n * 13) % 40)}px`,
+              }}
+            />
+          ))}
+      </span>
+
+      {showCount && (
+        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-slate-950/85 px-3 py-0.5 text-2xl font-black text-white tabular-nums">
+          {taps}
+        </span>
+      )}
+    </button>
   );
 }
