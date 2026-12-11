@@ -1,5 +1,6 @@
 'use client';
 
+import RoomBadge from '../room-badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminGate from '@/app/admin/admin-gate';
 import DuelStage, { DuelOutcome } from './duel-stage';
@@ -248,6 +249,7 @@ function Admin() {
     <main className="min-h-screen bg-slate-950 text-white px-[2vw] py-[2vmin] flex flex-col gap-[2vmin]" style={{ wordBreak: 'keep-all' }}>
       <header className="flex flex-wrap items-center justify-center gap-[1.4vmin]">
         <BrandMark size={40} />
+        <RoomBadge />
         <h1 className="text-[4.2vmin] font-black">
           ⚔️ 수액 쟁탈 <span className="text-amber-300">G7BB 배틀 토너먼트</span>
         </h1>

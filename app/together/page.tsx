@@ -1,5 +1,7 @@
 'use client';
 
+import { CREATURE, CREATURE_EMOJI } from '@/lib/theme';
+import RoomBadge from '../room-badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminGate from '@/app/admin/admin-gate';
 import StatRadar from '@/app/upload/stat-radar';
@@ -174,8 +176,9 @@ function Together() {
     <main className="min-h-screen bg-slate-950 text-white px-[3vw] py-[2.4vmin]" style={{ wordBreak: 'keep-all' }}>
       <header className="flex flex-wrap items-center justify-center gap-[1.4vmin]">
         <BrandMark size={40} />
+        <RoomBadge />
         <h1 className="text-[4.2vmin] font-black">
-          🐞 오늘 우리가 만든 <span className="text-amber-300">AI 곤충</span>
+          {CREATURE_EMOJI} 오늘 우리가 만든 <span className="text-amber-300">AI {CREATURE}</span>
         </h1>
         <span className="rounded-full bg-amber-400 px-[1.6vmin] py-[0.3vmin] text-[2.8vmin] font-black text-slate-900">
           {list.length} / {Math.max(expected, list.length)}마리
@@ -208,7 +211,7 @@ function Together() {
         </a>
       </header>
       <p className="mt-[1vmin] text-center text-[2.4vmin] font-bold text-slate-300">
-        {list.length < Math.max(expected, list.length) ? '🐞 곤충을 다 만들면 여기에 쑥 나타나! ' : ''}카드를 누르면 크게 봐! (← → 키 · 스페이스바 ⏸)
+        {list.length < Math.max(expected, list.length) ? `${CREATURE_EMOJI} ${CREATURE}을 다 만들면 여기에 쑥 나타나! ` : ''}카드를 누르면 크게 봐! (← → 키 · 스페이스바 ⏸)
       </p>
 
       {loading ? (

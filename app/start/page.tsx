@@ -16,7 +16,7 @@ import { logToSheet } from '@/lib/sheet-log';
 import { GAME_TITLE } from '@/lib/brand';
 import { BrandLogo, BrandMark } from '@/app/brand-logo';
 import Returning from './returning';
-import { loadTournament } from '@/lib/tournament';
+import { loadTournament, pinRoomForTicket } from '@/lib/tournament';
 import QrScanner from './qr-scanner';
 import { adoptFriendLinks, isPending } from '@/lib/game-state';
 import QuizPopup from '@/app/quiz/quiz-popup';
@@ -67,7 +67,9 @@ function StartInner() {
     if (!returning) return;
     let alive = true;
     setDuelCheck('checking');
-    void loadTournament()
+    // 📚 두 도서관이 동시에 하면 대진표가 둘 → 이 아이 번호가 든 도서관 대진표를 본다 (12/11)
+    void pinRoomForTicket(returning.ticket_code)
+      .then((room) => loadTournament(room))
       .then((tt) => {
         if (!alive) return;
         // 배틀 태블릿(/arena 로 켠 기기)에서만 — 아이 폰은 대결장으로 안 보낸다 (11/25 Jin)

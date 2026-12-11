@@ -32,7 +32,7 @@ export default function ResetPage() {
   // 📚 도서관 반 번호가 있으면 = 같은 날 행사 부스도 돌아가는 중 → 전부 초기화하면 부스 아이까지 지워진다 (12/11)
   const [range, setRange] = useState<ClassRange | null>(null);
   useEffect(() => {
-    void loadRoomSettings().then((r) => setRange(r.range)).catch(() => {});
+    void loadRoomSettings().then((r) => setRange(r.ranges['1'] || r.ranges['2'] || r.ranges[''])).catch(() => {});
   }, []);
 
   async function one(r: ResetRow) {
@@ -80,7 +80,7 @@ export default function ResetPage() {
 
         {range && (
           <p className="rounded-xl border-2 border-amber-400 bg-amber-400/15 px-3 py-2 text-sm font-bold text-amber-100">
-            ⚠️ 지금 📚 도서관 반 번호({String(range.from).padStart(3, '0')}~{String(range.to).padStart(3, '0')})가 켜져 있어요 = 오늘 행사 부스도 돌아가는 중.
+            ⚠️ 지금 📚 도서관 반 번호가 켜져 있어요 = 오늘 행사 부스도 돌아가는 중.
             전부 초기화하면 <b>부스 아이 기록까지</b> 지워져요! 다음 반은 직원 메뉴에서 번호만 바꾸고 토너먼트 표만 비우세요.
           </p>
         )}

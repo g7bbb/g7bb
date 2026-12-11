@@ -14,6 +14,7 @@ import {
   upcomingMatches,
   loadInsect,
   loadTournament,
+  pinRoomForTicket,
   readSignals,
   matchLabel,
   signalFor,
@@ -57,7 +58,9 @@ export default function DuelPage() {
     // 소리는 화면을 한 번 눌러야 켜진다 — 아무 데나 처음 누를 때
     const unlock = () => unlockAudio();
     window.addEventListener('pointerdown', unlock);
-    void getCurrentPlayer().then((p) => {
+    void getCurrentPlayer().then(async (p) => {
+      // 📚 두 도서관이 동시에 하면 대진표가 둘 → 이 아이 번호가 든 도서관 대진표로 고정 (12/11)
+      if (p) await pinRoomForTicket(p.ticket_code);
       playerRef.current = p;
       setPlayer(p);
       setReady(true);

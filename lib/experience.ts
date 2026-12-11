@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClassRange, inClassRange, loadRoomSettings, saveClassRange, saveRoomMode } from './tournament';
+import { ClassRange, RoomKey, RoomSettings, currentRoom, loadRoomSettings, roomForTicket, saveClassRange, saveRoomMode } from './tournament';
 import { getCurrentPlayer } from './session';
 
 /**
@@ -26,49 +26,55 @@ export function rememberedMode(): boolean | null {
     return null;
   }
 }
-function rememberedRange(): ClassRange | null {
+type Ranges = Record<RoomKey, ClassRange | null>;
+const NO_RANGES: Ranges = { '': null, '1': null, '2': null };
+function rememberedRanges(): Ranges | null {
   try {
     const v = JSON.parse(window.localStorage.getItem(LS_RANGE) || 'null');
-    return v && Number.isFinite(v.from) && Number.isFinite(v.to) ? v : null;
+    return v && typeof v === 'object' && '1' in v ? { ...NO_RANGES, ...v } : null;
   } catch {
     return null;
   }
 }
-function remember(on: boolean, range: ClassRange | null) {
+function anyRange(r: Ranges | null): boolean {
+  return !!r && Object.values(r).some(Boolean);
+}
+function remember(on: boolean, ranges: Ranges) {
   try {
     window.localStorage.setItem(LS_KEY, on ? '1' : '0');
-    window.localStorage.setItem(LS_RANGE, JSON.stringify(range));
+    window.localStorage.setItem(LS_RANGE, JSON.stringify(ranges));
   } catch {
     // 기억 못 해도 괜찮다
   }
 }
 
-/** 사이트 전체 스위치(체험용) + 📚 도서관 반 번호 범위 */
-export async function fetchRoomSettings(): Promise<{ on: boolean; range: ClassRange | null }> {
+/** 사이트 전체 스위치(체험용) + 📚 도서관 반 번호 범위(방마다) */
+export async function fetchRoomSettings(room: RoomKey = currentRoom()): Promise<RoomSettings> {
   try {
-    const s = await loadRoomSettings();
-    remember(s.on, s.range);
+    const s = await loadRoomSettings(room);
+    remember(s.on, s.ranges);
     return s;
   } catch {
-    return { on: rememberedMode() ?? false, range: rememberedRange() };
+    const ranges = rememberedRanges() ?? NO_RANGES;
+    return { on: rememberedMode() ?? false, range: ranges[room], ranges };
   }
 }
 
 /**
  * 이 아이(번호)에게 체험용 화면을 보여줄까.
  * - 직원 메뉴에서 사이트 전체를 🏫 체험용으로 했으면 누구나
- * - 아니면 📚 도서관 반 번호 범위 안의 종이로 들어온 아이만 (12/11 — 같은 날 행사 부스는 행사용 그대로)
+ * - 아니면 📚 도서관 반 번호(도서관 1·2) 안의 종이로 들어온 아이만 (12/11 — 같은 날 행사 부스는 행사용 그대로)
  * ticket 을 안 주면 지금 로그인한 아이의 번호, null 이면 번호 없음(= 사이트 전체 스위치만).
- * anyClass: 직원 큰 화면(/qr)처럼 아이와 상관없는 곳 — 범위가 정해져 있기만 해도 체험용.
+ * anyClass: 직원 큰 화면(/qr)처럼 아이와 상관없는 곳 — 범위가 하나라도 있으면 체험용.
  */
 export async function fetchExperienceMode(ticket?: string | null, anyClass = false): Promise<boolean> {
   const s = await fetchRoomSettings();
   if (s.on) return true;
-  if (!s.range) return false;
+  if (!anyRange(s.ranges)) return false;
   if (anyClass) return true;
   let code = ticket;
   if (code === undefined) code = (await getCurrentPlayer().catch(() => null))?.ticket_code ?? null;
-  return inClassRange(code, s.range);
+  return roomForTicket(code, s.ranges) !== null;
 }
 
 export async function setExperienceMode(on: boolean): Promise<void> {
@@ -80,10 +86,12 @@ export async function setExperienceMode(on: boolean): Promise<void> {
   }
 }
 
-export async function setClassRange(range: ClassRange | null): Promise<void> {
-  await saveClassRange(range);
+export async function setClassRange(range: ClassRange | null, room: RoomKey): Promise<void> {
+  await saveClassRange(range, room);
   try {
-    window.localStorage.setItem(LS_RANGE, JSON.stringify(range));
+    const r = rememberedRanges() ?? { ...NO_RANGES };
+    r[room] = range;
+    window.localStorage.setItem(LS_RANGE, JSON.stringify(r));
   } catch {
     // 기억 못 해도 괜찮다
   }
@@ -98,7 +106,7 @@ export function useExperienceMode(ticket?: string | null, anyClass = false): boo
   useEffect(() => {
     // 처음 그림: 사이트 전체가 체험용이면 바로 true, 아니면 아직 모름(범위 확인 전)
     const remembered = rememberedMode();
-    setOn(remembered === true ? true : rememberedRange() ? null : remembered);
+    setOn(remembered === true ? true : anyRange(rememberedRanges()) ? null : remembered);
     let alive = true;
     void fetchExperienceMode(ticket, anyClass).then((v) => alive && setOn(v));
     return () => {

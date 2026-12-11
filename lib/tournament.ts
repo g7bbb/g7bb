@@ -481,15 +481,73 @@ export function champion(t: Tournament): Entrant | null {
 }
 
 // ── DB 읽고 쓰기 ─────────────────────────────────────────
-async function roomRow(): Promise<{ id: string; survey: any } | null> {
-  // 혹시 줄이 두 개 생겼어도 깨지지 않게 첫 줄만 (maybeSingle 은 두 줄이면 실패한다)
-  const { data } = await supabase.from('players').select('id, survey').eq('ticket_code', ROOM_TICKET).order('created_at', { ascending: true }).limit(1);
-  return ((data as any[]) ?? [])[0] ?? null;
+/**
+ * 🏫 방(교실) — 12/11 Jin "도서관1·도서관2 가 오전 10~12시 동시에".
+ * 방마다 T-ROOM 줄이 따로: '' = 'T-ROOM'(예전 그대로, 사이트 전체 체험용 스위치도 여기) · '1' = 'T-ROOM-1'(📚 도서관 1) · '2' = 'T-ROOM-2'(📚 도서관 2).
+ * 각 줄에 그 방의 번호 범위(classRange)와 토너먼트 표(tournament)가 들어간다 → 두 도서관 대진표가 안 섞인다.
+ * 어느 방을 쓸지: 큰 화면·배틀 태블릿은 기기에 고른 방(직원 메뉴 · /arena), 아이 화면(/duel·/start)은 아이 번호가 들어 있는 방.
+ */
+export type RoomKey = '' | '1' | '2';
+export const LIB_ROOMS: RoomKey[] = ['1', '2'];
+export const ROOM_LABEL: Record<RoomKey, string> = { '': '기본', '1': '📚 박달도서관', '2': '📚 양천도서관' };
+export function roomTicketOf(room: RoomKey): string {
+  return room ? `${ROOM_TICKET}-${room}` : ROOM_TICKET;
+}
+/** T-ROOM · T-ROOM-1 · T-ROOM-2 (아이 목록에서 뺄 줄) */
+export function isRoomTicket(code: string | null | undefined): boolean {
+  return !!code && code.startsWith(ROOM_TICKET);
+}
+function asRoom(v: unknown): RoomKey {
+  return v === '1' || v === '2' ? v : '';
+}
+const ROOM_KEY = 'g7bb-room';
+/** 이 기기에 고른 방 (큰 화면·배틀 태블릿) */
+export function deviceRoom(): RoomKey {
+  try {
+    return typeof window === 'undefined' ? '' : asRoom(window.localStorage.getItem(ROOM_KEY));
+  } catch {
+    return '';
+  }
+}
+export function setDeviceRoom(room: RoomKey) {
+  try {
+    if (room) window.localStorage.setItem(ROOM_KEY, room);
+    else window.localStorage.removeItem(ROOM_KEY);
+  } catch {
+    // 저장 못 해도 무시
+  }
+}
+let roomOverride: RoomKey | null = null;
+/** 아이 화면: 아이 번호가 든 방으로 고정 (null = 기기 방) */
+export function pinRoom(room: RoomKey | null) {
+  roomOverride = room;
+}
+export function currentRoom(): RoomKey {
+  return roomOverride ?? deviceRoom();
 }
 
-export async function loadTournament(): Promise<Tournament | null> {
+async function roomRow(room: RoomKey = currentRoom()): Promise<{ id: string; survey: any } | null> {
+  // 혹시 줄이 두 개 생겼어도 깨지지 않게 첫 줄만 (maybeSingle 은 두 줄이면 실패한다)
+  const { data } = await supabase.from('players').select('id, survey').eq('ticket_code', roomTicketOf(room)).order('created_at', { ascending: true }).limit(1);
+  return ((data as any[]) ?? [])[0] ?? null;
+}
+/** 방 줄의 survey 에 칸 몇 개를 합쳐 저장 (없으면 줄을 만든다) */
+async function patchRoom(room: RoomKey, patch: Record<string, unknown>): Promise<void> {
+  const row = await roomRow(room);
+  if (row) {
+    const { error } = await supabase.from('players').update({ survey: { ...(row.survey ?? {}), ...patch } }).eq('id', row.id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase
+      .from('players')
+      .insert({ ticket_code: roomTicketOf(room), display_name: room ? `⚔️${ROOM_LABEL[room].replace('📚 ', '')}` : '⚔️토너먼트', survey: patch });
+    if (error) throw error;
+  }
+}
+
+export async function loadTournament(room: RoomKey = currentRoom()): Promise<Tournament | null> {
   try {
-    const row = await roomRow();
+    const row = await roomRow(room);
     return (row?.survey?.tournament as Tournament) ?? null;
   } catch {
     return null;
@@ -497,35 +555,27 @@ export async function loadTournament(): Promise<Tournament | null> {
 }
 
 let saveChain: Promise<unknown> = Promise.resolve();
+function queue(job: () => Promise<void>): Promise<void> {
+  const p = saveChain.then(job);
+  saveChain = p.catch(() => undefined);
+  return p;
+}
 /**
  * 직원 화면만 부른다. 저장은 **한 번에 하나씩** 차례로 (동시에 두 번 저장하면 줄이 두 개 생기거나 앞 저장이 덮인다 — 테스트에서 실제로 겪음).
+ * 방은 부른 순간의 방 (기다리는 동안 바뀌어도 안 섞이게).
  */
-export function saveTournament(t: Tournament | null): Promise<void> {
-  const job = saveChain.then(() => saveNow(t));
-  saveChain = job.catch(() => undefined);
-  return job;
+export function saveTournament(t: Tournament | null, room: RoomKey = currentRoom()): Promise<void> {
+  return queue(() => patchRoom(room, { tournament: t }));
 }
 
-/** 🧪 체험 모드 켜고 끄기 (직원 메뉴) — 같은 T-ROOM 줄의 survey.mode. 토너먼트 저장과 같은 차례 줄로 (서로 덮지 않게) */
+/** 🧪 체험 모드 켜고 끄기 (직원 메뉴) — 기본 T-ROOM 줄의 survey.mode (사이트 전체) */
 export function saveRoomMode(on: boolean): Promise<void> {
-  const job = saveChain.then(async () => {
-    const row = await roomRow();
-    const mode = on ? 'class' : null;
-    if (row) {
-      const { error } = await supabase.from('players').update({ survey: { ...(row.survey ?? {}), mode } }).eq('id', row.id);
-      if (error) throw error;
-    } else {
-      const { error } = await supabase.from('players').insert({ ticket_code: ROOM_TICKET, display_name: '⚔️토너먼트', survey: { mode } });
-      if (error) throw error;
-    }
-  });
-  saveChain = job.catch(() => undefined);
-  return job;
+  return queue(() => patchRoom('', { mode: on ? 'class' : null }));
 }
 
 /** 체험 모드인지 (T-ROOM survey.mode === 'class') */
 export async function loadRoomMode(): Promise<boolean> {
-  const row = await roomRow();
+  const row = await roomRow('');
   return row?.survey?.mode === 'class';
 }
 
@@ -533,15 +583,19 @@ export async function loadRoomMode(): Promise<boolean> {
  * 📚 도서관(체험 교실) 번호 범위 (12/11 Jin "토요일 행사 + 도서관, 일요일 행사 + 도서관 2번").
  * 행사 부스(행사용)와 도서관(체험용)이 **같은 날 같은 사이트**에서 돌아서, 사이트 전체 스위치 하나로는 안 된다 →
  * 이 범위 번호 종이로 들어온 아이만 체험용 화면 + 토너먼트·다같이 보기에도 이 번호만 (부스 아이 곤충이 섞이지 않게).
- * 숫자만 (A-601 → 601). null = 범위 없음.
+ * 숫자만 (A-601 → 601). null = 범위 없음. 방마다 하나.
  */
 export interface ClassRange {
   from: number;
   to: number;
 }
 export interface RoomSettings {
+  /** 사이트 전체 체험용 */
   on: boolean;
+  /** 지금 방(기기·아이)의 범위 */
   range: ClassRange | null;
+  /** 방마다 범위 */
+  ranges: Record<RoomKey, ClassRange | null>;
 }
 function asRange(v: any): ClassRange | null {
   const from = Number(v?.from);
@@ -549,24 +603,24 @@ function asRange(v: any): ClassRange | null {
   if (!Number.isFinite(from) || !Number.isFinite(to) || from <= 0 || to < from) return null;
   return { from, to };
 }
-export async function loadRoomSettings(): Promise<RoomSettings> {
-  const row = await roomRow();
-  return { on: row?.survey?.mode === 'class', range: asRange(row?.survey?.classRange) };
-}
-export function saveClassRange(range: ClassRange | null): Promise<void> {
-  const job = saveChain.then(async () => {
-    const row = await roomRow();
-    const classRange = range ? asRange(range) : null;
-    if (row) {
-      const { error } = await supabase.from('players').update({ survey: { ...(row.survey ?? {}), classRange } }).eq('id', row.id);
-      if (error) throw error;
-    } else {
-      const { error } = await supabase.from('players').insert({ ticket_code: ROOM_TICKET, display_name: '⚔️토너먼트', survey: { classRange } });
-      if (error) throw error;
-    }
+export async function loadRoomSettings(room: RoomKey = currentRoom()): Promise<RoomSettings> {
+  const tickets = (['', '1', '2'] as RoomKey[]).map(roomTicketOf);
+  const { data, error } = await supabase.from('players').select('ticket_code, survey, created_at').in('ticket_code', tickets).order('created_at', { ascending: true });
+  if (error) throw error;
+  const ranges: Record<RoomKey, ClassRange | null> = { '': null, '1': null, '2': null };
+  let on = false;
+  const seen = new Set<string>();
+  ((data as any[]) ?? []).forEach((r) => {
+    if (seen.has(r.ticket_code)) return; // 첫 줄만
+    seen.add(r.ticket_code);
+    const key: RoomKey = r.ticket_code === ROOM_TICKET ? '' : asRoom(String(r.ticket_code).slice(ROOM_TICKET.length + 1));
+    ranges[key] = asRange(r.survey?.classRange);
+    if (key === '' && r.survey?.mode === 'class') on = true;
   });
-  saveChain = job.catch(() => undefined);
-  return job;
+  return { on, range: ranges[room], ranges };
+}
+export function saveClassRange(range: ClassRange | null, room: RoomKey = currentRoom()): Promise<void> {
+  return queue(() => patchRoom(room, { classRange: range ? asRange(range) : null }));
 }
 /** 이 번호가 도서관 반 번호인가 (A 종이만, 숫자 범위) */
 export function inClassRange(ticket: string | null | undefined, range: ClassRange | null): boolean {
@@ -576,18 +630,21 @@ export function inClassRange(ticket: string | null | undefined, range: ClassRang
   const n = Number(m[1]);
   return n >= range.from && n <= range.to;
 }
-
-async function saveNow(t: Tournament | null): Promise<void> {
-  const row = await roomRow();
-  if (row) {
-    const { error } = await supabase.from('players').update({ survey: { ...(row.survey ?? {}), tournament: t } }).eq('id', row.id);
-    if (error) throw error;
-  } else {
-    const { error } = await supabase
-      .from('players')
-      .insert({ ticket_code: ROOM_TICKET, display_name: '⚔️토너먼트', survey: { tournament: t } });
-    if (error) throw error;
+/** 아이 화면(/duel·/start): 아이 번호가 든 방으로 고정하고 그 방을 돌려준다 (번호가 어느 방에도 없으면 기기 방) */
+export async function pinRoomForTicket(ticket: string | null | undefined): Promise<RoomKey> {
+  try {
+    const s = await loadRoomSettings();
+    const r = roomForTicket(ticket, s.ranges);
+    pinRoom(r);
+    return r ?? deviceRoom();
+  } catch {
+    return currentRoom();
   }
+}
+/** 이 번호가 든 방 (도서관 1·2 먼저, 그다음 기본). 없으면 null */
+export function roomForTicket(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>): RoomKey | null {
+  for (const r of ['1', '2', ''] as RoomKey[]) if (inClassRange(ticket, ranges[r])) return r;
+  return null;
 }
 
 /** 아이 기기: 내 줄에 신호 쓰기 (다른 칸은 그대로 두고 duel 만) */
@@ -673,7 +730,7 @@ export async function loadTodayInsects(includeTest = false): Promise<TodayInsect
   const latest = new Map<string, TodayInsect>();
   rows.forEach((r: any) => {
     const p = players.get(r.player_id);
-    if (!p || p.ticket_code === ROOM_TICKET || isStaffTicket(p.ticket_code)) return;
+    if (!p || isRoomTicket(p.ticket_code) || isStaffTicket(p.ticket_code)) return;
     if (!includeTest && isTestTicket(p.ticket_code)) return;
     // 리허설 번호(951~953)는 범위와 상관없이 (리허설 켰을 때만 들어옴)
     if (range && !inClassRange(p.ticket_code, range) && !(includeTest && isTestTicket(p.ticket_code))) return;
@@ -707,7 +764,7 @@ export async function loadTodayWaiting(includeTest = false, haveInsect: Set<stri
       });
     }
     return rows
-      .filter((p) => p.ticket_code !== ROOM_TICKET && !isStaffTicket(p.ticket_code) && (includeTest || !isTestTicket(p.ticket_code)))
+      .filter((p) => !isRoomTicket(p.ticket_code) && !isStaffTicket(p.ticket_code) && (includeTest || !isTestTicket(p.ticket_code)))
       .filter((p) => !range || inClassRange(p.ticket_code, range) || (includeTest && isTestTicket(p.ticket_code)))
       .filter((p) => !haveInsect.has(p.id) && (p.display_name || '').trim())
       .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)))

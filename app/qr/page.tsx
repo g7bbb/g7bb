@@ -1,5 +1,6 @@
 'use client';
 
+import { CREATURE } from '@/lib/theme';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import QRCode from 'qrcode';
@@ -25,7 +26,7 @@ export default function QrPage() {
       <main className="min-h-screen flex flex-col items-center justify-center gap-[2.4vmin] px-6 py-[3vmin] text-center" style={{ wordBreak: 'keep-all' }}>
         <BrandLogo size={90} />
         <h1 className="text-[6vmin] font-black leading-tight">
-          📱 내 폰으로 <span className="text-amber-300">AI 곤충</span> 만들기!
+          📱 내 폰으로 <span className="text-amber-300">AI {CREATURE}</span> 만들기!
         </h1>
         <div className="bg-white rounded-[3vmin] p-[2vmin] shadow-2xl">
           {qr ? (
@@ -39,8 +40,8 @@ export default function QrPage() {
         <ol className="flex flex-wrap justify-center gap-[1.6vmin] text-[3vmin] font-black">
           <li className="rounded-2xl bg-slate-800 px-[2.4vmin] py-[1.2vmin]">① 폰 카메라로 이 QR 찍기</li>
           <li className="rounded-2xl bg-slate-800 px-[2.4vmin] py-[1.2vmin]">② 📷 내 종이 QR 찍기</li>
-          <li className="rounded-2xl bg-slate-800 px-[2.4vmin] py-[1.2vmin]">③ 곤충 만들기</li>
-          <li className="rounded-2xl bg-emerald-600 px-[2.4vmin] py-[1.2vmin]">④ 🃏 내 곤충 카드 완성!</li>
+          <li className="rounded-2xl bg-slate-800 px-[2.4vmin] py-[1.2vmin]">③ {CREATURE} 만들기</li>
+          <li className="rounded-2xl bg-emerald-600 px-[2.4vmin] py-[1.2vmin]">④ 🃏 내 {CREATURE} 카드 완성!</li>
         </ol>
         <p className="text-[2.4vmin] text-slate-300">💡 내 종이 QR 을 폰 카메라로 바로 찍어도 돼!</p>
       </main>

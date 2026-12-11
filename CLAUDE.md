@@ -65,13 +65,19 @@
   ⚠️ Vercel 에 `NEXT_PUBLIC_EVENT_NAME`·`NEXT_PUBLIC_SEASON_FROM`·`NEXT_PUBLIC_EVENT_END` 가 있으면 그게 이긴다 → 지울 것.
   ⚠️ 옛 행사(대전·인천·부산) 아이가 다른 폰으로 QR 을 찍으면 자기 행사 순위(/final)로 감 — 부스 태블릿(직원 메뉴 📟)은 그대로 게임.
 
-- 📚 **도서관 반 번호 — 같은 날 행사 부스 + 도서관 체험** (12/11 Jin "토요일 행사 + 도서관 / 일요일 행사 + 도서관 + 도서관"):
-  직원 메뉴 🎛️ 게임 모드를 **🎪 행사용 그대로** 두고 그 아래 **📚 도서관 반 번호 [301] ~ [320] 저장** → 그 번호 종이로 들어온 아이만 체험용(곤충 한 번 · 토너먼트 · 행사 화면 막힘),
-  부스 아이(범위 밖)는 행사용 그대로. 다같이 보기(`loadTodayInsects`·`loadTodayWaiting`)·토너먼트 표도 **범위 안 번호만**(리허설 켜면 951~ 는 그대로).
-  저장 T-ROOM `survey.classRange {from,to}` (`loadRoomSettings`·`saveClassRange`·`inClassRange`, `lib/tournament.ts`, 마이그레이션 없음).
-  판단 `fetchExperienceMode(ticket?, anyClass)` (`lib/experience.ts`) = 사이트 전체 체험용 OR 아이 번호가 범위 안(번호 안 주면 로그인한 아이) · `/start` 는 주소 번호로 · `/qr` 큰 화면은 범위만 있어도 체험용.
-  다음 반: 번호만 바꾸고 🔀 토너먼트 새로 섞기. ⚠️ 이날 **🧹 오늘 기록 지우기 금지**(부스 아이까지 지워짐 — 범위가 켜져 있으면 그 화면에 노란 경고).
-  끝나면 지우기. ✅ 가짜 DB 360·390: 저장 → classRange · 도서관 아이(305) 첫 화면 체험·/ranking 막힘 · 부스 아이(014) 행사용·/ranking 열림 · 다같이 보기 305·310 + 그림자 312 만, 부스 곤충 없음 · 넘침 0 · 에러 0.
+- 📚 **도서관 반 번호 — 같은 날 행사 부스 + 도서관 체험 · 두 도서관 동시** (12/11 Jin: 일요일 10~12시 **박달도서관**(15명) + **양천도서관**(15명 × 2반) 동시, 부스도 같이):
+  직원 메뉴 🎛️ 게임 모드를 **🎪 행사용 그대로** 두고 그 아래 **📚 박달도서관 반 번호 [ ]~[ ]** · **📚 양천도서관 반 번호 [ ]~[ ]** 저장 →
+  그 번호 종이로 들어온 아이만 체험용(곤충 한 번 · 토너먼트 · 행사 화면 막힘), 부스 아이(범위 밖)는 행사용 그대로.
+  **방(교실)마다 T-ROOM 줄이 따로**: '' = `T-ROOM`(예전 그대로 + 사이트 전체 체험용 스위치) · '1' = `T-ROOM-1`(박달) · '2' = `T-ROOM-2`(양천), 줄마다 `survey.classRange`·`survey.tournament` → 두 대진표가 안 섞임.
+  `RoomKey`·`ROOM_LABEL`·`roomTicketOf`·`isRoomTicket`·`deviceRoom`/`setDeviceRoom`(localStorage `g7bb-room`)·`pinRoom`·`pinRoomForTicket`·`roomForTicket`·`loadRoomSettings().ranges` (`lib/tournament.ts`, 마이그레이션 없음).
+  어느 방? **큰 화면(다같이 보기·토너먼트)** = 기기에 고른 방(직원 메뉴 "📺 이 기기는 어느 도서관?" 또는 주소 `?room=1`/`?room=2`, 머리에 보라색 표시 `app/room-badge.tsx`) ·
+  **아이 화면(/duel·/start 선수 확인)** = 아이 번호가 든 방(배틀 태블릿은 방을 안 골라도 됨). `loadTodayInsects`·`loadTodayWaiting` 은 그 방 범위 번호만.
+  판단 `fetchExperienceMode(ticket?, anyClass)` (`lib/experience.ts`) = 사이트 전체 체험용 OR 아이 번호가 어느 방 범위 안 · `/qr` 큰 화면은 범위가 하나라도 있으면 체험용.
+  양천 2반: 양천 번호만 바꾸고 🔀 새로 섞어 시작. ⚠️ 이날 **🧹 오늘 기록 지우기 금지**(부스 아이까지 지워짐 — 범위가 켜져 있으면 그 화면에 노란 경고). 끝나면 번호 지우기.
+  큰 화면 글자 /qr·다같이 보기 = `CREATURE`(공룡), 카드 화면 제목 "내 카드".
+  ✅ 가짜 DB(박달 301~306·307 그림자 · 양천 316~320 · 부스 014): 저장 → T-ROOM-1/2 classRange · 다같이 보기 박달 기기 = 박달 6 + 그림자, `?room=2` = 양천 5 · 부스 곤충 둘 다 없음 ·
+  토너먼트 박달 6명 / 양천 5명 따로 저장 · 방 안 고른 배틀 태블릿에서 305번 → 박달 대진표 · 318번 폰 → 양천 경기 응원 화면 · 305 첫 화면 체험·/ranking 막힘 · 014 행사용 · 넘침 0 · 에러 0.
+  화면 순서 그림 scratchpad `library-flow.html`.
 
 ## 🌊 부산 행사 준비 (2026-12 첫 주말) — 🎮 필살기 미니게임 3종 (2026-11-28 Jin)
 - Jin: "필살기·기술이 너무 액티브하지 못해" → 필살기 기회마다 **① ⏱ 타이밍 고리(원래 것) ② 🎵 리듬 게이지 ③ 🍯 수액 연타** 중 하나 (행사용 `/battle`).

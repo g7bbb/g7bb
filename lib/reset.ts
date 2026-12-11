@@ -6,7 +6,7 @@
 // - 직원 번호(450~500)·T-ROOM(체험 모드 스위치) 은 건드리지 않는다. 토너먼트 표는 따로 비운다.
 import { supabase } from './supabaseClient';
 import { NO_PIN_TICKETS, isStaffTicket, isTestTicket } from './ticket';
-import { ROOM_TICKET, saveTournament, todayStartIso } from './tournament';
+import { isRoomTicket, saveTournament, todayStartIso } from './tournament';
 
 export interface ResetRow {
   pid: string;
@@ -45,7 +45,7 @@ export async function loadResetRows(): Promise<ResetRow[]> {
   }
   const rows: ResetRow[] = [];
   players.forEach((p) => {
-    if (p.ticket_code === ROOM_TICKET || isStaffTicket(p.ticket_code)) return;
+    if (isRoomTicket(p.ticket_code) || isStaffTicket(p.ticket_code)) return;
     const test = isTestTicket(p.ticket_code);
     const mine = insects
       .filter((r) => r.player_id === p.id)

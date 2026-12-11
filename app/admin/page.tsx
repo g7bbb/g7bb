@@ -6,6 +6,7 @@ import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
 import { fetchRoomSettings, setClassRange, setExperienceMode } from '@/lib/experience';
+import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom } from '@/lib/tournament';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
@@ -190,11 +191,11 @@ export default function AdminHome() {
 function ModeSwitch() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const [ranges, setRanges] = useState<Record<RoomKey, ClassRange | null>>({ '': null, '1': null, '2': null });
   useEffect(() => {
     void fetchRoomSettings().then((r) => {
       setOn(r.on);
-      setRange(r.range);
+      setRanges(r.ranges);
     });
   }, []);
   async function pick(next: boolean) {
@@ -239,7 +240,46 @@ function ModeSwitch() {
         })}
       </div>
       <p className="admin-desc mt-2 text-xs text-slate-400">🦖 공룡 / 🐞 곤충은 두 모드 모두 아이가 만들기 화면에서 골라요 (기본 공룡). 아이 기기는 새로 열 때부터 바뀌어요.</p>
-      {on === false && <ClassRangeBox range={range} onSaved={setRange} />}
+      {on === false && (
+        <>
+          {LIB_ROOMS.map((room) => (
+            <ClassRangeBox key={room} room={room} range={ranges[room]} onSaved={(r) => setRanges((prev) => ({ ...prev, [room]: r }))} />
+          ))}
+          <DeviceRoomPicker />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 📺 이 기기 = 어느 도서관 (12/11 Jin "도서관1·2 동시에") — 다같이 보기·토너먼트 큰 화면이 그 도서관 아이·대진표만.
+ * 배틀 태블릿은 아이 번호로 저절로 그 도서관 대진표를 찾아서 안 골라도 된다.
+ */
+function DeviceRoomPicker() {
+  const [room, setRoom] = useState<RoomKey | null>(null);
+  useEffect(() => setRoom(deviceRoom()), []);
+  if (room === null) return null;
+  const opts: RoomKey[] = ['', '1', '2'];
+  return (
+    <div className="mt-3 rounded-xl border-2 border-violet-400/60 bg-violet-500/10 px-3 py-3">
+      <p className="text-base font-black">📺 이 기기(큰 화면)는 어느 도서관?</p>
+      <p className="admin-desc mt-1 text-xs text-slate-300">다같이 보기 · 토너먼트 화면을 띄울 노트북에서 골라요. 그 도서관 아이 · 대진표만 나와요. (배틀 태블릿은 안 골라도 돼요)</p>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {opts.map((o) => (
+          <button
+            key={o || 'none'}
+            onClick={() => {
+              setDeviceRoom(o);
+              setRoom(o);
+            }}
+            className={`rounded-lg px-2 py-2 font-black text-sm border-2 ${room === o ? 'bg-violet-400 text-slate-900 border-violet-200' : 'bg-slate-900 text-slate-200 border-slate-700'}`}
+          >
+            {o ? ROOM_LABEL[o] : '안 정함'}
+            {room === o && ' ✓'}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -249,7 +289,7 @@ function ModeSwitch() {
  * 행사용은 그대로 두고, 이 번호 범위의 종이로 들어온 아이만 체험용(토너먼트). 다같이 보기·토너먼트 표도 이 번호들만.
  * 저장 = T-ROOM survey.classRange (lib/tournament.ts).
  */
-function ClassRangeBox({ range, onSaved }: { range: { from: number; to: number } | null; onSaved: (r: { from: number; to: number } | null) => void }) {
+function ClassRangeBox({ room, range, onSaved }: { room: RoomKey; range: ClassRange | null; onSaved: (r: ClassRange | null) => void }) {
   const [from, setFrom] = useState(range ? String(range.from) : '');
   const [to, setTo] = useState(range ? String(range.to) : '');
   const [busy, setBusy] = useState(false);
@@ -260,7 +300,7 @@ function ClassRangeBox({ range, onSaved }: { range: { from: number; to: number }
   async function save(next: { from: number; to: number } | null) {
     setBusy(true);
     try {
-      await setClassRange(next);
+      await setClassRange(next, room);
       onSaved(next);
     } catch {
       window.alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
@@ -280,10 +320,12 @@ function ClassRangeBox({ range, onSaved }: { range: { from: number; to: number }
   const pad = (n: number) => String(n).padStart(3, '0');
   return (
     <div className="mt-3 rounded-xl border-2 border-sky-500/60 bg-sky-500/10 px-3 py-3">
-      <p className="text-base font-black">📚 도서관 반 번호 {range && <span className="text-sky-300">✓ {pad(range.from)} ~ {pad(range.to)}번</span>}</p>
+      <p className="text-base font-black">
+        {ROOM_LABEL[room]} 반 번호 {range && <span className="text-sky-300">✓ {pad(range.from)} ~ {pad(range.to)}번</span>}
+      </p>
       <p className="admin-desc mt-1 text-xs text-slate-300">
-        행사용은 그대로! 이 번호 종이로 들어온 아이만 🏫 체험용(곤충 한 번 만들기 · 토너먼트)이 되고, 다같이 보기 · 토너먼트 표에도 이 번호들만 나와요.
-        다음 반이 오면 번호만 바꾸고 토너먼트 표를 새로 만들어요. ⚠️ 이날은 🧹 오늘 기록 지우기를 누르지 마세요 — 부스 아이 기록까지 지워져요.
+        이 번호 종이로 들어온 아이만 🏫 체험용(곤충 한 번 · 토너먼트). 부스 아이는 행사용 그대로.
+        {room === '2' && ' 다음 반이 오면 번호만 바꾸고 토너먼트를 새로 섞어요.'}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="301" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
@@ -291,7 +333,7 @@ function ClassRangeBox({ range, onSaved }: { range: { from: number; to: number }
         <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="320" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
         <button onClick={submit} disabled={busy} className="rounded-lg bg-sky-400 text-slate-900 font-black px-3 py-2 disabled:opacity-60">저장</button>
         {range && (
-          <button onClick={() => window.confirm('도서관 반 번호를 지울까요? (모든 아이가 행사용)') && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
+          <button onClick={() => window.confirm(`${ROOM_LABEL[room]} 반 번호를 지울까요? (그 번호 아이들은 행사용으로)`) && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
             지우기
           </button>
         )}
