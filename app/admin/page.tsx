@@ -200,7 +200,15 @@ function ModeSwitch() {
   }, []);
   async function pick(next: boolean) {
     if (on === null || next === on) return;
-    if (!window.confirm(next ? '🏫 체험용으로 바꿀까요?\n아이 화면에서 랭킹·배틀·뱃지·참가권이 숨겨지고 토너먼트 대결장이 열려요.' : '🎪 행사용으로 바꿀까요?\n랭킹 도전·배틀·뱃지·참가권 화면으로 돌아가요.')) return;
+    // ⚠️ 이 버튼은 사이트 전체(모든 기기·모든 아이)를 바꾼다 — 부스와 도서관이 같은 날이면 누르지 말고 아래 📚 도서관 번호로 (12/11)
+    if (
+      !window.confirm(
+        next
+          ? '🏫 사이트 전체를 체험용으로 바꿀까요?\n⚠️ 모든 기기 · 모든 아이(부스 포함)가 체험용이 돼요.\n부스(행사용)와 도서관을 같이 하는 날엔 누르지 말고, 행사용 그대로 두고 아래 📚 도서관 반 번호를 넣어주세요.'
+          : '🎪 사이트 전체를 행사용으로 바꿀까요?\n랭킹 도전·배틀·뱃지·참가권 화면으로 돌아가요. (📚 도서관 번호 아이들은 그대로 체험용)',
+      )
+    )
+      return;
     setBusy(true);
     try {
       await setExperienceMode(next);
@@ -239,6 +247,7 @@ function ModeSwitch() {
           );
         })}
       </div>
+      <p className="admin-desc mt-2 text-xs font-bold text-amber-200">⚠️ 이 두 칸은 사이트 전체(모든 기기)를 바꿔요. 부스 + 도서관을 같이 하는 날엔 🎪 행사용 그대로 두고 아래 📚 도서관 번호만 넣어요.</p>
       <p className="admin-desc mt-2 text-xs text-slate-400">🦖 공룡 / 🐞 곤충은 두 모드 모두 아이가 만들기 화면에서 골라요 (기본 공룡). 아이 기기는 새로 열 때부터 바뀌어요.</p>
       {on === false && (
         <>
@@ -275,7 +284,7 @@ function DeviceRoomPicker() {
             }}
             className={`rounded-lg px-2 py-2 font-black text-sm border-2 ${room === o ? 'bg-violet-400 text-slate-900 border-violet-200' : 'bg-slate-900 text-slate-200 border-slate-700'}`}
           >
-            {o ? ROOM_LABEL[o] : '안 정함'}
+            {o ? ROOM_LABEL[o].replace('📚 ', '') : '안 정함'}
             {room === o && ' ✓'}
           </button>
         ))}
@@ -328,9 +337,9 @@ function ClassRangeBox({ room, range, onSaved }: { room: RoomKey; range: ClassRa
         {room === '2' && ' 다음 반이 오면 번호만 바꾸고 토너먼트를 새로 섞어요.'}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="301" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="처음" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
         <span className="font-black">~</span>
-        <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="320" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="끝" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
         <button onClick={submit} disabled={busy} className="rounded-lg bg-sky-400 text-slate-900 font-black px-3 py-2 disabled:opacity-60">저장</button>
         {range && (
           <button onClick={() => window.confirm(`${ROOM_LABEL[room]} 반 번호를 지울까요? (그 번호 아이들은 행사용으로)`) && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
