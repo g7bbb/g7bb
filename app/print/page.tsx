@@ -6,6 +6,9 @@ import QRCode from 'qrcode';
 import { ticketAt, displayTicket } from '@/lib/ticket';
 import { GUIDE_URL, ABOUT_URL, SITE_URL, ticketUrl } from '@/lib/site';
 import { BRAND, GAME_TITLE } from '@/lib/brand';
+
+/** 🖨️ 12/11 Jin: 종이는 어느 행사(곤충·공룡)에 쓸지 모르니 둘 다 적는다 */
+const PAPER_CREATURE = '곤충/공룡';
 import AdminGate from '@/app/admin/admin-gate';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
 import { TIERS, TIER_ORDER, SELL_ORDER, TierKey, gamesLabel, tierStartIndex } from '@/lib/tiers';
@@ -192,7 +195,7 @@ function PrintInner() {
                 <img src={BRAND.logo.black} alt="곤충본부" className="brand-logo" />
                 <div>
                   <div className="title">{GAME_TITLE}</div>
-                  <div className="headline">멋지고 예쁜 너만의 곤충을 그려봐!</div>
+                  <div className="headline">멋지고 예쁜 너만의 {PAPER_CREATURE}을 그려봐!</div>
                 </div>
               </div>
               <div className="ticket-box">
@@ -211,18 +214,19 @@ function PrintInner() {
             </header>
 
             <div className="draw-area">
-              <span>여기에 곤충을 그려줘</span>
+              <span>여기에 {PAPER_CREATURE}을 그려줘</span>
             </div>
 
             {/* 안내 문구 (Jin 문구 그대로, 앞뒤로 애벌레·무당벌레) */}
+            {/* 🖨️ 12/11 Jin: 곤충·공룡 어느 행사든 쓰게 (예전 '30분마다 수액' 문구는 지금 규칙과도 안 맞아서 뺌) */}
             <div className="notice">
-              <span className="notice-bug">🐛</span>
-              <p>
-                30분마다 한 번씩 <b>수액을 차지하는 배틀</b>에 도전할 수 있습니다!
-                <br />
-                여러 번 참여할수록 레벨이 높아져 <b>수액을 많이 먹을 수 있어요!!</b>
-              </p>
               <span className="notice-bug">🐞</span>
+              <p>
+                내가 그린 곤충·공룡이 <b>AI로 변신해서 배틀</b>을 해!
+                <br />
+                퀴즈와 배틀에서 이기면 레벨이 올라 <b>랭킹 1위에 도전할 수 있어!!</b>
+              </p>
+              <span className="notice-bug">🦖</span>
             </div>
 
             {/* 보호자용 QR 2개 — 위의 참가 QR 과 헷갈리지 않게 따로 묶는다 */}
