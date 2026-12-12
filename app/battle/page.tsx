@@ -66,7 +66,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * 여기와 짝이 맞아야 합니다. 한쪽만 늘리면 글자가 사라진 뒤에 기다리거나,
  * 글자가 떠 있는 채로 다음 장면이 겹칩니다.
  */
-const BATTLE_PACE = 2;
+// 🔁 12/12 송도 현장 Jin "1인당 시간이 너무 길다, 15% 줄여줘" → 2 → 1.6 (globals.css 효과 글씨 시간도 같이 ×0.8).
+//    한 판 = 연출 약 9.9초×배수 + 미니게임 3.5초 안팎 → 23.3초 → 19.4초(−17%). 미니게임 시간은 밸런스 때문에 그대로.
+const BATTLE_PACE = 1.6;
 
 /** 연출용 멈춤. 폴링 같은 내부 대기에는 쓰지 않습니다(그건 그대로 `sleep`). */
 const pause = (ms: number) => sleep(ms * BATTLE_PACE);
@@ -543,7 +545,7 @@ export default function BattlePage() {
     if (gameBadges.current.keys.length || gameBadges.current.milestones.length) {
       const got = { ...gameBadges.current, shown: 0 };
       gameBadges.current = { keys: [], milestones: [] };
-      window.setTimeout(() => setRecap(got), at + 2600);
+      window.setTimeout(() => setRecap(got), at + 2200);
     }
   }
 
@@ -627,7 +629,7 @@ export default function BattlePage() {
   const finalDue = phase === 'done' && !!ladder && !practiceRef.current && finalQuizPending(ladder) && !bossRef.current;
   useEffect(() => {
     if (!finalDue || quizAsk || frameUp || bonusOpen || bossAlert) return;
-    const id = window.setTimeout(() => askFinalQuiz(), 2200);
+    const id = window.setTimeout(() => askFinalQuiz(), 1870);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finalDue, quizAsk, frameUp, bonusOpen, bossAlert]);
@@ -656,7 +658,7 @@ export default function BattlePage() {
         setBossAlert(true);
         playSound('spCommonAttack');
       }
-    }, 1800);
+    }, 1530);
     return () => window.clearTimeout(id);
   }, [bossDue]);
 
@@ -688,7 +690,7 @@ export default function BattlePage() {
     const id = window.setTimeout(() => {
       setRecap((r) => (r ? { ...r, shown: r.shown + 1 } : r));
       playSound('next');
-    }, recap.shown === 0 ? 600 : 2200);
+    }, recap.shown === 0 ? 600 : 1870);
     return () => window.clearTimeout(id);
   }, [recap]);
 

@@ -87,7 +87,7 @@ export function rhythmTier(gauge: number): TimingTier {
 // 4초 동안 수액을 마구 누른다. 공격 필살기면 상대 HP 가 깎이고, 수비 필살기면 내 HP 가 찬다(보여주기).
 // 한 번 누르고 다음 누름까지 최소 55ms (두 손가락 비비기·폰이 두 번 세는 것 막기 → 초당 최대 18번).
 // 12/5 Jin "처음에 '수액을 먹으려면 막 눌러야해!!!!' 크게" → 읽을 시간 0.7 → 1.4초 (누르는 4초는 그대로라 밸런스 같음)
-export const SAP_READY_MS = 1400;
+export const SAP_READY_MS = 1200; // 12/12 송도 "시간 15% 줄여줘" 1.4 → 1.2초 (누르는 4초·밸런스 그대로)
 export const SAP_MS = 4000;
 export const SAP_MIN_GAP_MS = 55;
 /** 등급 기준 (누른 횟수) — 초등 저학년이 한 손가락으로 열심히 하면 굿, 두 손가락으로 빠르게 하면 퍼펙트 */

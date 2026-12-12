@@ -1,5 +1,5 @@
 /* ⚠️ 효과 글씨 애니메이션 시간은 `app/battle/page.tsx` 의 `BATTLE_PACE` 와 짝입니다.
-   2026-09-29 에 Jin 요청으로 둘 다 2배 느리게 했습니다
+   2026-09-29 에 Jin 요청으로 둘 다 2배 느리게 했습니다 → 12/12 송도 현장 "너무 길다" 로 둘 다 ×0.8 (BATTLE_PACE 1.6)
    ("글씨 효과가 너무 빨리 없어진다").
    한쪽만 바꾸면 글자가 사라진 뒤에 화면이 멈춰 있거나,
    글자가 떠 있는 채로 다음 장면이 겹칩니다. **반드시 같이 바꿀 것.** */
@@ -159,7 +159,7 @@ html {
   100% { transform: translate(-50%, -50%) scale(1.05) rotate(0deg); opacity: 0; }
 }
 .animate-impact-pop {
-  animation: impact-pop 1s ease-out both;
+  animation: impact-pop 0.8s ease-out both;
 }
 
 /* 베기 자국이 사선으로 스윽 지나감 */
@@ -179,7 +179,7 @@ html {
   100% { transform: translate(-50%, -52px) scale(1); opacity: 0; }
 }
 .animate-damage-float {
-  animation: damage-float 1.8s ease-out both;
+  animation: damage-float 1.44s ease-out both;
 }
 
 /* 필살기: 화면 전체가 하얗게 번쩍 */
@@ -202,7 +202,7 @@ html {
   100% { transform: scale(1.5); opacity: 0; letter-spacing: 0.2em; }
 }
 .animate-special-name {
-  animation: special-name 3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: special-name 2.4s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 /* 필살기 에너지 고리가 연달아 퍼져나감 */
@@ -321,7 +321,7 @@ html {
   }
 }
 .animate-judge-pop {
-  animation: judge-pop 2s ease-out both;
+  animation: judge-pop 1.6s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
