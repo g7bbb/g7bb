@@ -17,7 +17,7 @@ import SelphyCard from '@/app/card/selphy-card';
 import PhotoPostcard from './photo-postcard';
 import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
-import { eventFor } from '@/lib/event-config';
+import { eventFor, SEASON_FROM } from '@/lib/event-config';
 import { playSound, unlockAudio } from '@/lib/sfx';
 
 // ─────────────────────────────────────────────────────────────
@@ -102,9 +102,19 @@ function PosterDesk() {
       let found: ListRow[] = [];
 
       if (!q) {
-        const { data, error: e } = await supabase.from('insects').select(cols).order('created_at', { ascending: false }).limit(30);
-        if (e) throw e;
-        found = (data || []) as ListRow[];
+        // 🔁 12/12 송도 Jin "30개 넘으니 안 보여": 전엔 최근 30마리만 → **이번 행사(SEASON_FROM 부터) 곤충 전부**.
+        // 그림 없이 글자만이라 300마리여도 가볍다. supabase 는 한 번에 1000줄까지라 1000씩 끊어 받는다.
+        for (let from = 0; ; from += 1000) {
+          const { data, error: e } = await supabase
+            .from('insects')
+            .select(cols)
+            .gte('created_at', SEASON_FROM)
+            .order('created_at', { ascending: false })
+            .range(from, from + 999);
+          if (e) throw e;
+          found.push(...((data || []) as ListRow[]));
+          if (!data || data.length < 1000) break;
+        }
       } else if (ticket) {
         const { data: p } = await supabase.from('players').select('id').eq('ticket_code', ticket).maybeSingle();
         if (p) {
@@ -132,8 +142,11 @@ function PosterDesk() {
       const ids = Array.from(new Set(found.map((r) => r.player_id)));
       const map = new Map<string, Owner>();
       if (ids.length) {
-        const { data } = await supabase.from('players').select('id, display_name, ticket_code, survey').in('id', ids);
-        (data || []).forEach((p: any) => map.set(p.id, p));
+        // 아이가 많으면 주소가 너무 길어져서 100명씩 나눠 받는다.
+        for (let i = 0; i < ids.length; i += 100) {
+          const { data } = await supabase.from('players').select('id, display_name, ticket_code, survey').in('id', ids.slice(i, i + 100));
+          (data || []).forEach((p: any) => map.set(p.id, p));
+        }
       }
       setOwners(map);
       setRows(found);

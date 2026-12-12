@@ -71,6 +71,8 @@ export const TIERS: Record<TierKey, Tier> = {
     label: '3판',
     // 🧠 12/4 부산: 2판 뒤 중간보스·보너스 스테이지가 **늘** 나온다 (Jin 퀴즈 흐름). 인천 때는 15%.
     eventChance: 1,
+    // ⏩ 12/12 송도 Jin "1인당 시간 줄이기": 중간보스(배틀 한 판 ≈ 20초) 대신 **늘 보너스 스테이지**(상자 하나, 10초 안).
+    bonusAlways: true,
     card: 'normal',
     perks: ['3판 (1게임)', '앱에서 사용 불가능', '내 곤충 카드 제작'],
   },
