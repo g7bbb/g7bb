@@ -9,6 +9,7 @@
 // - 이기면 내 점수·경험치는 그대로 남는다 (첫 아이도 랭킹에 올라가야 하니까).
 //   대신 "1위를 쓰러뜨렸다"·곤충 도장 깨기 뱃지는 안 준다 (가짜 상대라서).
 import { Insect } from './types';
+import { CREATURE, IS_DINO } from './theme';
 
 export const BOT_PLAYER_ID = 'bot';
 
@@ -60,8 +61,8 @@ export const BOSS_PERKS = { hp: 1.06, def: 1.06, special: 1 };
 
 export function makeBoss(level: number): Insect {
   return {
-    ...bot(BOSS_ID, '👹 합체곤충 키메라', '사마귀', 'meteor', '/bots/boss.jpg'),
-    species_label: '합성 곤충 · 잠자리+사마귀+벌',
+    ...bot(BOSS_ID, `👹 합체${CREATURE} 키메라`, '사마귀', 'meteor', '/bots/boss.jpg'),
+    species_label: IS_DINO ? '합성 공룡 · 신비한 키메라' : '합성 곤충 · 잠자리+사마귀+벌',
     level: Math.max(1, level),
   };
 }

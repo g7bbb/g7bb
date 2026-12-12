@@ -1,3 +1,4 @@
+import { CREATURE } from './theme';
 // 🎁 보너스 스테이지 (2026-10-03 행사 중 Jin: "중간보스 중에 보너스 스테이지도 40% 확률로.
 //    레벨 1업, HP 30 획득, 수비력 20 획득 이렇게 3개")
 //
@@ -20,9 +21,9 @@ export const EVENT_AFTER_ROUND = 2;
 export type BonusKey = 'level' | 'hp' | 'def';
 
 export const BONUS_REWARDS: { key: BonusKey; emoji: string; title: string; desc: string; amount: number; color: string }[] = [
-  { key: 'level', emoji: '🆙', title: '레벨 1 업!', desc: '내 곤충 레벨이 바로 하나 올랐어!', amount: 1, color: '#fbbf24' },
-  { key: 'hp', emoji: '💚', title: 'HP +30', desc: '내 곤충 HP가 영원히 30 늘었어!', amount: 30, color: '#4ade80' },
-  { key: 'def', emoji: '🛡️', title: '수비력 +20', desc: '내 곤충 수비력이 영원히 20 늘었어!', amount: 20, color: '#60a5fa' },
+  { key: 'level', emoji: '🆙', title: '레벨 1 업!', desc: `내 ${CREATURE} 레벨이 바로 하나 올랐어!`, amount: 1, color: '#fbbf24' },
+  { key: 'hp', emoji: '💚', title: 'HP +30', desc: `내 ${CREATURE} HP가 영원히 30 늘었어!`, amount: 30, color: '#4ade80' },
+  { key: 'def', emoji: '🛡️', title: '수비력 +20', desc: `내 ${CREATURE} 수비력이 영원히 20 늘었어!`, amount: 20, color: '#60a5fa' },
 ];
 
 /**

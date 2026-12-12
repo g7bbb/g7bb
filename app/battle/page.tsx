@@ -50,6 +50,7 @@ import { QUIZ_EASY, QUIZ_HARD, pickQuiz, type QuizQuestion } from '@/lib/quiz/in
 import { needStartQuiz, quizScoreMultiplier, QUIZ_SCORE_BONUS, readQuizLog, saveQuizAnswer, seenQuizIds, type QuizLogEntry, type QuizStage } from '@/lib/quiz/record';
 import { RhythmGame, SapGame } from './chance-games';
 import { isDinoSpecies } from '@/lib/species';
+import { CREATURE } from '@/lib/theme';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -368,12 +369,14 @@ export default function BattlePage() {
   // 🎯 연습 게임에서 만난 상대 → 공격 패턴을 읽어서 내 점수 × PRACTICE_EDGE (10/4 Jin)
   const [patternRead, setPatternRead] = useState(false);
   const patternReadRef = useRef(false);
-  // 🎯 "어! 같이 연습했던 곤충이야!!" 알림 (10/4 Jin) — 배틀 시작 때 잠깐 크게
+  // 🎯 "어! 같이 연습했던 {C}이야!!" 알림 (10/4 Jin) — 배틀 시작 때 잠깐 크게
   const [practiceToast, setPracticeToast] = useState(false);
   // 준비 화면에서 "내 기술"을 미리 보여줄 때 쓰는 기본기.
   const myMove = myInsect ? baseMoveFor(myInsect.species) : null;
   // 🥚 12/11 Jin: 공룡이면 🍯 수액 연타 대신 공룡 알 깨우기 (등급·숫자는 같고 그림만 다름)
   const eggGame = isDinoSpecies(myInsect?.species);
+  // 🦖 12/12 Jin "공룡 모드에선 배틀 화면 글자도 다 공룡으로" — 내 종류가 공룡이면 '공룡', 아니면 '곤충'
+  const C = myInsect ? (eggGame ? '공룡' : '곤충') : CREATURE;
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -877,7 +880,7 @@ export default function BattlePage() {
         .eq('id', summary.id)
         .maybeSingle();
       if (fetchError) throw fetchError;
-      if (!data) throw new Error('상대 곤충을 못 찾았어. 화면을 새로고침해줘!');
+      if (!data) throw new Error(`상대 ${C}을 못 찾았어. 화면을 새로고침해줘!`);
 
       const foe = data as Insect;
       // 상대 아이의 뱃지 개수 (버프). 그 아이가 마지막으로 센 값을 쓴다. 없으면 0.
@@ -966,9 +969,9 @@ export default function BattlePage() {
         : special === 'golden'
           ? '🚀 황금 우주인 보스 등장!! · 경험치 1.5배'
           : top3
-            ? `🏆 랭킹 ${target!.rank}위${veteran ? ' 💪 고수' : ''} 곤충이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
+            ? `🏆 랭킹 ${target!.rank}위${veteran ? ' 💪 고수' : ''} ${C}이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
             : veteran
-              ? `💪 게임을 많이 한 고수 곤충이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
+              ? `💪 게임을 많이 한 고수 ${C}이라 더 강해! (이기면 ${target!.rank}위 자리를 차지해)`
               : ranker
                 ? `🏆 이기면 ${target!.rank}위 자리를 차지해!`
                 : ''
@@ -1556,7 +1559,7 @@ export default function BattlePage() {
     startBattle({
       id: BOSS_ID,
       player_id: 'bot',
-      nickname: '👹 합체곤충 키메라',
+      nickname: `👹 합체${C} 키메라`,
       species: '사마귀',
       level: myInsect.level,
       stats: {} as CoreStats,
@@ -1594,12 +1597,12 @@ export default function BattlePage() {
   if (!myInsect) {
     return (
       <main className="max-w-md mx-auto min-h-screen flex flex-col items-center justify-center gap-4 px-6">
-        <p>아직 만든 곤충이 없어.</p>
+        <p>아직 만든 {C}이 없어.</p>
         <button
           onClick={() => router.push('/upload')}
           className="bg-emerald-500 text-slate-900 font-bold py-3 px-6 rounded-2xl"
         >
-          📸 곤충 만들러 가기
+          📸 {C} 만들러 가기
         </button>
       </main>
     );
@@ -1638,7 +1641,7 @@ export default function BattlePage() {
                 />
               </div>
               <p className="mt-1 text-sm font-bold text-white animate-special-name">
-                {specialFx.side === 'A' ? '내 곤충의 필살기!' : '상대의 필살기!'}
+                {specialFx.side === 'A' ? `내 ${C}의 필살기!` : '상대의 필살기!'}
               </p>
               {specialFx.caption && (
                 <p className="mt-3 px-4 text-center text-2xl font-black text-amber-200 break-keep animate-special-name drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
@@ -1648,7 +1651,7 @@ export default function BattlePage() {
               {/* 회피 — 맞는 쪽의 회피력으로 필살기를 통째로 피했을 때 */}
               {specialFx.dodged && (
                 <p className="mt-4 px-4 text-center text-3xl font-black text-blue-600 break-keep animate-special-name fx-ink-strong">
-                  💨 {specialFx.side === 'A' ? '상대가' : '내 곤충이'} 피했다!
+                  💨 {specialFx.side === 'A' ? '상대가' : `내 ${C}이`} 피했다!
                 </p>
               )}
             </div>
@@ -1711,7 +1714,7 @@ export default function BattlePage() {
         <Fighter
           insect={myInsect}
           visit={visits.get(myInsect.id) ?? 1}
-          label="내 곤충"
+          label={`내 ${C}`}
           side="A"
           attacking={attackSide === 'A'}
           hit={hitSide === 'A'}
@@ -1758,7 +1761,7 @@ export default function BattlePage() {
         <Fighter
           insect={opponent}
           visit={visits.get(opponent.id) ?? 1}
-          label="상대 곤충"
+          label={`상대 ${C}`}
           side="B"
           attacking={attackSide === 'B'}
           hit={hitSide === 'B'}
@@ -1923,9 +1926,9 @@ export default function BattlePage() {
             )}
             <p className="text-lg font-bold">
               {battle.winner === 'A'
-                ? '🎉 내 곤충 생존 성공!'
+                ? `🎉 내 ${C} 생존 성공!`
                 : battle.winner === 'B'
-                  ? '💀 내 곤충이 버티지 못했어…'
+                  ? `💀 내 ${C}이 버티지 못했어…`
                   : '🤝 무승부'}
             </p>
             {/* ⚔️ 연습이 끝났는데 랭킹 도전이 남았으면 반짝이는 큰 버튼 (10/3 밤 Jin: "본게임으로 가는 버튼을 찾기 힘들어") */}
@@ -2119,7 +2122,7 @@ export default function BattlePage() {
                 className="boss-alert w-full max-w-sm rounded-3xl border-4 border-pink-300 bg-slate-950/95 px-5 py-4 text-center shadow-[0_0_40px_rgba(244,114,182,0.6)]"
                 style={{ wordBreak: 'keep-all' }}
               >
-                <p className="text-2xl font-black text-pink-300">어! 같이 연습했던 곤충이야!!</p>
+                <p className="text-2xl font-black text-pink-300">어! 같이 연습했던 {C}이야!!</p>
                 <p className="mt-1 text-xl font-black text-white">잘 싸울 수 있어! 💪</p>
                 <p className="mt-1 text-sm font-bold text-pink-200">🎯 공격 패턴을 읽었어 → 승리 확률 +10%</p>
               </div>
@@ -2132,7 +2135,7 @@ export default function BattlePage() {
           <FrameUpPopup
             tier={frameUp.tier}
             level={frameUp.level}
-            name={myInsect.nickname || '내 곤충'}
+            name={myInsect.nickname || `내 ${C}`}
             image={insectImageSrc(myInsect)}
             onClose={() => setFrameUp(null)}
           />
@@ -2150,7 +2153,7 @@ export default function BattlePage() {
                 <p className="text-xl font-black" style={{ wordBreak: 'keep-all' }}>중간보스가 나타났다!!</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/bots/boss.jpg" alt="중간보스" className="w-full max-h-[36vh] aspect-square object-cover rounded-2xl border-2 border-rose-400" />
-                <p className="text-lg font-black text-rose-300">👹 합체곤충 키메라 · LV.{myInsect.level}</p>
+                <p className="text-lg font-black text-rose-300">👹 합체{C} 키메라 · LV.{myInsect.level}</p>
                 <p className="text-sm text-slate-300" style={{ wordBreak: 'keep-all' }}>
                   {/* 11/20 인천: 4줄 → 2줄 */}
                   조금 더 센 보스야! 판 수는 안 줄고, 이기든 지든 경험치를 받아!
@@ -2245,7 +2248,7 @@ export default function BattlePage() {
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-lg font-black truncate">
             {/* 10/2 Jin: "내 곤충" 대신 곤충 이름 (안 지었으면 아이 닉네임이 곤충 이름으로 저장돼 있다) */}
-            {myInsect.nickname || player?.display_name || '내 곤충'}{' '}
+            {myInsect.nickname || player?.display_name || `내 ${C}`}{' '}
             <span className="text-emerald-300">Lv.{myInsect.level}</span>
           </span>
           <span className="shrink-0 text-xs text-slate-400">배틀 {myInsect.battle_count}회</span>
@@ -2319,7 +2322,7 @@ export default function BattlePage() {
           <p className="text-sm text-slate-400">순위 불러오는 중...</p>
         ) : ladderTargets.length === 0 ? (
           <p className="text-sm text-slate-400">
-            아직 상대할 다른 곤충이 없어. 친구가 곤충을 만들면 도전할 수 있어!
+            아직 상대할 다른 {C}이 없어. 친구가 {C}을 만들면 도전할 수 있어!
           </p>
         ) : (
           <>
@@ -2341,7 +2344,7 @@ export default function BattlePage() {
             </ol>
             {ladderTargets.some((o) => o.bot) && (
               <p className="text-xs text-sky-300" style={{ wordBreak: 'keep-all' }}>
-                🤖 = 연습 곤충이야. 아직 친구 곤충이 적어서 대신 나왔어!
+                🤖 = 연습 {C}이야. 아직 친구 {C}이 적어서 대신 나왔어!
               </p>
             )}
 
@@ -2414,7 +2417,7 @@ export default function BattlePage() {
         ) : filtered.length === 0 ? (
           <p className="text-center text-slate-400 py-6 text-sm">
             {opponents.length === 0
-              ? '아직 상대할 다른 곤충이 없어. 친구가 곤충을 만들면 여기에 나타나!'
+              ? `아직 상대할 다른 ${C}이 없어. 친구가 ${C}을 만들면 여기에 나타나!`
               : '그 이름을 가진 친구를 못 찾았어.'}
           </p>
         ) : (
@@ -2438,7 +2441,7 @@ export default function BattlePage() {
                       <span className="flex-1 min-w-0">
                         <span className="block font-bold truncate">{o.nickname}</span>
                         <span className="block text-xs text-slate-400 truncate">
-                          Lv.{o.level} · {o.species || '곤충'} · {move.emoji}
+                          Lv.{o.level} · {o.species || C} · {move.emoji}
                           {move.name}
                         </span>
                       </span>
@@ -2880,7 +2883,7 @@ function GameEndLinks({ onGo }: { onGo: (path: string) => void }) {
         style={{ wordBreak: 'keep-all' }}
       >
         💡 승리 팁 보기
-        <span className="block text-sm font-bold">지금 1~5위는 어떤 곤충? 어떻게 이겨?</span>
+        <span className="block text-sm font-bold">지금 1~5위는 어떤 {CREATURE}? 어떻게 이겨?</span>
       </button>
       <div className="grid grid-cols-3 gap-2">
         <button onClick={() => onGo('/card')} className="bg-slate-700 font-bold py-3 rounded-xl">

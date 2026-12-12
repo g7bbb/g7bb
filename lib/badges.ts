@@ -18,6 +18,7 @@
 
 import { findSpecies } from './species';
 import { CURRENT_EVENT, EventInfo } from './event-config';
+import { CREATURE } from './theme';
 
 /** N번째 손님 뱃지를 주는 순서들 */
 export const VISITOR_MARKS = [1, 10, 100, 200, 300, 400, 500];
@@ -42,11 +43,11 @@ export const BADGES: BadgeDef[] = [
   // 🏙️ 11/20 인천: 행사 뱃지는 아이가 **처음 곤충을 만든 행사**를 따른다 (대전 아이는 대전, 인천 아이는 인천).
   //    key 는 옛 기록 때문에 'daejeon' 그대로. 화면 이름은 BadgeFacts.event 로 바꿔 보여준다 (app/badges/page.tsx).
   { key: 'daejeon', emoji: '🎡', name: `${CURRENT_EVENT.short} G7BB 배틀`, how: `${CURRENT_EVENT.name}에 참가하기`, special: 'daejeon' },
-  { key: 'firstInsect', emoji: '🐣', name: '첫 곤충 탄생', how: '내 곤충을 처음 만들기' },
+  { key: 'firstInsect', emoji: '🐣', name: `첫 ${CREATURE} 탄생`, how: `내 ${CREATURE}을 처음 만들기` },
   { key: 'play1', emoji: '🎮', name: '첫 게임', how: '게임에 처음 참여하기' },
   { key: 'revisit', emoji: '🔁', name: '또 왔다!', how: 'QR 로 다시 와서 게임하기' },
-  { key: 'play3', emoji: '🌟', name: '단골 곤충러', how: '게임 3번 참여하기' },
-  { key: 'play5', emoji: '🏵️', name: '곤충 마스터', how: '게임 5번 참여하기' },
+  { key: 'play3', emoji: '🌟', name: `단골 ${CREATURE}러`, how: '게임 3번 참여하기' },
+  { key: 'play5', emoji: '🏵️', name: `${CREATURE} 마스터`, how: '게임 5번 참여하기' },
   { key: 'firstBattle', emoji: '⚔️', name: '첫 배틀', how: '배틀 한 번 해보기' },
   { key: 'firstWin', emoji: '🎉', name: '첫 승리', how: '배틀에서 처음 이기기' },
   { key: 'win5', emoji: '🔥', name: '5승 달성', how: '배틀에서 5번 이기기' },
@@ -54,24 +55,24 @@ export const BADGES: BadgeDef[] = [
   { key: 'rank3', emoji: '🥉', name: '3위 달성', how: '전체 랭킹 3위 안에 들기' },
   { key: 'rank2', emoji: '🥈', name: '2위 달성', how: '전체 랭킹 2위 안에 들기' },
   { key: 'rank1', emoji: '🥇', name: '1위 달성', how: '전체 랭킹 1위 하기' },
-  { key: 'beatTop1', emoji: '👑', name: '왕을 쓰러뜨려라', how: '랭킹 도전에서 1위 곤충 이기기' },
+  { key: 'beatTop1', emoji: '👑', name: '왕을 쓰러뜨려라', how: `랭킹 도전에서 1위 ${CREATURE} 이기기` },
   { key: 'ladderClear', emoji: '🏔️', name: '정상 정복', how: '랭킹 도전 3위→2위→1위 전부 이기기' },
   { key: 'perfect', emoji: '✨', name: '퍼펙트!', how: '필살기 타이밍을 퍼펙트로 맞추기' },
   { key: 'dodge', emoji: '💨', name: '쏙 피했다', how: '상대 필살기를 회피하기' },
   { key: 'critWin', emoji: '⚡', name: '크리티컬 승리', how: '크리티컬이 터진 배틀에서 이기기' },
   { key: 'matchupWin', emoji: '🧭', name: '상성 박사', how: '상성이 유리한 상대를 이기기' },
-  { key: 'giantSlayer', emoji: '🗡️', name: '거인 사냥꾼', how: '나보다 레벨 높은 곤충 이기기' },
+  { key: 'giantSlayer', emoji: '🗡️', name: '거인 사냥꾼', how: `나보다 레벨 높은 ${CREATURE} 이기기` },
   { key: 'practice', emoji: '🎯', name: '연습벌레', how: '랭커와 연습 게임 해보기' },
-  { key: 'levelUp', emoji: '🆙', name: '레벨업!', how: '다시 와서 곤충 키우기' },
-  { key: 'level3', emoji: '🌀', name: '두 번째 필살기', how: '곤충 레벨 3 되기' },
-  { key: 'level5', emoji: '🌈', name: '레벨 5', how: '곤충 레벨 5 되기' },
-  { key: 'collector2', emoji: '🎨', name: '곤충 수집가', how: '곤충 2마리 만들기' },
-  { key: 'collector3', emoji: '🖼️', name: '곤충 박사', how: '곤충 3마리 만들기' },
+  { key: 'levelUp', emoji: '🆙', name: '레벨업!', how: `다시 와서 ${CREATURE} 키우기` },
+  { key: 'level3', emoji: '🌀', name: '두 번째 필살기', how: `${CREATURE} 레벨 3 되기` },
+  { key: 'level5', emoji: '🌈', name: '레벨 5', how: `${CREATURE} 레벨 5 되기` },
+  { key: 'collector2', emoji: '🎨', name: `${CREATURE} 수집가`, how: `${CREATURE} 2마리 만들기` },
+  { key: 'collector3', emoji: '🖼️', name: `${CREATURE} 박사`, how: `${CREATURE} 3마리 만들기` },
   { key: 'evolved', emoji: '🧬', name: '상상 진화', how: '특별 진화(턱·날개·다리·더듬이·발톱 더 그리기) 하기', retired: true },
-  { key: 'mySpecies', emoji: '🔍', name: '나만의 곤충', how: '목록에 없는 곤충을 직접 적어서 만들기' },
+  { key: 'mySpecies', emoji: '🔍', name: `나만의 ${CREATURE}`, how: `목록에 없는 ${CREATURE}을 직접 적어서 만들기` },
   { key: 'heart1', emoji: '💖', name: '첫 하트', how: '친구에게 하트 받기' },
-  { key: 'heart10', emoji: '💘', name: '인기 곤충', how: '하트 10개 받기' },
-  { key: 'beauty', emoji: '🎨', name: '시즌1 미술인', how: '곤충 사생대회 1~3등' },
+  { key: 'heart10', emoji: '💘', name: `인기 ${CREATURE}`, how: '하트 10개 받기' },
+  { key: 'beauty', emoji: '🎨', name: '시즌1 미술인', how: `${CREATURE} 사생대회 1~3등` },
   // 곤충 도장 깨기 (2026-10-01 Jin: "자기 곤충으로 각 곤충을 이겼을 때도 업적") — 랭킹 도전·연습 모두
   { key: 'beat_rhino', emoji: '🦏', name: '장수풍뎅이 격파', how: '장수풍뎅이를 배틀에서 이기기' },
   { key: 'beat_stag', emoji: '🦌', name: '사슴벌레 격파', how: '사슴벌레를 배틀에서 이기기' },
@@ -88,7 +89,7 @@ export const BADGES: BadgeDef[] = [
     key: `visitor${n}`,
     emoji: n === 1 ? '🥇' : n === 10 ? '🔟' : n === 100 ? '💯' : '🎊',
     name: `${n}번째 손님`,
-    how: `행사에서 ${n}번째로 곤충을 만든 친구 (개수에는 안 세)`,
+    how: `행사에서 ${n}번째로 ${CREATURE}을 만든 친구 (개수에는 안 세)`,
     lucky: true,
   })),
 ];
@@ -117,12 +118,12 @@ export interface BadgeMilestone {
 }
 
 export const BADGE_MILESTONES: BadgeMilestone[] = [
-  { count: 10, emoji: '💚', title: 'HP +10%', kind: 'buff', text: '내 곤충의 HP가 올라가!' },
+  { count: 10, emoji: '💚', title: 'HP +10%', kind: 'buff', text: `내 ${CREATURE}의 HP가 올라가!` },
   // 🔁 10/2 Jin: 대전 뱃지 실물 선물은 10개 → **15개**. (1만원 1게임은 아래 한도 때문에 10개를 못 넘는다)
   // 🔁 11/20 인천 Jin: 인천에서도 실물 뱃지를 준다 → 이름만 이번 행사로
   { count: 15, emoji: '🎁', title: `${CURRENT_EVENT.short} 뱃지 선물`, kind: 'gift', text: `진짜 ${CURRENT_EVENT.short} 뱃지를 부스에서 받을 수 있어!` },
-  { count: 15, emoji: '🛡️', title: '수비력 +15%', kind: 'buff', text: '내 곤충의 수비력이 올라가!' },
-  { count: 20, emoji: '⚡', title: '필살기 공격 +10%', kind: 'buff', text: '내 곤충의 필살기가 더 세져!' },
+  { count: 15, emoji: '🛡️', title: '수비력 +15%', kind: 'buff', text: `내 ${CREATURE}의 수비력이 올라가!` },
+  { count: 20, emoji: '⚡', title: '필살기 공격 +10%', kind: 'buff', text: `내 ${CREATURE}의 필살기가 더 세져!` },
   { count: COUNTED_TOTAL, emoji: '👑', title: '뱃지 올클리어 선물', kind: 'gift', text: '이번 행사 뱃지를 전부 모으면 특별한 선물이 있어!' },
 ];
 

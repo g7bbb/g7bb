@@ -1,3 +1,4 @@
+import { CREATURE } from './theme';
 // 아이에게 보여주고 출력해 줄 **곤충 카드**의 등급 규칙입니다.
 //
 // Jin 요청 (2026-09-29):
@@ -28,7 +29,7 @@ export interface CardTierStyle {
 export const CARD_TIERS: Record<CardTier, CardTierStyle> = {
   basic: {
     key: 'basic',
-    label: '첫 번째 곤충',
+    label: `첫 번째 ${CREATURE}`,
     // 1회차는 일부러 수수하게 둡니다. 2회차 은색이 "달라졌다"고 느껴져야 하기 때문입니다.
     frame: 'linear-gradient(145deg, #3f4a63, #222b3f 45%, #4a5570)',
     ink: '#cbd5e1',

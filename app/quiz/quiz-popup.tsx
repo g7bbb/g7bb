@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import type { QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry, QuizStage } from '@/lib/quiz/record';
 import { playSound, unlockAudio } from '@/lib/sfx';
+import { CREATURE } from '@/lib/theme';
 
 /** ⏳ 한 문제 제한시간 (12/4 Jin: "5분이라 거의 상관없지만 시간이 흐르는 게 보이면 조금 더 긴장") — 숫자는 안 보여주고 줄어드는 바만 */
 export const QUIZ_TIME_MS = 5 * 60_000;
@@ -115,12 +116,12 @@ export default function QuizPopup({
         // 📣 맨 처음 퀴즈 전 안내 (12/4 Jin)
         <div className="max-w-md mx-auto min-h-full px-6 py-8 flex flex-col justify-center items-center gap-5 text-center">
           <p className="text-7xl">🎓</p>
-          <h2 className="text-[1.75rem] leading-tight font-black text-yellow-200 drop-shadow">이제 곤충 퀴즈가 나와!</h2>
+          <h2 className="text-[1.75rem] leading-tight font-black text-yellow-200 drop-shadow">이제 {CREATURE} 퀴즈가 나와!</h2>
           <div className="w-full rounded-3xl border-2 border-yellow-200 bg-black/25 px-5 py-5 animate-pop">
             <p className="text-2xl font-black text-white">퀴즈를 맞추면</p>
             <p className="mt-1 text-[2rem] leading-tight font-black text-amber-300">🆙 레벨이 1씩 올라!</p>
             <p className="mt-1 text-xl font-black text-sky-200">🏆 랭킹 점수도 더 받아!</p>
-            <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 곤충들을 밀어내고</p>
+            <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 {CREATURE}들을 밀어내고</p>
             <p className="text-xl font-black text-orange-300">🏆 높은 순위를 차지할 수 있어!!!</p>
           </div>
           <div className="w-full rounded-2xl bg-black/25 px-5 py-4">
@@ -212,7 +213,7 @@ export default function QuizPopup({
                 </p>
               )}
               {right && (
-                <p className="mt-1 text-base font-bold text-orange-200">레벨이 높아야 다른 곤충들을 밀어내고 높은 순위를 차지할 수 있어!!! 🏆</p>
+                <p className="mt-1 text-base font-bold text-orange-200">레벨이 높아야 다른 {CREATURE}들을 밀어내고 높은 순위를 차지할 수 있어!!! 🏆</p>
               )}
               {!right && question.wrongNote?.[picked!] && <p className="mt-2 text-white">{question.wrongNote[picked!]}</p>}
               <p className="mt-2 text-white">{question.explain}</p>
