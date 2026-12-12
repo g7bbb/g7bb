@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Player } from '@/lib/types';
 import { normalizeTicket, displayTicket } from '@/lib/ticket';
-import { TIERS, SELL_ORDER, TierKey, gamesLabel, tierForPlayer } from '@/lib/tiers';
+import { TIERS, SELL_ORDER, STAFF_ORDER, TierKey, gamesLabel, tierForPlayer } from '@/lib/tiers';
 import { grantExtraGame, isPending, playStatus, setTierForTicket, waiveCooldown } from '@/lib/game-state';
 
 // ─────────────────────────────────────────────────────────────
@@ -173,6 +173,7 @@ function TierDesk() {
       <h1 className="text-xl font-bold text-center">💰 참가권 올려주기 (직원용)</h1>
       <p className="text-xs text-slate-400 text-center">
         종이는 모두 {TIERS.A.price}({gamesLabel(TIERS.A)})으로 시작해요. {TIERS[SELL_ORDER[1]].price} 낸 아이만 번호를 치고 금액을 눌러 주세요.
+        <br />🏠 <b>집에서 하기</b> = 카톡 채널로 결제를 확인한 아이 → {gamesLabel(TIERS.H)}
       </p>
 
       <form onSubmit={lookup} className="flex gap-2">
@@ -202,7 +203,8 @@ function TierDesk() {
               {status && ` · 게임 ${status.used}/${Number.isFinite(status.tier.games) ? status.tier.games : '∞'} 사용`}
               {status && (status.state.extraGames ?? 0) > 0 && ` (+서비스 ${status.state.extraGames})`}
               {status && Number.isFinite(status.left) && ` · 남은 게임 ${status.left}`}
-              {status?.expired && ' · 하루권 끝남'}
+              {status?.expired && (status.tier.perHour ? ' · 행사 끝나서 마감' : ' · 하루권 끝남')}
+              {status?.tier.perHour && ` · 최근 1시간 ${status.hourUsed ?? 0}/${status.tier.perHour}게임`}
             </p>
             {/* ⏩ 30분 대기 풀기 (10/2 Jin) — 아이 폰 화면의 "선생님 확인" 과 같은 일 */}
             {player && status && status.left > 0 && status.cooldownMs > 0 && (
@@ -217,13 +219,13 @@ function TierDesk() {
                 }}
                 className="mt-2 w-full bg-sky-500 text-slate-900 font-bold py-2.5 rounded-xl"
               >
-                ⏩ 30분 대기 풀기 (남은 {Math.ceil(status.cooldownMs / 60000)}분)
+                ⏩ {status.tier.perHour ? '' : '30분 '}대기 풀기 (남은 {Math.ceil(status.cooldownMs / 60000)}분)
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            {SELL_ORDER.map((key) => {
+            {STAFF_ORDER.map((key) => {
               const tier = TIERS[key];
               const active = current.key === key;
               // 이미 게임을 한 아이면 1만원 버튼 = "1게임 더" (서비스·추가 결제). 금액은 안 바뀐다.
@@ -246,7 +248,7 @@ function TierDesk() {
                   key={key}
                   onClick={() => apply(key)}
                   disabled={!!saving}
-                  className={`rounded-xl py-3 px-2 font-bold border-2 disabled:opacity-60 ${
+                  className={`rounded-xl py-3 px-2 font-bold border-2 disabled:opacity-60 ${key === 'H' ? 'col-span-2' : ''} ${
                     active ? 'bg-amber-400 text-slate-900 border-amber-300' : 'bg-slate-900 border-slate-700'
                   }`}
                 >

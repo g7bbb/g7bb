@@ -14,7 +14,7 @@
 // 금액·횟수·혜택을 바꾸려면 이 파일만 고치면 된다.
 // ─────────────────────────────────────────────────────────────
 
-export type TierKey = 'A' | 'B' | 'C' | 'D';
+export type TierKey = 'A' | 'B' | 'C' | 'D' | 'H';
 
 /** 카드 바탕 꾸밈 — 5만원은 금장식, 10만원은 홀로그램 다이아 (첫 카드부터) */
 export type TierCardStyle = 'normal' | 'gold' | 'diamond';
@@ -47,6 +47,11 @@ export interface Tier {
   continuous?: boolean;
   /** 🎁 매 게임 보너스 스테이지(보물상자)가 무조건 — 중간보스 대신 (11/20 Jin: 10만원 "매회 보너스게임") */
   bonusAlways?: boolean;
+  /**
+   * 🏠 집에서 하기 (12/12 송도 Jin): 게임 수 제한 대신 **최근 1시간 안에 시작한 게임이 이 수까지**.
+   * 다 쓰면 그 1시간이 지날 때까지 기다림(`playStatus`). 행사가 끝나면(`EVENT_END`) 더 못 함.
+   */
+  perHour?: number;
 }
 
 // 🔁 2026-10-02 밤 Jin (카톡 채널 안내 글과 맞춤): 3만원 2 → **3게임**, 5만원 2일간 5 → **첫날 하루 6게임**.
@@ -57,7 +62,7 @@ export interface Tier {
 //    1.5만원(A) = 1게임(3판) + 보너스 게임(가끔, 15%) · 데이터 보존 안 됨
 //    2만원(B)   = 9판(= 3게임) + 레벨업 보너스 게임 1회 무조건 + 매 게임 중간보스/보너스 하나는 무조건 · 앱에서 캐릭터 보존
 //    5만·10만원 혜택 그대로 (이벤트는 2만원처럼 무조건 — 2만원보다 덜 주면 안 되니까).
-export const TIERS: Record<TierKey, Tier> = {
+export const TIERS = {
   // 🔁 2026-11-20 인천 Jin: 5천원 3판 · 1만원 하루 9판 · 10만원 무제한(매회 보너스). 5만원은 안 판다(옛 C 아이 표시용으로만 남김).
   // 🔁 2026-11-21 인천 행사 당일 Jin: 1만원 3게임(9판) → **5게임(15판)**. 이미 1만원으로 올려준 아이도 바로 5게임이 된다(금액만 저장하고 게임 수는 여기서 읽음).
   // 🔁 2026-12-04 부산 Jin: **1만원이 기본 = 1게임(3판)** · **5만원 = 무제한 + 매번 보너스게임**. 이 둘만 판다(SELL_ORDER).
@@ -132,11 +137,33 @@ export const TIERS: Record<TierKey, Tier> = {
       '전국 곤충채집 5회 체험권',
     ],
   },
+} as Record<TierKey, Tier>;
+
+// 🏠 집에서 하기 (12/12 송도 Jin "집에서 접속하는 사람 — 결제 확인되면 1시간에 2번, 행사 끝날 때까지").
+// 카톡 채널로 결제를 확인한 직원이 `/admin/tier` 에서 이 번호를 🏠 로 올려준다. 종이 글자로는 안 생김(TIER_ORDER 밖).
+// 한 게임(3판·속도·퀴즈·2판 뒤 이벤트)은 1만원(A) 과 똑같다 — 이벤트 칸은 A 와 같은 값으로 맞출 것.
+TIERS.H = {
+  key: 'H',
+  price: '집에서',
+  name: '집에서 하기',
+  emoji: '🏠',
+  games: Infinity,
+  perHour: 2,
+  label: '1시간에 2게임 · 행사 끝날 때까지',
+  eventChance: TIERS.A.eventChance,
+  levelUpOnce: TIERS.A.levelUpOnce,
+  bonusAlways: TIERS.A.bonusAlways,
+  // 1시간 안 두 게임은 기다림 없이 연달아 (3판 끝 → "다음 게임 바로!")
+  continuous: true,
+  card: 'normal',
+  perks: ['1시간에 2게임 (6판)', '행사가 끝날 때까지 계속', '게임 속도·보너스는 행사장과 똑같이'],
 };
 
 export const TIER_ORDER: TierKey[] = ['A', 'B', 'C', 'D'];
 /** 지금 파는 참가권 (직원 화면·안내·인쇄 버튼) — 11/20 인천부터 5만원(C)은 안 판다. 옛 C 아이는 표시만 그대로. */
 export const SELL_ORDER: TierKey[] = ['A', 'C']; // 12/4 부산: 1만원 · 5만원
+/** 직원 화면(`/admin/tier`) 버튼 — 파는 참가권 + 🏠 집에서 하기 (종이·안내 화면엔 안 나옴) */
+export const STAFF_ORDER: TierKey[] = [...SELL_ORDER, 'H'];
 
 /**
  * 종이 번호 → 등급. 번호 앞 글자로 정한다.
@@ -145,7 +172,8 @@ export const SELL_ORDER: TierKey[] = ['A', 'C']; // 12/4 부산: 1만원 · 5만
  */
 export function tierForTicket(ticket: string | null | undefined): Tier {
   const letter = (ticket ?? '').trim().toUpperCase().charAt(0) as TierKey;
-  return TIERS[letter] ?? TIERS.A;
+  // 종이 글자는 A~D 만 (🏠 H 는 직원이 올려줄 때만)
+  return TIER_ORDER.includes(letter) ? TIERS[letter] : TIERS.A;
 }
 
 /** `/print` 에서 이 등급 종이를 뽑기 시작할 위치. `ticketAt` 은 999장마다 글자가 바뀐다. */

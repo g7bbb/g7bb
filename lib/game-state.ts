@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient';
 import { Player } from './types';
 import { ROUNDS_PER_GAME, Tier, TierKey, TIERS, tierForPlayer } from './tiers';
 import { isTestTicket, normalizeTicket } from './ticket';
+import { EVENT_END } from './event-config';
 
 // ─────────────────────────────────────────────────────────────
 // 참여 횟수 · 30분 대기 · 뱃지 기록 (2026-10-01 Jin 확정)
@@ -19,6 +20,7 @@ import { isTestTicket, normalizeTicket } from './ticket';
 // ─────────────────────────────────────────────────────────────
 
 export const COOLDOWN_MS = 30 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 export interface PlaySession {
   /** 이 게임을 시작한 시각 (ISO) — 30분 대기는 여기서부터 잰다 */
@@ -158,6 +160,8 @@ export interface PlayStatus {
   ladderPending: boolean;
   /** 이미 시작했지만 연습 게임을 아직 안 한 게임이 있는지 */
   practicePending: boolean;
+  /** 🏠 1시간 제한 참가권(`Tier.perHour`)일 때 최근 1시간 안에 시작한 게임 수 */
+  hourUsed?: number;
   /** 지금 랭킹 도전을 할 수 있는지 */
   canLadder: boolean;
   /** 지금 연습 게임을 할 수 있는지 */
@@ -173,7 +177,11 @@ export function playStatus(player: Player, now = Date.now()): PlayStatus {
   const test = isTestTicket(player.ticket_code);
   // 5만원은 첫 게임을 한 **그날만** (한국 날짜). 날짜가 바뀌면 남은 게임이 있어도 끝 (10/2 Jin)
   const first = state.sessions[0];
-  const expired = !test && !!tier.oneDay && !!first && kstDay(Date.parse(first.at)) !== kstDay(now);
+  // 🏠 집에서 하기(perHour)는 행사가 끝나면(EVENT_END) 마감 (12/12 Jin "행사가 마무리될 때까지")
+  const expired =
+    !test &&
+    ((!!tier.oneDay && !!first && kstDay(Date.parse(first.at)) !== kstDay(now)) ||
+      (!!tier.perHour && now >= Date.parse(EVENT_END)));
   // ➕ 직원이 서비스로 더 준 게임 (`grantExtraGame`) — 하루권이 끝났어도 이건 쓸 수 있다
   const extra = state.extraGames ?? 0;
   const allowance = (expired ? Math.min(used, tier.games) : tier.games) + extra;
@@ -181,7 +189,20 @@ export function playStatus(player: Player, now = Date.now()): PlayStatus {
   const elapsed = last ? now - Date.parse(last.at) : Infinity;
   const waived = !!last && state.waivedAt === last.at;
   // ⏩ 2만원 이상은 30분 대기 없이 연달아 (Tier.continuous, 10/4 Jin)
-  const cooldownMs = last && !test && !waived && !tier.continuous ? Math.max(0, COOLDOWN_MS - elapsed) : 0;
+  let cooldownMs = last && !test && !waived && !tier.continuous ? Math.max(0, COOLDOWN_MS - elapsed) : 0;
+  // 🏠 1시간에 N게임 (Tier.perHour, 12/12 Jin): 최근 1시간 안에 시작한 게임이 N개면,
+  // 그중 가장 먼저 시작한 게임이 1시간이 될 때까지 기다림. 직원이 풀어주면(waived) 바로.
+  let hourUsed: number | undefined;
+  if (tier.perHour) {
+    const recent = state.sessions
+      .map((x) => Date.parse(x.at))
+      .filter((t) => Number.isFinite(t) && now - t < HOUR_MS)
+      .sort((a, b) => a - b);
+    hourUsed = recent.length;
+    if (!test && !waived && recent.length >= tier.perHour) {
+      cooldownMs = Math.max(0, recent[recent.length - tier.perHour] + HOUR_MS - now);
+    }
+  }
   const canStartNew = left > 0 && cooldownMs === 0;
   // 랭킹 도전을 시작했어도 판이 남았으면 아직 '할 수 있음' (이어하기)
   const ladderPending = !!last && (!last.ladder || !ladderComplete(last));
@@ -196,6 +217,7 @@ export function playStatus(player: Player, now = Date.now()): PlayStatus {
     canStartNew,
     ladderPending,
     practicePending,
+    hourUsed,
     canLadder: ladderPending || canStartNew,
     canPractice: practicePending || canStartNew,
   };
@@ -470,6 +492,10 @@ export function formatCountdown(ms: number): string {
 }
 
 export function blockedMessage(status: PlayStatus): string {
+  if (status.tier.perHour) {
+    if (status.expired) return '🏠 행사가 끝나서 집에서 하기는 마감됐어! 카드·랭킹·뱃지는 계속 볼 수 있어.';
+    return `⏳ ${formatCountdown(status.cooldownMs)} 뒤에 다음 게임! (집에서 하기는 1시간에 ${status.tier.perHour}게임)`;
+  }
   if (status.expired && status.left <= 0) {
     return `${status.tier.price} 참가권은 첫날 하루만 쓸 수 있어! 카드·랭킹·뱃지는 계속 볼 수 있어.`;
   }
