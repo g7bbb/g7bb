@@ -61,6 +61,8 @@ function StartInner() {
   // 🧠 시작 퀴즈 (12/4 Jin: 이름·설문을 다 하면 한 문제 → 곤충 만들기). 답은 처음 저장할 때 survey.quiz.log 에 같이 넣는다.
   const [quiz, setQuiz] = useState<QuizLogEntry | null>(null);
   const [quizQ, setQuizQ] = useState<QuizQuestion | null>(null);
+  // 🏫 체험용(교실·도서관 반 번호)이면 퀴즈 상이 레벨 대신 공격력·수비력 +1 (12/13 Jin)
+  const [quizBoost, setQuizBoost] = useState(false);
   // ⚔️ (체험용) 토너먼트 중이고 이 아이가 선수면 QR 로 들어오자마자 대결장(/duel)으로 (11/25 Jin)
   const [duelCheck, setDuelCheck] = useState<'checking' | 'no'>('checking');
   useEffect(() => {
@@ -266,6 +268,7 @@ function friendlyError(message?: string): string {
     const startQuiz = answered ?? quiz;
     if (!startQuiz) {
       setError('');
+      setQuizBoost(await fetchExperienceMode(code).catch(() => false));
       setQuizQ(pickQuiz(QUIZ_EASY, []));
       return;
     }
@@ -369,6 +372,7 @@ function friendlyError(message?: string): string {
         question={quizQ}
         stage="start"
         intro
+        reward={quizBoost ? 'boost' : 'level'}
         onDone={(entry) => {
           setQuiz(entry);
           setQuizQ(null);

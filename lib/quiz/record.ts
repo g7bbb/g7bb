@@ -31,6 +31,11 @@ export interface QuizLogEntry {
    * 곤충을 만들기 전(/start 시작 퀴즈)에 맞춘 건 false 로 적어두고, /upload 가 곤충을 만들 때 올려준다 (`pendingQuizLevels`).
    */
   leveled?: boolean;
+  /**
+   * 🏫 체험용(교실·도서관)에서 맞추면 레벨 대신 **공격력 또는 수비력 +1**(포인트 1개 = +2.5%, `lib/alloc.ts`) — 아이가 고른다 (12/13 Jin).
+   * 레벨처럼 leveled: false 로 적어두고 /upload 가 곤충을 만들 때 `stats.alloc` 에 얹는다 (`pendingQuizRewards`).
+   */
+  boost?: 'atk' | 'def';
 }
 
 export function readQuizLog(player: Pick<Player, 'survey'> | null | undefined): QuizLogEntry[] {
@@ -73,6 +78,18 @@ export async function saveQuizAnswer(playerId: string, entry: QuizLogEntry): Pro
 /** 곤충을 만들기 전에 맞춘 퀴즈 중 아직 레벨로 안 바꾼 개수 */
 export function pendingQuizLevels(player: Pick<Player, 'survey'> | null | undefined): number {
   return readQuizLog(player).filter((e) => e.correct && e.leveled === false).length;
+}
+
+/** 곤충을 만들기 전에 맞춘 퀴즈의 상: 레벨(행사용) 개수 + 공격력·수비력 포인트(체험용 `boost`) */
+export function pendingQuizRewards(player: Pick<Player, 'survey'> | null | undefined): { levels: number; atk: number; def: number } {
+  const out = { levels: 0, atk: 0, def: 0 };
+  readQuizLog(player).forEach((e) => {
+    if (!e.correct || e.leveled !== false) return;
+    if (e.boost === 'atk') out.atk += 1;
+    else if (e.boost === 'def') out.def += 1;
+    else out.levels += 1;
+  });
+  return out;
 }
 
 /** 곤충을 만들며 레벨로 바꿨으면 표시 (다시 안 주게). 실패해도 그대로 */

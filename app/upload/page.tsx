@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { getCurrentPlayer, rememberInsectName } from '@/lib/session';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { supabase } from '@/lib/supabaseClient';
-import { markQuizLevelsApplied, pendingQuizLevels } from '@/lib/quiz/record';
+import { markQuizLevelsApplied, pendingQuizRewards } from '@/lib/quiz/record';
 import { Player } from '@/lib/types';
 import { ageStagesFor, bodyPartsFor, calculateStats, defaultBodyParts } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
@@ -349,12 +349,19 @@ export default function UploadPage() {
     setError('');
     // 곤충을 만들기 전에 맞춘 퀴즈 (DB 에서 최신으로 — /start 에서 막 적었을 수 있어서)
     let quizLevels = 0;
+    // 🏫 체험용 퀴즈 상 = 공격력·수비력 포인트 (12/13 Jin) → stats.alloc
+    let quizBoost: { atk?: number; def?: number } = {};
     try {
       const { data: fresh } = await supabase.from('players').select('survey').eq('id', player.id).maybeSingle();
-      quizLevels = Math.min(3, pendingQuizLevels(fresh as any));
+      const r = pendingQuizRewards(fresh as any);
+      quizLevels = Math.min(3, r.levels);
+      if (r.atk) quizBoost.atk = Math.min(3, r.atk);
+      if (r.def) quizBoost.def = Math.min(3, r.def);
     } catch {
       quizLevels = 0;
+      quizBoost = {};
     }
+    const boosted = !!(quizBoost.atk || quizBoost.def);
     try {
       const { error: insertError } = await supabase.from('insects').insert({
         player_id: player.id,
@@ -368,14 +375,14 @@ export default function UploadPage() {
         image_base64: result.image,
         mime_type: result.mime,
         // ✍️ 아이가 쓴 프롬프트도 같이 남긴다 (11/25 체험용 "오늘 곤충 다같이 보기"에서 큰 화면에 보여줌). stats 는 jsonb 라 구조 변경 없음.
-        stats: { ...stats, prompt: { look: customLook.trim(), scene: customScene.trim() } },
+        stats: { ...stats, prompt: { look: customLook.trim(), scene: customScene.trim() }, ...(boosted ? { alloc: quizBoost } : {}) },
         // 🆙 시작 퀴즈를 맞췄으면 그만큼 레벨을 올린 채로 태어난다 (12/4 Jin "퀴즈를 맞추면 레벨 +1")
         level: 1 + quizLevels,
         xp: quizLevels * 100,
         battle_count: 0,
       });
       if (insertError) throw insertError;
-      if (quizLevels) await markQuizLevelsApplied(player.id);
+      if (quizLevels || boosted) await markQuizLevelsApplied(player.id);
       // 다음 곤충에 같은 이름이 또 채워지지 않게 비웁니다.
       rememberInsectName('');
       // 📝 다 만들었으니 임시 저장도 지운다

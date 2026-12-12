@@ -45,13 +45,17 @@ export default function QuizPopup({
   question,
   stage,
   intro = false,
+  reward = 'level',
   onDone,
 }: {
   question: QuizQuestion;
   stage: QuizStage;
   intro?: boolean;
+  /** 'boost' = 🏫 체험용: 맞추면 레벨 대신 ⚔️ 공격력 / 🛡️ 수비력 +1 을 아이가 고른다 (12/13 Jin) */
+  reward?: 'level' | 'boost';
   onDone: (entry: QuizLogEntry) => void;
 }) {
+  const boostMode = reward === 'boost';
   const [picked, setPicked] = useState<number | null>(null);
   const [showIntro, setShowIntro] = useState(intro);
   // 배틀 화면은 흔들림(transform) 때문에 안쪽 z-index 가 갇힌다 → body 에 바로 붙여 늘 맨 위에
@@ -71,7 +75,7 @@ export default function QuizPopup({
     }, QUIZ_TIME_MS);
     return () => window.clearTimeout(id);
   }, [timing]);
-  const head = HEAD[stage];
+  const head = boostMode ? { ...HEAD[stage], sub: '맞추면 ⚔️ 공격력이나 🛡️ 수비력 +1! 천천히 읽어봐' } : HEAD[stage];
 
   function pick(i: number) {
     if (answered) return;
@@ -79,9 +83,9 @@ export default function QuizPopup({
     setPicked(i);
     playSound(i === question.answer ? 'levelUp' : 'lose');
   }
-  function done() {
+  function done(boost?: 'atk' | 'def') {
     playSound('next');
-    onDone({ id: question.id, stage, picked: picked!, correct: right, at: new Date().toISOString() });
+    onDone({ id: question.id, stage, picked: picked!, correct: right, at: new Date().toISOString(), ...(boost ? { boost } : {}) });
   }
 
   const doneLabel =
@@ -119,10 +123,21 @@ export default function QuizPopup({
           <h2 className="text-[1.75rem] leading-tight font-black text-yellow-200 drop-shadow">이제 {CREATURE} 퀴즈가 나와!</h2>
           <div className="w-full rounded-3xl border-2 border-yellow-200 bg-black/25 px-5 py-5 animate-pop">
             <p className="text-2xl font-black text-white">퀴즈를 맞추면</p>
-            <p className="mt-1 text-[2rem] leading-tight font-black text-amber-300">🆙 레벨이 1씩 올라!</p>
-            <p className="mt-1 text-xl font-black text-sky-200">🏆 랭킹 점수도 더 받아!</p>
-            <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 {CREATURE}들을 밀어내고</p>
-            <p className="text-xl font-black text-orange-300">🏆 높은 순위를 차지할 수 있어!!!</p>
+            {boostMode ? (
+              <>
+                <p className="mt-1 text-[1.75rem] leading-tight font-black text-amber-300">⚔️ 공격력이나 🛡️ 수비력</p>
+                <p className="text-[2rem] leading-tight font-black text-amber-300">+1 올려줄게!</p>
+                <p className="mt-3 text-lg font-black text-white">둘 중에 하나를 네가 골라!</p>
+                <p className="text-xl font-black text-orange-300">🏆 토너먼트에서 더 강해져!!</p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-[2rem] leading-tight font-black text-amber-300">🆙 레벨이 1씩 올라!</p>
+                <p className="mt-1 text-xl font-black text-sky-200">🏆 랭킹 점수도 더 받아!</p>
+                <p className="mt-3 text-lg font-black text-white">레벨이 높아야 다른 {CREATURE}들을 밀어내고</p>
+                <p className="text-xl font-black text-orange-300">🏆 높은 순위를 차지할 수 있어!!!</p>
+              </>
+            )}
           </div>
           <div className="w-full rounded-2xl bg-black/25 px-5 py-4">
             <p className="text-lg font-bold text-white">어렵진 않으니까</p>
@@ -207,12 +222,15 @@ export default function QuizPopup({
                       ? '❌ 아쉬워! 이번 게임은 여기까지'
                       : '❌ 아쉬워!'}
               </p>
-              {right && (
+              {right && boostMode && (
+                <p className="mt-1 text-xl font-black text-yellow-200">🎁 ⚔️ 공격력이나 🛡️ 수비력 중에 하나를 +1 올려줄게! 아래에서 골라!</p>
+              )}
+              {right && !boostMode && (
                 <p className="mt-1 text-xl font-black text-yellow-200">
                   🆙 레벨 +1! · 🏆 랭킹 점수 +5%{stage === 'final' ? ' · 한 판 더!! 🎁' : ''}
                 </p>
               )}
-              {right && (
+              {right && !boostMode && (
                 <p className="mt-1 text-base font-bold text-orange-200">레벨이 높아야 다른 {CREATURE}들을 밀어내고 높은 순위를 차지할 수 있어!!! 🏆</p>
               )}
               {!right && question.wrongNote?.[picked!] && <p className="mt-2 text-white">{question.wrongNote[picked!]}</p>}
@@ -220,9 +238,21 @@ export default function QuizPopup({
             </div>
           )}
 
-          {answered && (
+          {answered && right && boostMode && (
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => done('atk')} className="btn-sparkle bg-rose-400 text-slate-900 font-black text-xl py-4 rounded-2xl shadow-lg">
+                ⚔️ 공격력 +1
+                <span className="block text-sm font-bold">세게 때려!</span>
+              </button>
+              <button onClick={() => done('def')} className="btn-sparkle bg-sky-300 text-slate-900 font-black text-xl py-4 rounded-2xl shadow-lg">
+                🛡️ 수비력 +1
+                <span className="block text-sm font-bold">덜 아파!</span>
+              </button>
+            </div>
+          )}
+          {answered && !(right && boostMode) && (
             <button
-              onClick={done}
+              onClick={() => done()}
               className={`font-black text-xl py-4 rounded-2xl ${stage === 'final' && right ? 'btn-sparkle bg-amber-400 text-slate-900' : 'bg-yellow-300 text-green-950 shadow-lg'}`}
             >
               {doneLabel}
