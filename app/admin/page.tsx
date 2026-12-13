@@ -312,7 +312,7 @@ function LocationPanel() {
       {room && !ranges[room] && (
         <p className="admin-desc mt-1 text-xs font-bold text-amber-300">⚠️ {label(room)} 반 번호가 아직 비어 있어 — 아래 🎛️ 게임 모드 칸에서 번호를 넣어줘야 아이들이 이 도서관으로 들어와.</p>
       )}
-      <p className="admin-title mt-3 text-base font-black">🦖🐞 {label(room)}에서 만들 것</p>
+      <p className="admin-title mt-3 text-base font-black">🦖🐞 {label(room)}에서 {room ? '만들 것' : '처음에 보여줄 것'}</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {(['dino', 'insect'] as const).map((t) => (
           <button
@@ -329,7 +329,10 @@ function LocationPanel() {
         ))}
       </div>
       <p className="admin-desc mt-1 text-xs text-slate-400">
-        {room ? `${label(room)} 반 번호 아이들` : '도서관 반 번호가 아닌 모든 아이(부스)'}은 만들기 화면이 이걸로 고정돼 (🦖/🐞 고르기 버튼 없음). 아이 기기는 새로고침하면 바뀌어.
+        {room
+          ? `${label(room)} 반 번호 아이들은 만들기 화면이 이걸로 고정돼 (🦖/🐞 고르기 버튼 없음).`
+          : '부스 아이들은 이걸로 시작하고, 만들기 화면 위 🦖/🐞 버튼으로 직접 바꿀 수 있어.'}{' '}
+        아이 기기는 새로고침하면 바뀌어.
       </p>
     </div>
   );

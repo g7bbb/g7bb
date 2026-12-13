@@ -37,7 +37,7 @@ import { AgeStageKey, BodyPart, EnvironmentKey } from '@/lib/types';
 import HowTo from './how-to';
 import StatRadar from './stat-radar';
 import { BrandMark } from '@/app/brand-logo';
-import { fetchCreateTheme, useExperienceMode } from '@/lib/experience';
+import { fetchCreateSetting, useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
 
 /**
@@ -159,7 +159,10 @@ export default function UploadPage() {
         if (typeof d.species === 'string') setSpecies(d.species);
         if (d.mutations && SHOW_MUTATIONS) setMutations(d.mutations);
         if (typeof d.customSpecies === 'string') setCustomSpecies(d.customSpecies);
-        if (d.theme) setTheme(asTheme(d.theme));
+        if (d.theme) {
+          setTheme(asTheme(d.theme));
+          draftThemeRef.current = true;
+        }
         if (typeof d.customLook === 'string') setCustomLook(d.customLook);
         if (typeof d.customScene === 'string') setCustomScene(d.customScene);
         if (d.origin) setOrigin(d.origin);
@@ -232,20 +235,22 @@ export default function UploadPage() {
   const result = attempts[picked] ?? null;
   // 🧪 체험 모드: 다시 만들기 없음 — 한 번만 (11/26 Jin, AI 비용). 테스트 번호(900~)는 그대로 3번
   const exp = useExperienceMode();
-  // 📍 장소마다 만들기 주제를 통일 (12/13 Jin "직원 화면에서 공룡/곤충을 고르면 그 행사장에서는 그걸로 통일")
-  //   아이 번호가 📚 도서관 반 번호 안이면 그 도서관, 아니면 🎪 행사장 — 직원 메뉴 맨 위에서 정한 값(안 정했으면 행사장 공룡 · 도서관 곤충).
-  //   정해지면 🦖/🐞 고르기 버튼은 숨기고 그 주제로 고정(임시 저장의 다른 주제도 돌림). 못 읽으면 예전처럼 버튼이 보임.
+  // 📍 장소마다 만들기 주제 (12/13 Jin) — 직원 메뉴 맨 위에서 정한 값(안 정했으면 행사장 공룡 · 도서관 곤충).
+  //   📚 도서관 반 번호 아이: 그 주제로 고정 + 🦖/🐞 버튼 숨김. 🎪 행사장 아이: 그 주제로 시작만, 버튼은 그대로(아이가 바꿈 — 12/13 Jin "원래대로 복구").
   const playerTicket = player?.ticket_code;
   const [lockedTheme, setLockedTheme] = useState<Theme | null | 'loading'>('loading');
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const draftThemeRef = useRef(false);
   useEffect(() => {
     if (!playerTicket) return;
     let alive = true;
-    void fetchCreateTheme(playerTicket).then((t) => {
+    void fetchCreateSetting(playerTicket).then((s) => {
       if (!alive) return;
-      setLockedTheme(t);
-      if (t && themeRef.current !== t) chooseTheme(t);
+      // 🎪 행사장 아이는 고정하지 않음 → 버튼이 보이고 아이가 바꿀 수 있음 (12/13 Jin "원래대로")
+      setLockedTheme(s?.locked ? s.theme : null);
+      // 행사장: 임시 저장에 아이가 고른 주제가 있으면 그대로, 없을 때만 직원이 고른 주제로 시작
+      if (s && themeRef.current !== s.theme && (s.locked || !draftThemeRef.current)) chooseTheme(s.theme);
     });
     return () => {
       alive = false;

@@ -83,9 +83,17 @@ export async function fetchExperienceMode(ticket?: string | null, anyClass = fal
  * 못 읽으면 null (만들기 화면은 예전처럼 아이가 🦖/🐞 고름).
  */
 export async function fetchCreateTheme(ticket?: string | null): Promise<'insect' | 'dino' | null> {
+  return (await fetchCreateSetting(ticket))?.theme ?? null;
+}
+/**
+ * 만들기 화면용: 주제 + 고정 여부 (12/13 Jin "행사장은 원래처럼 아이가 공룡/곤충을 고르게").
+ * 📚 도서관 반 번호 아이 = 그 도서관 주제로 **고정**(버튼 숨김) · 🎪 행사장 아이 = 직원이 고른 주제로 **시작만**, 🦖/🐞 버튼은 그대로.
+ */
+export async function fetchCreateSetting(ticket?: string | null): Promise<{ theme: 'insect' | 'dino'; locked: boolean } | null> {
   try {
     const s = await loadRoomSettings();
-    return themeForRoom(roomForTicket(ticket, s.ranges) ?? '', s.themes);
+    const room = roomForTicket(ticket, s.ranges);
+    return { theme: themeForRoom(room ?? '', s.themes), locked: room !== null };
   } catch {
     return null;
   }
