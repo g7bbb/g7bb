@@ -1113,3 +1113,52 @@ html, body { overflow-x: clip; }
   .egg-idle, .egg-shake-a, .egg-shake-b, .egg-dino-bump-a, .egg-dino-bump-b { animation: none; }
   .egg-chip { animation: none; opacity: 0; }
 }
+
+/* ── 🏅 미니게임 칭호 메달 · 🎮 토너먼트 미니게임 (12/13 Jin) ── */
+.medal-glint {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.75) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: medal-glint 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes medal-glint {
+  0%, 55% { transform: translateX(-120%); }
+  80%, 100% { transform: translateX(120%); }
+}
+.mg-word {
+  position: absolute;
+  pointer-events: none;
+  font-weight: 900;
+  animation: mg-word 0.7s ease-out forwards;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+@keyframes mg-word {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -10%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+.mg-bump { animation: mg-bump 0.18s ease-out; }
+@keyframes mg-bump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.07) rotate(-2deg); }
+  100% { transform: scale(1); }
+}
+.mg-chip {
+  position: absolute;
+  pointer-events: none;
+  animation: mg-chip 0.65s ease-out forwards;
+}
+@keyframes mg-chip {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--chip-x, 40px), 70px) rotate(220deg); }
+}
+.mg-timer { transform-origin: left center; animation-name: mg-timer; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes mg-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medal-glint, .mg-word, .mg-bump, .mg-chip { animation: none; }
+}

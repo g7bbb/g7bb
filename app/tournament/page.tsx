@@ -4,6 +4,8 @@ import RoomBadge from '../room-badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminGate from '@/app/admin/admin-gate';
 import DuelStage, { DuelOutcome } from './duel-stage';
+import MinigameStage from './minigame-stage';
+import { DuelKind, MG_END, MG_RESOLVE, duelKindFor, minigameMargin, minigameReason, minigameWinner } from '@/lib/duel-minigames';
 import {
   CHANCE_COUNT,
   T_LAST_CHANCE_END,
@@ -16,6 +18,7 @@ import {
   duelVerdict,
   findMatch,
   loadInsect,
+  awardTitle,
   loadTodayInsects,
   addLateEntrant,
   TodayInsect,
@@ -66,7 +69,9 @@ function Admin() {
   const [live, setLive] = useState<{ a: (string | null)[]; b: (string | null)[] }>({ a: [null, null, null], b: [null, null, null] });
   const [ins, setIns] = useState<{ a: Insect | null; b: Insect | null }>({ a: null, b: null });
   /** 방금 끝난 판을 큰 화면에 보여주는 동안 (다음 경기로 바로 넘어가지 않게) */
-  const [show, setShow] = useState<{ mid: string; startAt: number; outcome: DuelOutcome; a: Insect; b: Insect; until: number } | null>(null);
+  const [show, setShow] = useState<{ mid: string; startAt: number; outcome: DuelOutcome; a: Insect; b: Insect; until: number; kind: DuelKind } | null>(null);
+  /** 🎮 미니게임: 두 선수가 지금까지 누른 횟수 */
+  const [liveTaps, setLiveTaps] = useState<{ a: number; b: number }>({ a: 0, b: 0 });
   const resolving = useRef<string>('');
   // 🧪 리허설: 테스트 번호(900~) 곤충도 참가 — 오늘 안 만들었어도 마지막 곤충 (주소 ?test=1 이면 처음부터 켜짐)
   const [rehearsal, setRehearsal] = useState(false);
@@ -146,6 +151,9 @@ function Admin() {
       const la = sa?.tiers ?? [null, null, null];
       const lb = sb?.tiers ?? [null, null, null];
       setLive((prev) => (prev.a.join(',') === la.join(',') && prev.b.join(',') === lb.join(',') ? prev : { a: la, b: lb }));
+      const ta = sa?.taps ?? 0;
+      const tb = sb?.taps ?? 0;
+      setLiveTaps((prev) => (prev.a === ta && prev.b === tb ? prev : { a: ta, b: tb }));
       if (!m.startAt && sa && sb) {
         const copy: Tournament = JSON.parse(JSON.stringify(tt));
         // 두 번째 선수가 들어온 뒤 "HERE COMES A NEW CHALLENGER!" (2.2초)를 보여줄 틈을 두고 시작
@@ -156,6 +164,15 @@ function Admin() {
       if (m.startAt) {
         const e = serverNow() - m.startAt;
         const key = `${m.id}:${m.games.length}`;
+        const kind = duelKindFor(m.seed);
+        if (kind !== 'battle') {
+          // 🎮 미니게임: 8초가 끝나고 두 태블릿이 마지막 숫자를 보내면(또는 4초 기다려도 안 오면) 승패
+          if (e < MG_END + 300 || resolving.current === key) return;
+          if (!(sa?.tapsDone && sb?.tapsDone) && e < MG_RESOLVE + WAIT_TIER_MS) return;
+          resolving.current = key;
+          await finishMinigame(tt, m, sa?.taps ?? 0, sb?.taps ?? 0, false);
+          return;
+        }
         if (e < T_LAST_CHANCE_END + 300 || resolving.current === key) return;
         const full = (x?: (string | null)[]) => !!x && x.length >= CHANCE_COUNT && x.slice(0, CHANCE_COUNT).every(Boolean);
         const both = full(sa?.tiers) && full(sb?.tiers);
@@ -174,8 +191,25 @@ function Admin() {
     const v = duelVerdict(a, b, m.seed, tiersA, tiersB);
     const startAt = m.startAt ?? serverNow() - T_RESOLVE;
     const outcome: DuelOutcome = { winner: v.winner, tiersA, tiersB, left: v.left, reason: v.reason };
-    setShow({ mid: m.id, startAt, outcome, a, b, until: Date.now() + Math.max(0, startAt + T_RESOLVE - serverNow()) + RESULT_LEN });
+    setShow({ mid: m.id, startAt, outcome, a, b, until: Date.now() + Math.max(0, startAt + T_RESOLVE - serverNow()) + RESULT_LEN, kind: 'battle' });
     await save(recordGame(tt, m.id, { seed: m.seed, winner: v.winner, tiersA, tiersB, left: v.left, reason: v.reason, auto }));
+  }
+
+  /** 🎮 미니게임 판 끝: 더 많이 누른 쪽 승리 → 기록 + 이긴 곤충에 칭호 */
+  async function finishMinigame(tt: Tournament, m: Match, tapsA: number, tapsB: number, auto: boolean) {
+    const kind = duelKindFor(m.seed);
+    if (kind === 'battle' || m.seed === undefined) return;
+    const [a, b] = await Promise.all([loadInsect(tt.entrants[m.a!].iid), loadInsect(tt.entrants[m.b!].iid)]);
+    if (!a || !b) return;
+    const winner = minigameWinner(tapsA, tapsB, m.seed);
+    const left = minigameMargin(tapsA, tapsB);
+    const reason = minigameReason(kind, tapsA, tapsB, a.nickname, b.nickname);
+    const startAt = m.startAt ?? serverNow() - MG_RESOLVE;
+    const outcome: DuelOutcome = { winner, tiersA: [], tiersB: [], left, reason, tapsA, tapsB };
+    setShow({ mid: m.id, startAt, outcome, a, b, until: Date.now() + Math.max(0, startAt + MG_RESOLVE - serverNow()) + RESULT_LEN, kind });
+    await save(recordGame(tt, m.id, { seed: m.seed, winner, tiersA: [], tiersB: [], left, reason, auto, kind, tapsA, tapsB }));
+    // 칭호는 없어도 되는 것 — 실패해도 진행은 그대로
+    await awardTitle(winner === 'a' ? a.id : b.id, kind).catch(() => undefined);
   }
 
   // 다음 라운드가 새로 짜이면 (결과를 다 보여준 뒤) 대진표를 크게 다시 보여준다
@@ -237,6 +271,12 @@ function Admin() {
     const sigs = await readSignals([tt.entrants[m.a!].pid, tt.entrants[m.b!].pid]).catch(() => new Map());
     const sa = signalFor(sigs.get(tt.entrants[m.a!].pid), tt, m);
     const sb = signalFor(sigs.get(tt.entrants[m.b!].pid), tt, m);
+    if (duelKindFor(m.seed) !== 'battle') {
+      // 🎮 미니게임: 못 온 선수는 보통 아이 정도(35~55번)로 친다
+      const guess = () => 35 + Math.floor(Math.random() * 21);
+      await finishMinigame(tt, m, sa?.tapsDone ? sa.taps ?? 0 : guess(), sb?.tapsDone ? sb.taps ?? 0 : guess(), true);
+      return;
+    }
     await finishGame(tt, m, fillTiers(sa?.tiers, 'good'), fillTiers(sb?.tiers, 'good'), true);
   }
 
@@ -371,7 +411,25 @@ function Admin() {
       {t && view === 'stage' && (
         <>
           {/* 지금 경기 */}
-          {stageMatch && stageMatch.a !== null && stageMatch.b !== null && (
+          {stageMatch && stageMatch.a !== null && stageMatch.b !== null && (show ? show.kind : duelKindFor(stageMatch.seed)) !== 'battle' && (
+            <section className="rounded-[2vmin] bg-slate-900/80 border border-amber-400/30 py-[2vmin]">
+              <MinigameStage
+                key={`mg:${stageMatch.id}:${show ? show.startAt : stageMatch.games.length}`}
+                kind={(show ? show.kind : duelKindFor(stageMatch.seed)) as 'sap' | 'oak'}
+                a={stageA}
+                b={stageB}
+                srcA={stageA ? insectImageSrc(stageA) : undefined}
+                srcB={stageB ? insectImageSrc(stageB) : undefined}
+                joinedA={show ? true : joined.a}
+                joinedB={show ? true : joined.b}
+                startAt={show ? show.startAt : stageMatch.startAt}
+                outcome={show ? show.outcome : null}
+                liveTaps={liveTaps}
+                label={`${matchLabel(t, stageMatch)}${stageMatch.bestOf === 3 ? ` · 3판 2선승 (${winsOf(stageMatch).a} : ${winsOf(stageMatch).b})` : ''} — 👦 ${t.entrants[stageMatch.a].kid} vs 👦 ${t.entrants[stageMatch.b].kid}`}
+              />
+            </section>
+          )}
+          {stageMatch && stageMatch.a !== null && stageMatch.b !== null && (show ? show.kind : duelKindFor(stageMatch.seed)) === 'battle' && (
             <section className="rounded-[2vmin] bg-slate-900/80 border border-amber-400/30 py-[2vmin]">
               <DuelStage
                 key={`${stageMatch.id}:${show ? show.startAt : stageMatch.games.length}`}

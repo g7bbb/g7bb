@@ -4,6 +4,7 @@ import { readTicketPin } from '@/lib/ticket-pin-client';
 import { effectiveVisit } from '@/lib/card';
 import { tierForPlayer } from '@/lib/tiers';
 import { statsForInsect } from '@/lib/insect-stats';
+import { titlesOf } from '@/lib/duel-minigames';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -97,6 +98,8 @@ function CardInner() {
         qrPin: readTicketPin(player!.ticket_code),
         // 만든 순서 = 회차. 5만원·10만원 참가권은 첫 카드부터 금색·다이아 (lib/card.ts)
         visit: effectiveVisit(i + 1, tierForPlayer(player).card),
+        // 🏅 토너먼트 미니게임 칭호 (12/13)
+        titles: titlesOf(row.stats),
       }));
 
       setCards(built);

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import DuelStage, { DuelOutcome } from '@/app/tournament/duel-stage';
+import MinigameStage from '@/app/tournament/minigame-stage';
+import { duelKindFor } from '@/lib/duel-minigames';
 import { getCurrentPlayer, signOut } from '@/lib/session';
 import { isArenaDevice } from '@/lib/arena';
 import QrScanner from '@/app/start/qr-scanner';
@@ -44,6 +46,8 @@ export default function DuelPage() {
   const [oppJoined, setOppJoined] = useState(false);
   /** 상대가 지금까지 누른 판정 (신호에서) */
   const [oppTiers, setOppTiers] = useState<(string | null)[]>([null, null, null]);
+  /** 🎮 미니게임: 상대가 지금까지 누른 횟수 */
+  const [oppTaps, setOppTaps] = useState(0);
   const [ins, setIns] = useState<{ a: Insect | null; b: Insect | null }>({ a: null, b: null });
   const [arena, setArena] = useState(false);
   const [scan, setScan] = useState(false);
@@ -96,6 +100,7 @@ export default function DuelPage() {
       setOppJoined(!!os);
       const ot = os?.tiers ?? [null, null, null];
       setOppTiers((prev) => (prev.join(',') === ot.join(',') ? prev : ot));
+      setOppTaps(os?.taps ?? 0);
     }, POLL_MS);
     return () => window.clearInterval(id);
   }, []);
@@ -121,7 +126,7 @@ export default function DuelPage() {
   const resultMatch = frozen && t ? findMatch(t, frozen.mid) : null;
   const game = resultMatch && gameIdx !== null ? resultMatch.games[gameIdx] : null;
   const outcome: DuelOutcome | null = game
-    ? { winner: game.winner, tiersA: game.tiersA ?? [], tiersB: game.tiersB ?? [], left: game.left ?? 20, reason: game.reason ?? '' }
+    ? { winner: game.winner, tiersA: game.tiersA ?? [], tiersB: game.tiersB ?? [], left: game.left ?? 20, reason: game.reason ?? '', tapsA: game.tapsA, tapsB: game.tapsB }
     : null;
   // 결과를 다 보고 나면 대기 화면으로 (그동안은 다음 경기에 "들어왔어요" 를 안 보낸다 — 이긴 기쁨을 누릴 시간)
   const hasOutcome = !!outcome;
@@ -164,6 +169,37 @@ export default function DuelPage() {
     myTiersRef.current.tiers = myTiersRef.current.tiers.map((x, i) => (i === round ? tierKey : x));
     const sig = { tid: t.id, mid: frozen.mid, g: frozen.g, joinedAt: Date.now(), tiers: [...myTiersRef.current.tiers] };
     writeChain.current = writeChain.current.then(() => writeSignal(p.id, sig).catch(() => {}));
+  }
+
+  // 🎮 미니게임: 누른 횟수 — 0.6초에 한 번만 적고(DB 부담), 끝나면 마지막 숫자를 바로
+  const tapState = useRef<{ key: string; taps: number; timer: number | null }>({ key: '', taps: 0, timer: null });
+  function sendTaps(done: boolean) {
+    const p = playerRef.current;
+    const st = tapState.current;
+    if (!p || !t || !frozen || st.key !== `${t.id}:${frozen.mid}:${frozen.g}`) return;
+    const sig = { tid: t.id, mid: frozen.mid, g: frozen.g, joinedAt: Date.now(), taps: st.taps, tapsDone: done };
+    writeChain.current = writeChain.current.then(() => writeSignal(p.id, sig).catch(() => {}));
+  }
+  function onTaps(taps: number, done: boolean) {
+    if (!t || !frozen) return;
+    const key = `${t.id}:${frozen.mid}:${frozen.g}`;
+    const st = tapState.current;
+    if (st.key !== key) {
+      if (st.timer) window.clearTimeout(st.timer);
+      tapState.current = { key, taps: 0, timer: null };
+    }
+    tapState.current.taps = Math.max(tapState.current.taps, taps);
+    if (done) {
+      if (tapState.current.timer) window.clearTimeout(tapState.current.timer);
+      tapState.current.timer = null;
+      sendTaps(true);
+      return;
+    }
+    if (tapState.current.timer) return;
+    tapState.current.timer = window.setTimeout(() => {
+      tapState.current.timer = null;
+      sendTaps(false);
+    }, 600);
   }
 
   function leave() {
@@ -254,6 +290,29 @@ export default function DuelPage() {
 
   if (stageMatch && (stageMatch.a === me || stageMatch.b === me)) {
     const sideNow: 'a' | 'b' = stageMatch.a === me ? 'a' : 'b';
+    // 🎮 이번 판 종류 — 결과가 왔으면 결과에 적힌 것, 아니면 판 씨앗으로
+    const kind = game?.kind ?? duelKindFor(stageMatch.seed);
+    if (kind !== 'battle')
+      return (
+        <main className="min-h-screen bg-slate-950 text-white px-[3vw] py-[3vmin] flex flex-col items-center justify-center">
+          <MinigameStage
+            key={`mg:${stageMatch.id}:${frozen ? frozen.startAt : stageMatch.games.length}`}
+            kind={kind}
+            a={ins.a}
+            b={ins.b}
+            srcA={ins.a ? insectImageSrc(ins.a) : undefined}
+            srcB={ins.b ? insectImageSrc(ins.b) : undefined}
+            joinedA={sideNow === 'a' ? true : oppJoined || !!frozen}
+            joinedB={sideNow === 'b' ? true : oppJoined || !!frozen}
+            startAt={frozen ? frozen.startAt : stageMatch.startAt}
+            outcome={outcome}
+            me={sideNow}
+            onTaps={onTaps}
+            liveTaps={sideNow === 'a' ? { a: 0, b: oppTaps } : { a: oppTaps, b: 0 }}
+            label={`${matchLabel(t, stageMatch)}${stageMatch.bestOf === 3 ? ` · 3판 2선승 (${winsOf(stageMatch).a} : ${winsOf(stageMatch).b})` : ''}`}
+          />
+        </main>
+      );
     return (
       <main className="min-h-screen bg-slate-950 text-white px-[3vw] py-[3vmin] flex flex-col items-center justify-center">
         <DuelStage

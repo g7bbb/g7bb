@@ -22,6 +22,7 @@ import { ENVIRONMENTS } from './environments';
 import { ORIGIN_EFFECTS } from './origins';
 import { EnvironmentKey } from './types';
 import { isStaffTicket, isTestTicket, NO_PIN_TICKETS, normalizeTicket } from './ticket';
+import type { DuelKind, MinigameKind } from './duel-minigames';
 
 export const ROOM_TICKET = 'T-ROOM';
 
@@ -92,6 +93,10 @@ export interface GameResult {
   /** 왜 이겼을까 (상성 · 타이밍 · 레벨 · 능력치 · 운) */
   reason: string;
   auto?: boolean;
+  /** 🎮 미니게임 판이면 종류와 누른 횟수 (없으면 카드 배틀) */
+  kind?: DuelKind;
+  tapsA?: number;
+  tapsB?: number;
 }
 
 export interface Match {
@@ -133,6 +138,9 @@ export interface DuelSignal {
   joinedAt: number;
   /** 필살기 타이밍 결과 (기회마다 한 칸, 아직이면 null) */
   tiers?: (string | null)[];
+  /** 🎮 미니게임: 지금까지 누른 횟수 · 다 끝났는지 */
+  taps?: number;
+  tapsDone?: boolean;
 }
 
 // ── 시계 맞추기 ───────────────────────────────────────────
@@ -735,6 +743,16 @@ export async function writeSignal(playerId: string, sig: DuelSignal): Promise<vo
   const { data } = await supabase.from('players').select('survey').eq('id', playerId).maybeSingle();
   const survey = { ...(((data as any)?.survey as object) ?? {}), duel: sig };
   await supabase.from('players').update({ survey }).eq('id', playerId);
+}
+
+/** 🎮 미니게임에서 이긴 곤충에 칭호 +1 (insects.stats.titles, jsonb) */
+export async function awardTitle(insectId: string, kind: MinigameKind): Promise<void> {
+  const { data } = await supabase.from('insects').select('stats').eq('id', insectId).maybeSingle();
+  const stats = { ...(((data as any)?.stats as object) ?? {}) } as any;
+  const titles = { ...(stats.titles ?? {}) };
+  titles[kind] = (Number(titles[kind]) || 0) + 1;
+  stats.titles = titles;
+  await supabase.from('insects').update({ stats }).eq('id', insectId);
 }
 
 export async function readSignals(playerIds: string[]): Promise<Map<string, DuelSignal>> {

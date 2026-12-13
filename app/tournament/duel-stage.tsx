@@ -33,6 +33,9 @@ export interface DuelOutcome {
   tiersB: string[];
   left: number;
   reason: string;
+  /** 🎮 미니게임 판이면 누른 횟수 */
+  tapsA?: number;
+  tapsB?: number;
 }
 
 type Phase = 'wait' | 'title' | 'count' | 'vs' | 'clash' | 'chance' | 'judge' | 'resolve' | 'result';

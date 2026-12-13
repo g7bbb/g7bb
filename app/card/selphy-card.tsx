@@ -9,6 +9,7 @@ import { baseMoveFor, secondMoveFor, SECOND_MOVE_LEVEL } from '@/lib/special-mov
 import { tierForVisit } from '@/lib/card';
 import { CURRENT_EVENT } from '@/lib/event-config';
 import type { InsectCardData } from './insect-card';
+import { TitleBadges } from './title-badge';
 
 // 🖨️ 캐논 셀피(CP1500) 카드 용지(54×86mm)에 딱 맞춘 인쇄용 카드 (2026-10-02 Jin).
 //
@@ -152,6 +153,13 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
               {env.emoji}
             </div>
             <span style={{ fontFamily: 'var(--font-card-title), var(--font-card-body), sans-serif', marginTop: 3, fontSize: 15, fontWeight: 800, textShadow: '0 1px 3px #000' }}>{env.label}</span>
+          </div>
+        )}
+
+        {/* 오른쪽 — 🏅 미니게임 칭호 메달 (출신지 아래, 12/13 Jin) */}
+        {data.titles && (
+          <div style={{ position: 'absolute', right: SAFE - 18, top: SAFE + 92 }}>
+            <TitleBadges titles={data.titles} size={58} />
           </div>
         )}
 

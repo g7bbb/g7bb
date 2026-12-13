@@ -1,5 +1,6 @@
 'use client';
 
+import { titlesOf } from '@/lib/duel-minigames';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Insect, Player } from '@/lib/types';
@@ -766,6 +767,7 @@ function cardData(picked: Picked, hiResUrl: string | undefined, pin: string | nu
     qrOrigin: SITE_URL,
     qrPin: pin,
     hideLabel: true,
+    titles: titlesOf(picked.insect.stats),
   };
 }
 

@@ -8,6 +8,8 @@ import { CoreStats } from '@/lib/types';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { baseMoveFor, secondMoveFor, SECOND_MOVE_LEVEL } from '@/lib/special-moves';
 import { auraClass, frameShines, tierForVisit } from '@/lib/card';
+import { TitleCounts } from '@/lib/duel-minigames';
+import { TitleBadges } from './title-badge';
 
 // 아이에게 보여주고 출력해 줄 곤충 카드 한 장입니다.
 //
@@ -51,6 +53,8 @@ export interface InsectCardData {
   /** 🔐 비밀번호 4자리 — 있으면 QR 에 넣어 찍자마자 들어오게 (lib/ticket-pin.ts) */
   qrPin?: string | null;
   hideLabel?: boolean;
+  /** 🏅 미니게임 칭호 (insects.stats.titles) — 있으면 그림 오른쪽에 메달 */
+  titles?: TitleCounts;
 }
 
 export default function InsectCard({ data }: { data: InsectCardData }) {
@@ -117,6 +121,13 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
                 <span className="card-font-title mt-0.5 text-[0.5625rem] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                   {env.label}
                 </span>
+              </div>
+            )}
+
+            {/* 오른쪽 — 🏅 미니게임 칭호 메달 (출신지 로고 아래, 12/13 Jin) */}
+            {data.titles && (
+              <div className="absolute right-1 top-[4.6rem]">
+                <TitleBadges titles={data.titles} size={40} />
               </div>
             )}
 
