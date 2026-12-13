@@ -28,6 +28,7 @@ import {
   roundName,
   roundSizes,
   matchLabel,
+  isBossMatch,
   showRevived,
   saveTournament,
   serverNow,
@@ -274,7 +275,7 @@ function Admin() {
     window.alert(
       r.paired
         ? `👦 ${kid} 넣었어요! 기다리던 👦 ${r.paired} 와(과) 이번 라운드 마지막에 붙어요.`
-        : `👦 ${kid} 넣었어요! 이번 라운드가 다 끝나면 🔥 패자부활전 — 제일 아깝게 진 친구와 붙어요.`
+        : `👦 ${kid} 넣었어요! 이번 라운드가 다 끝나면 👹 보스 출현! — 제일 아깝게 진 친구와 한 판 더 붙어요.`
     );
   }
 
@@ -440,10 +441,14 @@ function Reveal({ t, onGo }: { t: Tournament; onGo: () => void }) {
   return (
     <section className="flex flex-col items-center gap-[2.4vmin]">
       <p className="attract-gold text-[6vmin] font-black animate-vs-slam">
-        {first?.revival ? '🔥 패자부활전!' : `${roundName(t, roundIdx).startsWith('🏆') ? '' : '🏆 '}${roundName(t, roundIdx)} 대진표!`}
+        {first?.revival ? (isBossMatch(t, first) ? '👹 보스 출현!! 새 도전자 등장!' : '🔥 패자부활전!') : `${roundName(t, roundIdx).startsWith('🏆') ? '' : '🏆 '}${roundName(t, roundIdx)} 대진표!`}
       </p>
       {first?.revival && first.b !== null && (
-        <p className="text-[3.4vmin] font-black text-orange-300 text-center">한끗 차이로 아깝게 진 👦 {t.entrants[first.b].kid} 에게 한 번 더 기회!</p>
+        <p className="text-[3.4vmin] font-black text-orange-300 text-center">
+          {isBossMatch(t, first) && first.a !== null
+            ? `늦게 온 👦 ${t.entrants[first.a].kid} 가 나타났다! 아깝게 진 👦 ${t.entrants[first.b].kid} 와 한 판 더!`
+            : `한끗 차이로 아깝게 진 👦 ${t.entrants[first.b].kid} 에게 한 번 더 기회!`}
+        </p>
       )}
       {revivedHere.map(({ idx }) => (
         <p key={idx} className="text-[3.4vmin] font-black text-orange-300 text-center animate-pop">
@@ -466,7 +471,7 @@ function Reveal({ t, onGo }: { t: Tournament; onGo: () => void }) {
             style={{ animationDelay: `${i * 0.35}s`, animationFillMode: 'both' }}
           >
             <p className={`text-center text-[3vmin] font-black ${m.revival ? 'text-orange-300' : 'text-amber-300'}`}>
-              {m.revival ? '🔥 패자부활전' : round.filter((x) => !x.revival).length === 1 ? roundName(t, m.round).replace('🏆 결승', '🏆 결승전') : `${m.slot + 1}경기`}{' '}
+              {m.revival ? (isBossMatch(t, m) ? '👹 보스 출현!' : '🔥 패자부활전') : round.filter((x) => !x.revival).length === 1 ? roundName(t, m.round).replace('🏆 결승', '🏆 결승전') : `${m.slot + 1}경기`}{' '}
               {m.id === t.current ? '👈 지금!' : m.b === null ? '' : m.winner ? '✅ 끝' : ''}
             </p>
             <div className="mt-[0.8vmin] flex items-center gap-[1vmin]">
@@ -478,7 +483,7 @@ function Reveal({ t, onGo }: { t: Tournament; onGo: () => void }) {
         ))}
         {waiting !== null && (
           <div className="animate-pop w-[min(22vw,32vh)] rounded-[2vmin] border-4 border-dashed border-orange-400/70 bg-slate-900 p-[1.2vmin]" style={{ animationDelay: `${round.length * 0.35}s`, animationFillMode: 'both' }}>
-            <p className="text-center text-[3vmin] font-black text-orange-300">🔥 패자부활전 대기</p>
+            <p className="text-center text-[3vmin] font-black text-orange-300">{t.entrants[waiting]?.late ? '👹 보스 대기' : '🔥 패자부활전 대기'}</p>
             <div className="mt-[0.8vmin] flex items-center gap-[1vmin]">
               {person(waiting)}
               <span className="text-[3.4vmin] font-black text-orange-300">VS</span>
@@ -536,7 +541,7 @@ function Bracket({ t, currentId }: { t: Tournament; currentId: string | null }) 
               const live = m.id === currentId;
               return (
                 <div key={m.id} className={`rounded-lg border ${m.revival ? 'border-dashed border-orange-400/80 ' : ''}${live ? 'border-amber-300 bg-amber-400/15 shadow-[0_0_14px_rgba(251,191,36,0.5)]' : 'border-slate-700 bg-slate-900'}`}>
-                  {m.revival && <p className="px-[0.8vmin] pt-[0.3vmin] text-[1.5vmin] font-black text-orange-300">🔥 패자부활전</p>}
+                  {m.revival && <p className="px-[0.8vmin] pt-[0.3vmin] text-[1.5vmin] font-black text-orange-300">{isBossMatch(t, m) ? '👹 보스 출현!' : '🔥 패자부활전'}</p>}
                   {row('a')}
                   <div className="h-px bg-slate-700" />
                   {row('b')}
@@ -545,7 +550,7 @@ function Bracket({ t, currentId }: { t: Tournament; currentId: string | null }) 
             })}
             {r === t.rounds.length - 1 && t.waiting !== null && t.waiting !== undefined && (
               <div className="rounded-lg border border-dashed border-orange-400/80 bg-slate-900 px-[0.8vmin] py-[0.4vmin] text-[1.8vmin] font-bold">
-                <p className="text-[1.5vmin] font-black text-orange-300">🔥 패자부활전 대기</p>
+                <p className="text-[1.5vmin] font-black text-orange-300">{t.entrants[t.waiting].late ? '👹 보스 대기' : '🔥 패자부활전 대기'}</p>
                 <p className="truncate max-w-[14vmin]">{t.entrants[t.waiting].nick}</p>
               </div>
             )}

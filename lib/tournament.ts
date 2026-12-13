@@ -77,6 +77,8 @@ export interface Entrant {
   kid: string;
   species: string;
   level: number;
+  /** 🙋 늦게 온 친구 (토너먼트 중간에 넣음) — 그 패자부활전은 "👹 보스 출현!" */
+  late?: boolean;
 }
 
 export interface GameResult {
@@ -429,7 +431,7 @@ export function addLateEntrant(t: Tournament, e: Entrant): { t: Tournament; erro
   const round = copy.rounds.length - 1;
   const last = copy.rounds[round];
   if (!last || last.filter((m) => !m.revival).length <= 1) return { t, error: '지금은 결승이라 넣을 수 없어요.' };
-  copy.entrants.push(e);
+  copy.entrants.push({ ...e, late: true });
   const idx = copy.entrants.length - 1;
   if (copy.waiting === null || copy.waiting === undefined) {
     copy.waiting = idx;
@@ -501,9 +503,14 @@ export function roundName(t: Tournament, round: number): string {
   return `${round + 1}라운드`;
 }
 
+/** 늦게 온 친구의 패자부활전 = 👹 보스 출현 (12/13 Jin) */
+export function isBossMatch(t: Tournament, m: Match): boolean {
+  return !!m.revival && m.a !== null && !!t.entrants[m.a]?.late;
+}
+
 /** 경기 이름 — "1라운드 3경기" · "🔥 패자부활전" · "🏆 결승" */
 export function matchLabel(t: Tournament, m: Match): string {
-  if (m.revival) return '🔥 패자부활전';
+  if (m.revival) return isBossMatch(t, m) ? '👹 보스 출현!' : '🔥 패자부활전';
   const name = roundName(t, m.round);
   const count = t.rounds[m.round]?.filter((x) => !x.revival).length ?? 1;
   return count <= 1 ? name : `${name} ${m.slot + 1}경기`;
