@@ -1,6 +1,6 @@
 'use client';
 
-import { CREATURE, IS_DINO } from '@/lib/theme';
+import { THEME, creatureOf, type Theme } from '@/lib/theme';
 import { isArenaDevice } from '@/lib/arena';
 import { clearDraft, readDraft, saveDraft } from '@/lib/draft';
 import { hasBadWord, BAD_WORD_MESSAGE } from '@/lib/bad-words';
@@ -25,15 +25,15 @@ import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
 import { shouldShowFinal } from '@/lib/final-ranking';
 import { isBoothDevice } from '@/lib/booth-device';
-import { fetchExperienceMode } from '@/lib/experience';
+import { fetchCreateTheme, fetchExperienceMode, fetchRoomTheme } from '@/lib/experience';
 import {
   COLLECTING_OPTIONS,
   COLLECTING_QUESTION,
   COLLECTING_NOTE,
-  FAVORITE_INSECTS,
+  favoritesFor,
   OTHER_INSECT_KEY,
-  PRIZES,
-  FAVORITE_TITLE,
+  prizesFor,
+  favoriteTitleFor,
   prizeLabel,
 } from '@/lib/survey';
 
@@ -63,6 +63,28 @@ function StartInner() {
   const [quizQ, setQuizQ] = useState<QuizQuestion | null>(null);
   // 🏫 체험용(교실·도서관 반 번호)이면 퀴즈 상이 레벨 대신 공격력·수비력 +1 (12/13 Jin)
   const [quizBoost, setQuizBoost] = useState(false);
+  // 📍 이 아이 장소의 주제 (12/13 Jin "체험장이 곤충이면 첫 화면 '좋아하는 공룡은?' 도 싹 곤충으로") — 번호가 든 도서관, 아니면 행사장
+  const [startTheme, setStartTheme] = useState<Theme>(THEME);
+  const CREATURE = creatureOf(startTheme);
+  const IS_DINO = startTheme === 'dino';
+  const FAVORITE_INSECTS = favoritesFor(startTheme);
+  const FAVORITE_TITLE = favoriteTitleFor(startTheme);
+  const PRIZES = prizesFor(startTheme);
+  const themeCode = normalizeTicket(ticket);
+  useEffect(() => {
+    let alive = true;
+    void (themeCode ? fetchCreateTheme(themeCode) : fetchRoomTheme()).then((t) => {
+      if (alive && t) setStartTheme(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [themeCode]);
+  // 주제가 바뀌면 다른 주제의 답은 비운다 (공룡 목록에서 고른 '티라노' 가 곤충 질문에 남지 않게)
+  useEffect(() => {
+    setFavorite((f) => (f && f !== OTHER_INSECT_KEY && !favoritesFor(startTheme).includes(f) ? '' : f));
+    setPrize((pz) => (pz && !prizesFor(startTheme).some((o) => o.key === pz) ? '' : pz));
+  }, [startTheme]);
   // ⚔️ (체험용) 토너먼트 중이고 이 아이가 선수면 QR 로 들어오자마자 대결장(/duel)으로 (11/25 Jin)
   const [duelCheck, setDuelCheck] = useState<'checking' | 'no'>('checking');
   useEffect(() => {

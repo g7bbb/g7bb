@@ -1,4 +1,4 @@
-import { IS_DINO } from './theme';
+import { IS_DINO, type Theme } from './theme';
 // 선물 목록과 설문 문항을 한곳에 모아둡니다.
 // 화면 / 구글 시트 / 인쇄용 종이가 모두 이 파일을 보고 같은 값을 쓰도록 하기 위함입니다.
 // 내용을 바꾸고 싶으면 이 파일만 고치면 됩니다.
@@ -31,6 +31,10 @@ const INSECT_PRIZES: PrizeOption[] = [
 
 /** 지금 주제의 상품 선택지 (/start 2번 질문) */
 export const PRIZES: PrizeOption[] = IS_DINO ? DINO_PRIZES : INSECT_PRIZES;
+/** 📍 장소 주제별 상품 선택지 (12/13 Jin — 체험장이 곤충이면 /start 도 곤충) */
+export function prizesFor(theme: Theme): PrizeOption[] {
+  return theme === 'dino' ? DINO_PRIZES : INSECT_PRIZES;
+}
 
 /** 대전(10/3~4) 때 선택지 — 옛 기록의 이름을 찾을 때만 쓴다 */
 const PAST_PRIZES: PrizeOption[] = [
@@ -106,6 +110,13 @@ const FAVORITE_INSECT_LIST: string[] = [
 
 export const FAVORITE_INSECTS: string[] = IS_DINO ? FAVORITE_DINOS : FAVORITE_INSECT_LIST;
 export const FAVORITE_TITLE = IS_DINO ? '1. 제일 좋아하는 공룡은?' : '1. 제일 좋아하는 곤충은?';
+/** 📍 장소 주제별 1번 질문 (12/13) */
+export function favoritesFor(theme: Theme): string[] {
+  return theme === 'dino' ? FAVORITE_DINOS : FAVORITE_INSECT_LIST;
+}
+export function favoriteTitleFor(theme: Theme): string {
+  return theme === 'dino' ? '1. 제일 좋아하는 공룡은?' : '1. 제일 좋아하는 곤충은?';
+}
 
 export const OTHER_INSECT_KEY = '기타';
 
