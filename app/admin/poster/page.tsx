@@ -19,6 +19,7 @@ import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
 import { eventFor, SEASON_FROM } from '@/lib/event-config';
 import { playSound, unlockAudio } from '@/lib/sfx';
+import { ClassRange, loadRoomSettings, ROOM_LABEL, roomForTicket, RoomKey } from '@/lib/tournament';
 
 // ─────────────────────────────────────────────────────────────
 // 직원용: 곤충 찾기 → 원본 그림 받기 / A3 포스터 인쇄 (2026-10-01 Jin: "내 곤충 A3 포스터로 뽑아보려고")
@@ -71,6 +72,29 @@ function PosterDesk() {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<ListRow[]>([]);
   const [owners, setOwners] = useState<Map<string, Owner>>(new Map());
+  // 📁 폴더: 🎪 행사용 / 📚 도서관(체험용)별 (12/13 Jin "사진 목록을 체험·행사용으로, 체험용은 도서관 이름으로 폴더")
+  //   어느 폴더인지 = 아이 종이 번호가 직원 메뉴 📚 도서관 반 번호 범위 안인지 (`roomForTicket`). 기기에 기억.
+  const [folder, setFolder] = useState<Folder>('all');
+  const folderRef = useRef<Folder>('all');
+  folderRef.current = folder;
+  const [ranges, setRanges] = useState<Record<RoomKey, ClassRange | null>>({ '': null, '1': null, '2': null });
+  const rangesRef = useRef(ranges);
+  rangesRef.current = ranges;
+  useEffect(() => {
+    try {
+      const f = localStorage.getItem('g7bb-poster-folder');
+      if (f === 'all' || f === 'event' || f === '' || f === '1' || f === '2') setFolder(f as Folder);
+    } catch {}
+    void loadRoomSettings()
+      .then((r) => setRanges(r.ranges))
+      .catch(() => {});
+  }, []);
+  function chooseFolder(f: Folder) {
+    setFolder(f);
+    try {
+      localStorage.setItem('g7bb-poster-folder', f);
+    } catch {}
+  }
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -208,6 +232,8 @@ function PosterDesk() {
         try {
           navigator.vibrate?.([200, 100, 200]);
         } catch {}
+        // 📁 지금 보는 폴더의 아이만 자동으로 연다 (부스 촬영 중에 도서관 아이가 열리지 않게)
+        if (!inFolder(folderRef.current, folderOf(owner?.ticket_code, rangesRef.current))) return;
         if (!pickedRef.current) void open(newest, owner);
         else setNextUp({ ...newest, owner });
       } catch {
@@ -571,8 +597,41 @@ function PosterDesk() {
       )}
 
       <div className="no-print flex flex-col gap-2">
-        <p className="text-xs text-slate-400">{rows.length ? `곤충 ${rows.length}마리` : searching ? '' : '찾은 곤충이 없어요.'}</p>
-        {rows.map((row) => {
+        {/* 📁 폴더 — 검색 중(번호·이름)에는 전부 보여줌 */}
+        {(() => {
+          const counts = new Map<FolderKey, number>();
+          rows.forEach((r) => {
+            const k = folderOf(owners.get(r.player_id)?.ticket_code, ranges);
+            counts.set(k, (counts.get(k) ?? 0) + 1);
+          });
+          const rooms = (['1', '2', ''] as RoomKey[]).filter((r) => ranges[r] || counts.get(r));
+          const tabs: { key: Folder; label: string }[] = [
+            { key: 'all', label: `📂 전체 ${rows.length}` },
+            { key: 'event', label: `🎪 행사용 ${counts.get('event') ?? 0}` },
+            ...rooms.map((r) => ({ key: r as Folder, label: `${r ? ROOM_LABEL[r] : '🏫 체험(기본)'} ${counts.get(r) ?? 0}` })),
+          ];
+          return (
+            <div className="flex flex-wrap gap-1.5">
+              {tabs.map((t) => (
+                <button
+                  key={t.key || 'base'}
+                  onClick={() => chooseFolder(t.key)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-black border-2 ${
+                    folder === t.key ? 'bg-amber-400 text-slate-900 border-amber-200' : 'bg-slate-800 text-slate-200 border-slate-600'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
+        {(() => {
+          const shown = query.trim() ? rows : rows.filter((r) => inFolder(folder, folderOf(owners.get(r.player_id)?.ticket_code, ranges)));
+          return (
+            <>
+        <p className="text-xs text-slate-400">{shown.length ? `곤충 ${shown.length}마리` : searching ? '' : '찾은 곤충이 없어요.'}</p>
+        {shown.map((row) => {
           const owner = owners.get(row.player_id);
           return (
             <button
@@ -598,9 +657,22 @@ function PosterDesk() {
             </button>
           );
         })}
+            </>
+          );
+        })()}
       </div>
     </main>
   );
+}
+
+/** 📁 목록 폴더 — 'event' = 행사용(도서관 번호 밖), RoomKey = 그 도서관 반 번호 안 */
+type FolderKey = 'event' | RoomKey;
+type Folder = 'all' | FolderKey;
+function folderOf(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>): FolderKey {
+  return roomForTicket(ticket, ranges) ?? 'event';
+}
+function inFolder(folder: Folder, key: FolderKey): boolean {
+  return folder === 'all' || folder === key;
 }
 
 function cardData(picked: Picked, hiResUrl: string | undefined, pin: string | null): InsectCardData {
