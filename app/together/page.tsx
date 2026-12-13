@@ -1,6 +1,6 @@
 'use client';
 
-import { CREATURE, CREATURE_EMOJI } from '@/lib/theme';
+import { useRoomCreature } from '@/lib/experience';
 import RoomBadge from '../room-badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminGate from '@/app/admin/admin-gate';
@@ -53,6 +53,8 @@ function Together() {
   // ▶️ 발표 자동 넘기기 / ⏸ 멈춤
   const [auto, setAuto] = useState(false);
   const [paused, setPaused] = useState(false);
+  // 📍 이 기기 장소의 주제 글자 (도서관 = 곤충, 행사장 = 직원 메뉴에서 고른 것)
+  const { creature: CREATURE, emoji: CREATURE_EMOJI } = useRoomCreature();
   // 🙅 토너먼트 안 나갈 아이 (✋ 버튼, 12/13 Jin "배틀하기 싫어하는 애들")
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   useEffect(() => {

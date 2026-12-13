@@ -1,19 +1,19 @@
 'use client';
 
-import { CREATURE } from '@/lib/theme';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { BrandLogo } from '@/app/brand-logo';
 import { GAME_TITLE } from '@/lib/brand';
 import { SITE_URL } from '@/lib/site';
-import { useExperienceMode } from '@/lib/experience';
+import { useExperienceMode, useRoomCreature } from '@/lib/experience';
 
 // 부스 태블릿에 띄워두는 "내 폰으로 하기" QR 화면 (2026-10-02 Jin).
 // QR 은 화면 주소가 아니라 SITE_URL 로 만든다 — 어디서 열어도 진짜 앱 주소가 나온다 (lib/site.ts).
 // 🧪 체험 모드(11/26 Jin): 직원이 큰 화면에 띄움 → 아이가 폰으로 찍고 → 종이 QR → 곤충 만들기 → 내 카드. 큰 화면에 맞게 크게.
 export default function QrPage() {
   const exp = useExperienceMode(null, true); // 직원 큰 화면 — 도서관 반 번호만 정해져 있어도 체험용 QR
+  const { creature: CREATURE } = useRoomCreature(); // 📍 이 기기 장소의 주제 (12/13)
   const [qr, setQr] = useState('');
   useEffect(() => {
     QRCode.toDataURL(SITE_URL, { margin: 1, width: 720, color: { dark: '#020617', light: '#ffffff' } })

@@ -6,7 +6,7 @@ import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
 import { fetchRoomSettings, setClassRange, setCreateTheme, setExperienceMode } from '@/lib/experience';
-import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom } from '@/lib/tournament';
+import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom, themeForRoom } from '@/lib/tournament';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
@@ -147,6 +147,7 @@ export default function AdminHome() {
       `}</style>
       <main className={`admin-menu pc-${pc} max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8 content-start`} style={{ wordBreak: 'keep-all' }}>
         <h1 className="text-2xl font-black text-center mb-2">🧑‍🏫 직원 메뉴</h1>
+        <LocationPanel />
         <ModeSwitch />
         <BoothDeviceSwitch />
         {MENU.map((m) => (
@@ -248,36 +249,41 @@ function ModeSwitch() {
         })}
       </div>
       <p className="admin-desc mt-2 text-xs font-bold text-amber-200">⚠️ 이 두 칸은 사이트 전체(모든 기기)를 바꿔요. 부스 + 도서관을 같이 하는 날엔 🎪 행사용 그대로 두고 아래 📚 도서관 번호만 넣어요.</p>
-      <CreateThemeSwitch />
-      {on === false && (
-        <>
-          {LIB_ROOMS.map((room) => (
-            <ClassRangeBox key={room} room={room} range={ranges[room]} onSaved={(r) => setRanges((prev) => ({ ...prev, [room]: r }))} />
-          ))}
-          <DeviceRoomPicker />
-        </>
-      )}
+      {on === false &&
+        LIB_ROOMS.map((room) => (
+          <ClassRangeBox key={room} room={room} range={ranges[room]} onSaved={(r) => setRanges((prev) => ({ ...prev, [room]: r }))} />
+        ))}
     </div>
   );
 }
 
 /**
- * 🐞 만들기 기본 주제 스위치 (12/13 Jin "양천 번호 아이들인데도 공룡으로 떠 — 곤충 스위치 만들어줘").
- * 사이트 전체 — 곤충이면 모든 아이의 만들기 화면이 곤충으로 시작 (🦖 버튼으로 바꿀 수는 있음). 저장 = T-ROOM survey.createTheme.
+ * 📍 이 기기는 어디? + 🦖🐞 여기서 만들 것 (12/13 Jin "지금 이 화면이 어딘지 물어보는 걸 제일 위로 · 그 밑에 공룡/곤충을 고르면 그 행사장에서는 그걸로 통일")
+ * 장소 = 기기 localStorage(`g7bb-room`, 다같이 보기·토너먼트 큰 화면도 이걸 씀). 주제 = 그 장소 줄(T-ROOM / T-ROOM-1 / T-ROOM-2)의 survey.createTheme.
+ * 아이 쪽: 번호가 그 도서관 반 번호 안이면 그 도서관 주제, 아니면 🎪 행사장 주제 (`fetchCreateTheme`).
  */
-function CreateThemeSwitch() {
-  const [theme, setTheme] = useState<'insect' | 'dino' | null | undefined>(undefined);
+function LocationPanel() {
+  const [room, setRoom] = useState<RoomKey | null>(null);
+  const [themes, setThemes] = useState<Record<RoomKey, 'insect' | 'dino' | null> | null>(null);
+  const [ranges, setRanges] = useState<Record<RoomKey, ClassRange | null>>({ '': null, '1': null, '2': null });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void fetchRoomSettings().then((r) => setTheme(r.createTheme ?? null));
+    setRoom(deviceRoom());
+    void fetchRoomSettings().then((r) => {
+      setThemes(r.themes);
+      setRanges(r.ranges);
+    });
   }, []);
-  const cur = theme === 'insect' ? 'insect' : 'dino';
-  async function pick(next: 'insect' | 'dino') {
-    if (theme === undefined || next === cur) return;
+  if (room === null) return null;
+  const opts: RoomKey[] = ['', '1', '2'];
+  const label = (r: RoomKey) => (r ? ROOM_LABEL[r] : '🎪 행사장');
+  const cur = themes ? themeForRoom(room, themes) : null;
+  async function pickTheme(t: 'insect' | 'dino') {
+    if (room === null || !themes || t === cur) return;
     setBusy(true);
     try {
-      await setCreateTheme(next === 'insect' ? 'insect' : null);
-      setTheme(next === 'insect' ? 'insect' : null);
+      await setCreateTheme(t, room);
+      setThemes({ ...themes, [room]: t });
     } catch {
       window.alert('바꾸지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
     } finally {
@@ -285,62 +291,46 @@ function CreateThemeSwitch() {
     }
   }
   return (
-    <div className="mt-3 rounded-xl border-2 border-amber-400/60 bg-amber-500/10 px-3 py-3">
-      <p className="text-base font-black">🦖🐞 만들기 기본 주제 {theme === undefined && <span className="text-slate-400 text-sm">불러오는 중…</span>}</p>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {(['dino', 'insect'] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => void pick(t)}
-            disabled={busy || theme === undefined}
-            className={`rounded-lg px-2 py-2.5 font-black text-lg border-2 disabled:opacity-60 ${
-              cur === t && theme !== undefined
-                ? t === 'dino'
-                  ? 'bg-lime-400 text-slate-900 border-lime-200'
-                  : 'bg-amber-400 text-slate-900 border-amber-200'
-                : 'bg-slate-900 text-slate-200 border-slate-700'
-            }`}
-          >
-            {t === 'dino' ? '🦖 공룡' : '🐞 곤충'}
-            {cur === t && theme !== undefined && ' ✓'}
-          </button>
-        ))}
-      </div>
-      <p className="admin-desc mt-2 text-xs text-slate-300">
-        모든 아이의 만들기 화면이 이걸로 시작해요 (부스 포함 · 아이가 위 버튼으로 바꿀 수는 있어요). 📚 도서관 반 번호 아이는 늘 곤충. 아이 기기는 새로고침하면 바뀌어요.
-      </p>
-    </div>
-  );
-}
-
-/**
- * 📺 이 기기 = 어느 도서관 (12/11 Jin "도서관1·2 동시에") — 다같이 보기·토너먼트 큰 화면이 그 도서관 아이·대진표만.
- * 배틀 태블릿은 아이 번호로 저절로 그 도서관 대진표를 찾아서 안 골라도 된다.
- */
-function DeviceRoomPicker() {
-  const [room, setRoom] = useState<RoomKey | null>(null);
-  useEffect(() => setRoom(deviceRoom()), []);
-  if (room === null) return null;
-  const opts: RoomKey[] = ['', '1', '2'];
-  return (
-    <div className="mt-3 rounded-xl border-2 border-violet-400/60 bg-violet-500/10 px-3 py-3">
-      <p className="text-base font-black">📺 이 기기(큰 화면)는 어느 도서관?</p>
-      <p className="admin-desc mt-1 text-xs text-slate-300">다같이 보기 · 토너먼트 화면을 띄울 노트북에서 골라요. 그 도서관 아이 · 대진표만 나와요. (배틀 태블릿은 안 골라도 돼요)</p>
+    <div className="admin-item rounded-2xl px-4 py-3 border-2 border-violet-400/70 bg-violet-500/10" style={{ wordBreak: 'keep-all' }}>
+      <p className="admin-title text-lg font-black">📍 지금 이 기기는 어디야?</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {opts.map((o) => (
           <button
-            key={o || 'none'}
+            key={o || 'event'}
             onClick={() => {
               setDeviceRoom(o);
               setRoom(o);
             }}
-            className={`rounded-lg px-2 py-2 font-black text-sm border-2 ${room === o ? 'bg-violet-400 text-slate-900 border-violet-200' : 'bg-slate-900 text-slate-200 border-slate-700'}`}
+            className={`rounded-lg px-2 py-2.5 font-black text-sm border-2 ${room === o ? 'bg-violet-400 text-slate-900 border-violet-200' : 'bg-slate-900 text-slate-200 border-slate-700'}`}
           >
-            {o ? ROOM_LABEL[o].replace('📚 ', '') : '안 정함'}
+            {label(o)}
             {room === o && ' ✓'}
           </button>
         ))}
       </div>
+      <p className="admin-desc mt-1 text-xs text-slate-400">다같이 보기 · 토너먼트 큰 화면도 여기 고른 곳 아이들만 보여줘. (배틀 태블릿은 안 골라도 돼)</p>
+      {room && !ranges[room] && (
+        <p className="admin-desc mt-1 text-xs font-bold text-amber-300">⚠️ {label(room)} 반 번호가 아직 비어 있어 — 아래 🎛️ 게임 모드 칸에서 번호를 넣어줘야 아이들이 이 도서관으로 들어와.</p>
+      )}
+      <p className="admin-title mt-3 text-base font-black">🦖🐞 {label(room)}에서 만들 것</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(['dino', 'insect'] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => void pickTheme(t)}
+            disabled={busy || !themes}
+            className={`rounded-lg px-2 py-2.5 font-black text-lg border-2 disabled:opacity-60 ${
+              cur === t ? (t === 'dino' ? 'bg-lime-400 text-slate-900 border-lime-200' : 'bg-amber-400 text-slate-900 border-amber-200') : 'bg-slate-900 text-slate-200 border-slate-700'
+            }`}
+          >
+            {t === 'dino' ? '🦖 공룡' : '🐞 곤충'}
+            {cur === t && ' ✓'}
+          </button>
+        ))}
+      </div>
+      <p className="admin-desc mt-1 text-xs text-slate-400">
+        {room ? `${label(room)} 반 번호 아이들` : '도서관 반 번호가 아닌 모든 아이(부스)'}은 만들기 화면이 이걸로 고정돼 (🦖/🐞 고르기 버튼 없음). 아이 기기는 새로고침하면 바뀌어.
+      </p>
     </div>
   );
 }

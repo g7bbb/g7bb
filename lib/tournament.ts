@@ -13,6 +13,7 @@
  *   - 승패는 **같은 씨앗(seed)으로 굴린 같은 계산**이라 어느 기기에서 계산해도 똑같이 나온다.
  */
 import { supabase } from './supabaseClient';
+import { THEME } from './theme';
 import { Insect, Player } from './types';
 import { statsForInsect } from './insect-stats';
 import { BattleResult, BattleSide, resolveBattle, rollBattle } from './battle-engine';
@@ -586,9 +587,9 @@ export function saveRoomMode(on: boolean): Promise<void> {
   return queue(() => patchRoom('', { mode: on ? 'class' : null }));
 }
 
-/** 🐞 만들기 기본 주제 스위치 (12/13 Jin) — 기본 T-ROOM 줄의 survey.createTheme (사이트 전체, null = 공룡) */
-export function saveCreateTheme(theme: 'insect' | 'dino' | null): Promise<void> {
-  return queue(() => patchRoom('', { createTheme: theme }));
+/** 🐞 장소(방)마다 만들기 주제 (12/13 Jin) — 그 방 줄의 survey.createTheme ('' = 🎪 행사장) */
+export function saveCreateTheme(theme: 'insect' | 'dino' | null, room: RoomKey = ''): Promise<void> {
+  return queue(() => patchRoom(room, { createTheme: theme }));
 }
 
 /** 체험 모드인지 (T-ROOM survey.mode === 'class') */
@@ -614,8 +615,14 @@ export interface RoomSettings {
   range: ClassRange | null;
   /** 방마다 범위 */
   ranges: Record<RoomKey, ClassRange | null>;
-  /** 🐞 만들기 기본 주제 (12/13 Jin "곤충 스위치") — null = 기본(공룡) */
+  /** 🐞 만들기 주제 (12/13 Jin "곤충 스위치") — 기본 줄('' = 🎪 행사장) 값, null = 기본(공룡) */
   createTheme?: 'insect' | 'dino' | null;
+  /** 📍 장소(방)마다 만들기 주제 (12/13 Jin "그 행사장에서는 그걸로 통일") — null = 안 정함(기본값은 themeForRoom) */
+  themes: Record<RoomKey, 'insect' | 'dino' | null>;
+}
+/** 그 장소의 만들기 주제 — 정한 값, 없으면 행사장 = 사이트 기본(THEME) · 도서관 = 곤충 */
+export function themeForRoom(room: RoomKey, themes: Record<RoomKey, 'insect' | 'dino' | null> | undefined): 'insect' | 'dino' {
+  return themes?.[room] ?? (room ? 'insect' : THEME);
 }
 function asRange(v: any): ClassRange | null {
   const from = Number(v?.from);
@@ -630,6 +637,7 @@ export async function loadRoomSettings(room: RoomKey = currentRoom()): Promise<R
   const ranges: Record<RoomKey, ClassRange | null> = { '': null, '1': null, '2': null };
   let on = false;
   let createTheme: 'insect' | 'dino' | null = null;
+  const themes: Record<RoomKey, 'insect' | 'dino' | null> = { '': null, '1': null, '2': null };
   const seen = new Set<string>();
   ((data as any[]) ?? []).forEach((r) => {
     if (seen.has(r.ticket_code)) return; // 첫 줄만
@@ -637,9 +645,12 @@ export async function loadRoomSettings(room: RoomKey = currentRoom()): Promise<R
     const key: RoomKey = r.ticket_code === ROOM_TICKET ? '' : asRoom(String(r.ticket_code).slice(ROOM_TICKET.length + 1));
     ranges[key] = asRange(r.survey?.classRange);
     if (key === '' && r.survey?.mode === 'class') on = true;
-    if (key === '' && (r.survey?.createTheme === 'insect' || r.survey?.createTheme === 'dino')) createTheme = r.survey.createTheme;
+    if (r.survey?.createTheme === 'insect' || r.survey?.createTheme === 'dino') {
+      themes[key] = r.survey.createTheme;
+      if (key === '') createTheme = r.survey.createTheme;
+    }
   });
-  return { on, range: ranges[room], ranges, createTheme };
+  return { on, range: ranges[room], ranges, createTheme, themes };
 }
 export function saveClassRange(range: ClassRange | null, room: RoomKey = currentRoom()): Promise<void> {
   return queue(() => patchRoom(room, { classRange: range ? asRange(range) : null }));

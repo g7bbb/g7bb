@@ -232,33 +232,26 @@ export default function UploadPage() {
   const result = attempts[picked] ?? null;
   // 🧪 체험 모드: 다시 만들기 없음 — 한 번만 (11/26 Jin, AI 비용). 테스트 번호(900~)는 그대로 3번
   const exp = useExperienceMode();
-  // 📚 도서관·교실 반 번호 아이(체험용)는 곤충으로 만든다 (12/13 Jin "양천·박달에서 공룡으로 떠, 곤충 버전으로")
-  //   부스(행사용) 아이는 그대로 기본 공룡 + 🦖/🐞 고르기. 임시 저장에 '공룡'이 남아 있어도 한 번 곤충으로 돌린다.
-  const classKid = useExperienceMode(player?.ticket_code ?? null);
-  const classThemeSet = useRef(false);
-  useEffect(() => {
-    if (classKid !== true || classThemeSet.current) return;
-    classThemeSet.current = true;
-    if (theme !== 'insect') chooseTheme('insect');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classKid]);
-  // 🐞 직원 메뉴 '만들기 기본 주제' 스위치가 곤충이면 (12/13 Jin "곤충 스위치") — 누구나 곤충으로 시작 (🦖 버튼은 그대로라 바꿀 수 있음)
-  const playerId = player?.id;
+  // 📍 장소마다 만들기 주제를 통일 (12/13 Jin "직원 화면에서 공룡/곤충을 고르면 그 행사장에서는 그걸로 통일")
+  //   아이 번호가 📚 도서관 반 번호 안이면 그 도서관, 아니면 🎪 행사장 — 직원 메뉴 맨 위에서 정한 값(안 정했으면 행사장 공룡 · 도서관 곤충).
+  //   정해지면 🦖/🐞 고르기 버튼은 숨기고 그 주제로 고정(임시 저장의 다른 주제도 돌림). 못 읽으면 예전처럼 버튼이 보임.
+  const playerTicket = player?.ticket_code;
+  const [lockedTheme, setLockedTheme] = useState<Theme | null | 'loading'>('loading');
   const themeRef = useRef(theme);
   themeRef.current = theme;
   useEffect(() => {
-    if (!playerId) return;
+    if (!playerTicket) return;
     let alive = true;
-    void fetchCreateTheme().then((t) => {
-      if (!alive || t !== 'insect' || classThemeSet.current) return;
-      classThemeSet.current = true;
-      if (themeRef.current !== 'insect') chooseTheme('insect');
+    void fetchCreateTheme(playerTicket).then((t) => {
+      if (!alive) return;
+      setLockedTheme(t);
+      if (t && themeRef.current !== t) chooseTheme(t);
     });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerId]);
+  }, [playerTicket]);
   const oneShot = exp === true && !(player && isTestTicket(player.ticket_code));
   const maxAttempts = oneShot ? 1 : MAX_ATTEMPTS;
   const attemptsLeft = maxAttempts - attempts.length;
@@ -541,8 +534,8 @@ export default function UploadPage() {
           <div>
             {/* 자유 입력이면 AI가 어떤 종인지 몰라 생김새를 틀리게 그립니다.
                 목록에서 고르게 해야 그 종의 실제 생김새 규칙을 함께 넘길 수 있습니다. */}
-            {/* 🦖🐞 주제 고르기 (12/10 Jin) — 기본 공룡. 체험용(도서관 반) 아이는 곤충만이라 안 보임 */}
-            <div className={`mb-3 grid grid-cols-2 gap-2 ${classKid === true ? 'hidden' : ''}`}>
+            {/* 🦖🐞 주제 고르기 (12/10 Jin) — 직원 메뉴에서 장소 주제가 정해지면(늘) 안 보임, 못 읽었을 때만 */}
+            <div className={`mb-3 grid grid-cols-2 gap-2 ${lockedTheme !== null ? 'hidden' : ''}`}>
               {THEMES.map((t) => (
                 <button
                   key={t}

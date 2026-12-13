@@ -89,6 +89,65 @@ function PosterDesk() {
       .then((r) => setRanges(r.ranges))
       .catch(() => {});
   }, []);
+  // 📦 폴더 원본 그림 한꺼번에 받기 (12/13 Jin "한꺼번에 받는 기능") — ZIP 하나 + 목록.csv. 그림은 6장씩 끊어 받는다.
+  const [zipping, setZipping] = useState<string | null>(null);
+  async function downloadFolderZip(list: ListRow[], folderName: string, slug: string) {
+    if (!list.length || zipping) return;
+    if (list.length > 150 && !window.confirm(`${list.length}장이야. 폰이면 무거울 수 있어 (PC 추천). 받을까?`)) return;
+    setZipping(`0 / ${list.length}`);
+    try {
+      const { zipSync, strToU8 } = await import('fflate');
+      // 몇 번째 곤충인지 (아이별, 만든 순서)
+      const order = new Map<string, number>();
+      const byKid = new Map<string, ListRow[]>();
+      rows.forEach((r) => byKid.set(r.player_id, [...(byKid.get(r.player_id) ?? []), r]));
+      byKid.forEach((rs) => [...rs].sort((a, b) => a.created_at.localeCompare(b.created_at)).forEach((r, i) => order.set(r.id, i + 1)));
+      const files: Record<string, Uint8Array> = {};
+      const csv: string[] = ['번호,곤충 이름,아이 이름,종류,레벨,만든 시각,파일'];
+      const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      let done = 0;
+      for (let i = 0; i < list.length; i += 6) {
+        const chunk = list.slice(i, i + 6);
+        const { data, error: e } = await supabase.from('insects').select('id, image_base64, mime_type').in('id', chunk.map((r) => r.id));
+        if (e) throw e;
+        const imgs = new Map(((data || []) as any[]).map((d) => [d.id, d]));
+        chunk.forEach((r) => {
+          const d = imgs.get(r.id);
+          const owner = owners.get(r.player_id);
+          const no = displayTicket(owner?.ticket_code) || 'x';
+          const ext = String(d?.mime_type || '').includes('png') ? 'png' : 'jpg';
+          let name = `G7BB_${no}_${order.get(r.id) ?? 1}.${ext}`;
+          while (files[name]) name = name.replace(/(\.\w+)$/, '_b$1');
+          if (d?.image_base64) {
+            const bin = atob(String(d.image_base64).replace(/^data:[^,]*,/, ''));
+            const u8 = new Uint8Array(bin.length);
+            for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+            files[name] = u8;
+          }
+          csv.push([q(no), q(r.nickname), q(owner?.display_name), q(r.species), q(r.level ?? 1), q(new Date(r.created_at).toLocaleString('ko-KR')), q(d?.image_base64 ? name : '(그림 없음)')].join(','));
+        });
+        done += chunk.length;
+        setZipping(`${done} / ${list.length}`);
+      }
+      files['list.csv'] = strToU8('\uFEFF' + csv.join('\r\n'));
+      const zipped = zipSync(files, { level: 0 }); // JPG 는 이미 압축돼 있어서 그대로 담기만
+      const blob = new Blob([zipped], { type: 'application/zip' });
+      const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, '');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      // ⚠️ 파일 이름은 영어로 (한글이면 브라우저에 따라 'download' 로 바뀜)
+      a.download = `G7BB_${slug}_${day}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      setZipping(null);
+      window.alert(`📦 ${folderName} ${list.length}장을 받았어! (G7BB_${slug}_${day}.zip · 안에 list.csv 목록)`);
+    } catch (err: any) {
+      setZipping(null);
+      window.alert(`받지 못했어요: ${err?.message || err}`);
+    }
+  }
   function chooseFolder(f: Folder) {
     setFolder(f);
     try {
@@ -631,6 +690,20 @@ function PosterDesk() {
           return (
             <>
         <p className="text-xs text-slate-400">{shown.length ? `곤충 ${shown.length}마리` : searching ? '' : '찾은 곤충이 없어요.'}</p>
+        {shown.length > 0 && (
+          <button
+            onClick={() => {
+              const name = query.trim() ? '찾은 곤충' : FOLDER_NAME[folder];
+              const slug = query.trim() ? 'search' : FOLDER_SLUG[folder];
+              void downloadFolderZip(shown, name, slug);
+            }}
+            disabled={!!zipping}
+            className="rounded-xl bg-sky-500 text-slate-900 px-4 py-2.5 font-black text-left disabled:opacity-70"
+          >
+            {zipping ? `📦 모으는 중… ${zipping}` : `📦 ${query.trim() ? '찾은 곤충' : FOLDER_NAME[folder]} 원본 그림 ${shown.length}장 한꺼번에 받기 (ZIP)`}
+            <span className="block text-[11px] font-bold opacity-80">파일 이름 = G7BB_번호_몇번째.jpg · 안에 list.csv (번호·곤충 이름·아이 이름)</span>
+          </button>
+        )}
         {shown.map((row) => {
           const owner = owners.get(row.player_id);
           return (
@@ -671,6 +744,8 @@ type Folder = 'all' | FolderKey;
 function folderOf(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>): FolderKey {
   return roomForTicket(ticket, ranges) ?? 'event';
 }
+const FOLDER_NAME: Record<Folder, string> = { all: '전체', event: '행사용', '': '체험(기본)', '1': '박달도서관', '2': '양천도서관' };
+const FOLDER_SLUG: Record<Folder, string> = { all: 'all', event: 'event', '': 'class', '1': 'bakdal', '2': 'yangcheon' };
 function inFolder(folder: Folder, key: FolderKey): boolean {
   return folder === 'all' || folder === key;
 }

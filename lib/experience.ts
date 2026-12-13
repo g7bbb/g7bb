@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ClassRange, RoomKey, RoomSettings, currentRoom, loadRoomSettings, roomForTicket, saveClassRange, saveCreateTheme, saveRoomMode } from './tournament';
+import { ClassRange, RoomKey, RoomSettings, currentRoom, loadRoomSettings, roomForTicket, saveClassRange, saveCreateTheme, saveRoomMode, themeForRoom } from './tournament';
 import { getCurrentPlayer } from './session';
+import { CREATURE, CREATURE_EMOJI, creatureEmojiOf, creatureOf } from './theme';
 
 /**
  * 🧪 체험 모드 스위치 (2026-11-25 Jin: "아이들에게 행사용 내용을 볼 수 없게")
@@ -56,7 +57,7 @@ export async function fetchRoomSettings(room: RoomKey = currentRoom()): Promise<
     return s;
   } catch {
     const ranges = rememberedRanges() ?? NO_RANGES;
-    return { on: rememberedMode() ?? false, range: ranges[room], ranges };
+    return { on: rememberedMode() ?? false, range: ranges[room], ranges, themes: { '': null, '1': null, '2': null } };
   }
 }
 
@@ -77,16 +78,28 @@ export async function fetchExperienceMode(ticket?: string | null, anyClass = fal
   return roomForTicket(code, s.ranges) !== null;
 }
 
-/** 🐞 만들기 기본 주제 (직원 메뉴 스위치) — 'insect' 면 만들기 화면이 곤충으로 시작. 못 읽으면 null(공룡) */
-export async function fetchCreateTheme(): Promise<'insect' | 'dino' | null> {
+/**
+ * 🐞 이 아이의 만들기 주제 (12/13 Jin "그 행사장에서는 그걸로 통일") — 아이 번호가 든 도서관, 아니면 🎪 행사장('')의 값.
+ * 못 읽으면 null (만들기 화면은 예전처럼 아이가 🦖/🐞 고름).
+ */
+export async function fetchCreateTheme(ticket?: string | null): Promise<'insect' | 'dino' | null> {
   try {
-    return (await loadRoomSettings()).createTheme ?? null;
+    const s = await loadRoomSettings();
+    return themeForRoom(roomForTicket(ticket, s.ranges) ?? '', s.themes);
   } catch {
     return null;
   }
 }
-export async function setCreateTheme(theme: 'insect' | 'dino' | null): Promise<void> {
-  await saveCreateTheme(theme);
+/** 큰 화면(다같이 보기·QR): 이 기기 장소의 주제 */
+export async function fetchRoomTheme(room: RoomKey = currentRoom()): Promise<'insect' | 'dino' | null> {
+  try {
+    return themeForRoom(room, (await loadRoomSettings()).themes);
+  } catch {
+    return null;
+  }
+}
+export async function setCreateTheme(theme: 'insect' | 'dino' | null, room: RoomKey = ''): Promise<void> {
+  await saveCreateTheme(theme, room);
 }
 
 export async function setExperienceMode(on: boolean): Promise<void> {
@@ -130,3 +143,18 @@ export function useExperienceMode(ticket?: string | null, anyClass = false): boo
 
 /** 체험 모드일 때 아이가 못 들어가는 행사용 화면 */
 export const EVENT_ONLY_PATHS = ['/battle', '/ranking', '/gallery', '/badges', '/tips', '/my-rank', '/next-game', '/guide'];
+
+/** 큰 화면 글자용: 이 기기 장소(📍 직원 메뉴)의 주제 이름 — 처음엔 사이트 기본, 곧 그 장소 값 (12/13 Jin "그 행사장은 그걸로 통일") */
+export function useRoomCreature(): { creature: string; emoji: string } {
+  const [v, setV] = useState({ creature: CREATURE, emoji: CREATURE_EMOJI });
+  useEffect(() => {
+    let alive = true;
+    void fetchRoomTheme().then((t) => {
+      if (alive && t) setV({ creature: creatureOf(t), emoji: creatureEmojiOf(t) });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return v;
+}
