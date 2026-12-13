@@ -17,6 +17,7 @@ import {
   findMatch,
   loadInsect,
   loadTodayInsects,
+  loadExcluded,
   loadTournament,
   makeTournament,
   newSeed,
@@ -200,7 +201,9 @@ function Admin() {
     setBusy(true);
     setMsg('');
     try {
-      const list = await loadTodayInsects(includeTest);
+      // 🙅 다같이 보기에서 ✋ 뺀 아이는 대진표에 안 넣는다 (12/13 Jin)
+      const out = new Set(await loadExcluded().catch(() => [] as string[]));
+      const list = (await loadTodayInsects(includeTest)).filter((e) => !out.has(e.pid));
       if (list.length < 2) {
         setMsg(
           includeTest

@@ -568,6 +568,19 @@ export function saveTournament(t: Tournament | null, room: RoomKey = currentRoom
   return queue(() => patchRoom(room, { tournament: t }));
 }
 
+/**
+ * 🙅 토너먼트 빼기 (12/13 Jin "배틀하기 싫어하는 애들 — 제외 키") — 방 줄의 survey.excluded = 아이 id 목록.
+ * 다같이 보기 카드의 ✋ 버튼으로 넣고 빼고, 대진표를 새로 섞을 때 이 아이들은 안 넣는다. 곤충·카드는 그대로.
+ */
+export async function loadExcluded(room: RoomKey = currentRoom()): Promise<string[]> {
+  const row = await roomRow(room);
+  const v = row?.survey?.excluded;
+  return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : [];
+}
+export function saveExcluded(list: string[], room: RoomKey = currentRoom()): Promise<void> {
+  return queue(() => patchRoom(room, { excluded: list }));
+}
+
 /** 🧪 체험 모드 켜고 끄기 (직원 메뉴) — 기본 T-ROOM 줄의 survey.mode (사이트 전체) */
 export function saveRoomMode(on: boolean): Promise<void> {
   return queue(() => patchRoom('', { mode: on ? 'class' : null }));

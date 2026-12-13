@@ -5,7 +5,7 @@ import RoomBadge from '../room-badge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AdminGate from '@/app/admin/admin-gate';
 import StatRadar from '@/app/upload/stat-radar';
-import { loadTodayInsects, loadTodayWaiting, TodayInsect, loadInsect } from '@/lib/tournament';
+import { loadTodayInsects, loadTodayWaiting, TodayInsect, loadInsect, loadExcluded, saveExcluded } from '@/lib/tournament';
 import { loadInsectImages } from '@/lib/image-cache';
 import { calculateStats, defaultBodyParts, statsForInsect } from '@/lib/insect-stats';
 import { defaultMutations } from '@/lib/mutations';
@@ -53,6 +53,20 @@ function Together() {
   // ▶️ 발표 자동 넘기기 / ⏸ 멈춤
   const [auto, setAuto] = useState(false);
   const [paused, setPaused] = useState(false);
+  // 🙅 토너먼트 안 나갈 아이 (✋ 버튼, 12/13 Jin "배틀하기 싫어하는 애들")
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    void loadExcluded()
+      .then((l) => setExcluded(new Set(l)))
+      .catch(() => {});
+  }, []);
+  function toggleExcluded(pid: string) {
+    const next = new Set(excluded);
+    if (next.has(pid)) next.delete(pid);
+    else next.add(pid);
+    setExcluded(next);
+    void saveExcluded(Array.from(next)).catch(() => window.alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러주세요.'));
+  }
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -239,7 +253,26 @@ function Together() {
                     <p className="truncate text-[2.4vmin] font-black leading-tight">{c.nick}</p>
                     <p className="truncate text-[1.8vmin] font-bold text-amber-200">👦 {c.kid}</p>
                   </div>
+                  {excluded.has(c.pid) && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/65">
+                      <span className="rounded-lg bg-rose-500 px-2 py-1 text-[2vmin] font-black text-white">🙅 토너먼트 안 나가</span>
+                    </div>
+                  )}
                 </div>
+                {/* ✋ 토너먼트 빼기 / 다시 넣기 */}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleExcluded(c.pid);
+                  }}
+                  className={`absolute right-[0.8vmin] top-[0.8vmin] z-10 rounded-full px-[1vmin] py-[0.3vmin] text-[1.7vmin] font-black border ${
+                    excluded.has(c.pid) ? 'bg-emerald-400 text-slate-900 border-emerald-200' : 'bg-black/60 text-white border-white/40'
+                  }`}
+                >
+                  {excluded.has(c.pid) ? '↩️ 다시 넣기' : '✋ 빼기'}
+                </span>
               </button>
             );
           })}
