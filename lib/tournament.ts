@@ -573,6 +573,11 @@ export function saveRoomMode(on: boolean): Promise<void> {
   return queue(() => patchRoom('', { mode: on ? 'class' : null }));
 }
 
+/** 🐞 만들기 기본 주제 스위치 (12/13 Jin) — 기본 T-ROOM 줄의 survey.createTheme (사이트 전체, null = 공룡) */
+export function saveCreateTheme(theme: 'insect' | 'dino' | null): Promise<void> {
+  return queue(() => patchRoom('', { createTheme: theme }));
+}
+
 /** 체험 모드인지 (T-ROOM survey.mode === 'class') */
 export async function loadRoomMode(): Promise<boolean> {
   const row = await roomRow('');
@@ -596,6 +601,8 @@ export interface RoomSettings {
   range: ClassRange | null;
   /** 방마다 범위 */
   ranges: Record<RoomKey, ClassRange | null>;
+  /** 🐞 만들기 기본 주제 (12/13 Jin "곤충 스위치") — null = 기본(공룡) */
+  createTheme?: 'insect' | 'dino' | null;
 }
 function asRange(v: any): ClassRange | null {
   const from = Number(v?.from);
@@ -609,6 +616,7 @@ export async function loadRoomSettings(room: RoomKey = currentRoom()): Promise<R
   if (error) throw error;
   const ranges: Record<RoomKey, ClassRange | null> = { '': null, '1': null, '2': null };
   let on = false;
+  let createTheme: 'insect' | 'dino' | null = null;
   const seen = new Set<string>();
   ((data as any[]) ?? []).forEach((r) => {
     if (seen.has(r.ticket_code)) return; // 첫 줄만
@@ -616,8 +624,9 @@ export async function loadRoomSettings(room: RoomKey = currentRoom()): Promise<R
     const key: RoomKey = r.ticket_code === ROOM_TICKET ? '' : asRoom(String(r.ticket_code).slice(ROOM_TICKET.length + 1));
     ranges[key] = asRange(r.survey?.classRange);
     if (key === '' && r.survey?.mode === 'class') on = true;
+    if (key === '' && (r.survey?.createTheme === 'insect' || r.survey?.createTheme === 'dino')) createTheme = r.survey.createTheme;
   });
-  return { on, range: ranges[room], ranges };
+  return { on, range: ranges[room], ranges, createTheme };
 }
 export function saveClassRange(range: ClassRange | null, room: RoomKey = currentRoom()): Promise<void> {
   return queue(() => patchRoom(room, { classRange: range ? asRange(range) : null }));

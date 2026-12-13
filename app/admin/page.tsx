@@ -5,7 +5,7 @@ import AdminGate from './admin-gate';
 import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
-import { fetchRoomSettings, setClassRange, setExperienceMode } from '@/lib/experience';
+import { fetchRoomSettings, setClassRange, setCreateTheme, setExperienceMode } from '@/lib/experience';
 import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom } from '@/lib/tournament';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
@@ -248,7 +248,7 @@ function ModeSwitch() {
         })}
       </div>
       <p className="admin-desc mt-2 text-xs font-bold text-amber-200">⚠️ 이 두 칸은 사이트 전체(모든 기기)를 바꿔요. 부스 + 도서관을 같이 하는 날엔 🎪 행사용 그대로 두고 아래 📚 도서관 번호만 넣어요.</p>
-      <p className="admin-desc mt-2 text-xs text-slate-400">🦖 공룡 / 🐞 곤충은 두 모드 모두 아이가 만들기 화면에서 골라요 (기본 공룡). 아이 기기는 새로 열 때부터 바뀌어요.</p>
+      <CreateThemeSwitch />
       {on === false && (
         <>
           {LIB_ROOMS.map((room) => (
@@ -257,6 +257,58 @@ function ModeSwitch() {
           <DeviceRoomPicker />
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * 🐞 만들기 기본 주제 스위치 (12/13 Jin "양천 번호 아이들인데도 공룡으로 떠 — 곤충 스위치 만들어줘").
+ * 사이트 전체 — 곤충이면 모든 아이의 만들기 화면이 곤충으로 시작 (🦖 버튼으로 바꿀 수는 있음). 저장 = T-ROOM survey.createTheme.
+ */
+function CreateThemeSwitch() {
+  const [theme, setTheme] = useState<'insect' | 'dino' | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void fetchRoomSettings().then((r) => setTheme(r.createTheme ?? null));
+  }, []);
+  const cur = theme === 'insect' ? 'insect' : 'dino';
+  async function pick(next: 'insect' | 'dino') {
+    if (theme === undefined || next === cur) return;
+    setBusy(true);
+    try {
+      await setCreateTheme(next === 'insect' ? 'insect' : null);
+      setTheme(next === 'insect' ? 'insect' : null);
+    } catch {
+      window.alert('바꾸지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-3 rounded-xl border-2 border-amber-400/60 bg-amber-500/10 px-3 py-3">
+      <p className="text-base font-black">🦖🐞 만들기 기본 주제 {theme === undefined && <span className="text-slate-400 text-sm">불러오는 중…</span>}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {(['dino', 'insect'] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => void pick(t)}
+            disabled={busy || theme === undefined}
+            className={`rounded-lg px-2 py-2.5 font-black text-lg border-2 disabled:opacity-60 ${
+              cur === t && theme !== undefined
+                ? t === 'dino'
+                  ? 'bg-lime-400 text-slate-900 border-lime-200'
+                  : 'bg-amber-400 text-slate-900 border-amber-200'
+                : 'bg-slate-900 text-slate-200 border-slate-700'
+            }`}
+          >
+            {t === 'dino' ? '🦖 공룡' : '🐞 곤충'}
+            {cur === t && theme !== undefined && ' ✓'}
+          </button>
+        ))}
+      </div>
+      <p className="admin-desc mt-2 text-xs text-slate-300">
+        모든 아이의 만들기 화면이 이걸로 시작해요 (부스 포함 · 아이가 위 버튼으로 바꿀 수는 있어요). 📚 도서관 반 번호 아이는 늘 곤충. 아이 기기는 새로고침하면 바뀌어요.
+      </p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ import { AgeStageKey, BodyPart, EnvironmentKey } from '@/lib/types';
 import HowTo from './how-to';
 import StatRadar from './stat-radar';
 import { BrandMark } from '@/app/brand-logo';
-import { useExperienceMode } from '@/lib/experience';
+import { fetchCreateTheme, useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
 
 /**
@@ -242,6 +242,23 @@ export default function UploadPage() {
     if (theme !== 'insect') chooseTheme('insect');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classKid]);
+  // 🐞 직원 메뉴 '만들기 기본 주제' 스위치가 곤충이면 (12/13 Jin "곤충 스위치") — 누구나 곤충으로 시작 (🦖 버튼은 그대로라 바꿀 수 있음)
+  const playerId = player?.id;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (!playerId) return;
+    let alive = true;
+    void fetchCreateTheme().then((t) => {
+      if (!alive || t !== 'insect' || classThemeSet.current) return;
+      classThemeSet.current = true;
+      if (themeRef.current !== 'insect') chooseTheme('insect');
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerId]);
   const oneShot = exp === true && !(player && isTestTicket(player.ticket_code));
   const maxAttempts = oneShot ? 1 : MAX_ATTEMPTS;
   const attemptsLeft = maxAttempts - attempts.length;

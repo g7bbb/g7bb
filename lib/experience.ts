@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClassRange, RoomKey, RoomSettings, currentRoom, loadRoomSettings, roomForTicket, saveClassRange, saveRoomMode } from './tournament';
+import { ClassRange, RoomKey, RoomSettings, currentRoom, loadRoomSettings, roomForTicket, saveClassRange, saveCreateTheme, saveRoomMode } from './tournament';
 import { getCurrentPlayer } from './session';
 
 /**
@@ -75,6 +75,18 @@ export async function fetchExperienceMode(ticket?: string | null, anyClass = fal
   let code = ticket;
   if (code === undefined) code = (await getCurrentPlayer().catch(() => null))?.ticket_code ?? null;
   return roomForTicket(code, s.ranges) !== null;
+}
+
+/** 🐞 만들기 기본 주제 (직원 메뉴 스위치) — 'insect' 면 만들기 화면이 곤충으로 시작. 못 읽으면 null(공룡) */
+export async function fetchCreateTheme(): Promise<'insect' | 'dino' | null> {
+  try {
+    return (await loadRoomSettings()).createTheme ?? null;
+  } catch {
+    return null;
+  }
+}
+export async function setCreateTheme(theme: 'insect' | 'dino' | null): Promise<void> {
+  await saveCreateTheme(theme);
 }
 
 export async function setExperienceMode(on: boolean): Promise<void> {
