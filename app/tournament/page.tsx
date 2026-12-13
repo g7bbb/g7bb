@@ -17,6 +17,8 @@ import {
   findMatch,
   loadInsect,
   loadTodayInsects,
+  addLateEntrant,
+  TodayInsect,
   loadExcluded,
   loadTournament,
   makeTournament,
@@ -70,6 +72,8 @@ function Admin() {
   /** 📋 대진표 크게 보기 (11/25 Jin: 곤충을 다같이 본 뒤 "토너먼트 표 보기" → 누가 누구랑 하는지 → 왼쪽부터 1경기) */
   const [view, setView] = useState<'reveal' | 'stage'>('stage');
   const makeOnce = useRef(false);
+  /** 🙋 늦게 온 친구 고르기 (대진표에 없는 오늘 곤충) */
+  const [late, setLate] = useState<TodayInsect[] | null>(null);
 
   const save = useCallback(async (next: Tournament | null) => {
     tRef.current = next;
@@ -235,6 +239,45 @@ function Admin() {
     await finishGame(tt, m, fillTiers(sa?.tiers, 'good'), fillTiers(sb?.tiers, 'good'), true);
   }
 
+  async function openLate() {
+    setBusy(true);
+    setMsg('');
+    try {
+      const tt = tRef.current;
+      const have = new Set((tt?.entrants ?? []).map((e) => e.pid));
+      const out = new Set(await loadExcluded().catch(() => [] as string[]));
+      const list = (await loadTodayInsects(rehearsal)).filter((e) => !have.has(e.pid) && !out.has(e.pid));
+      if (!list.length) {
+        setMsg('대진표에 없는 곤충이 아직 없어요. 늦게 온 친구가 곤충을 다 만들고(저장까지) 다시 눌러주세요.');
+        return;
+      }
+      setLate(list.reverse()); // 방금 만든 곤충이 맨 위
+    } catch (e: any) {
+      setMsg(e?.message || '불러오지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addLate(e: TodayInsect) {
+    const tt = tRef.current;
+    if (!tt) return;
+    const { pid, iid, nick, kid, species, level } = e;
+    const r = addLateEntrant(tt, { pid, iid, nick, kid, species, level });
+    setLate(null);
+    if (r.error) {
+      setMsg(r.error);
+      return;
+    }
+    await save(r.t);
+    setMsg('');
+    window.alert(
+      r.paired
+        ? `👦 ${kid} 넣었어요! 기다리던 👦 ${r.paired} 와(과) 이번 라운드 마지막에 붙어요.`
+        : `👦 ${kid} 넣었어요! 이번 라운드가 다 끝나면 🔥 패자부활전 — 제일 아깝게 진 친구와 붙어요.`
+    );
+  }
+
   async function reset() {
     if (!window.confirm('토너먼트를 지울까요? (곤충·기록은 그대로)')) return;
     await save(null);
@@ -279,6 +322,11 @@ function Admin() {
             🤖 이 경기 자동 진행
           </button>
         )}
+        {t?.status === 'running' && (
+          <button onClick={() => void openLate()} disabled={busy} className="rounded-full bg-orange-500 px-4 py-1.5 text-[2vmin] font-black text-slate-900 disabled:opacity-50">
+            🙋 늦게 온 친구 넣기
+          </button>
+        )}
         {t && (
           <button onClick={reset} className="rounded-full bg-slate-800 px-3 py-1.5 text-[1.8vmin] text-slate-300">
             🗑️ 지우기
@@ -286,6 +334,29 @@ function Admin() {
         )}
       </header>
       {msg && <p className="text-center text-rose-300 font-bold">{msg}</p>}
+
+      {late && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setLate(null)}>
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border-2 border-orange-400 bg-slate-900 p-4" onClick={(ev) => ev.stopPropagation()}>
+            <p className="text-xl font-black text-orange-300">🙋 늦게 온 친구 넣기</p>
+            <p className="mt-1 text-sm text-slate-300">
+              대진표에 없는 오늘 곤충이에요. 누르면 넣어요 → 이번 라운드가 끝나면 🔥 패자부활전(제일 아깝게 진 친구와)으로 한 번 더 붙어요.
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              {late.map((e) => (
+                <button key={e.pid} onClick={() => void addLate(e)} className="rounded-xl bg-slate-800 border border-slate-600 px-3 py-2 text-left hover:border-orange-400">
+                  <span className="font-black">👦 {e.kid || '(이름 없음)'}</span>
+                  <span className="ml-2 text-amber-200">🐞 {e.nick}</span>
+                  <span className="ml-2 text-xs text-slate-400">LV.{e.level}</span>
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setLate(null)} className="mt-3 w-full rounded-xl bg-slate-700 py-2 font-bold">
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
 
       {!t && (
         <div className="flex-1 flex flex-col items-center justify-center gap-[2vmin] text-center">
@@ -365,7 +436,7 @@ function Reveal({ t, onGo }: { t: Tournament; onGo: () => void }) {
   const revivedHere = round
     .flatMap((m) => [m.a, m.b].map((idx) => ({ idx, m })))
     .filter(({ idx, m }) => !m.revival && showRevived(t, m, idx));
-  const waiting = roundIdx === 0 && t.waiting !== null && t.waiting !== undefined ? t.waiting : null;
+  const waiting = roundIdx === t.rounds.length - 1 && t.waiting !== null && t.waiting !== undefined ? t.waiting : null;
   return (
     <section className="flex flex-col items-center gap-[2.4vmin]">
       <p className="attract-gold text-[6vmin] font-black animate-vs-slam">
@@ -413,7 +484,7 @@ function Reveal({ t, onGo }: { t: Tournament; onGo: () => void }) {
               <span className="text-[3.4vmin] font-black text-orange-300">VS</span>
               <div className="flex-1 text-center text-[2.2vmin] font-black text-slate-300">❓ 제일 아깝게 진 친구</div>
             </div>
-            <p className="mt-[0.6vmin] text-center text-[2vmin] font-bold text-slate-300">1라운드가 다 끝나면 붙어!</p>
+            <p className="mt-[0.6vmin] text-center text-[2vmin] font-bold text-slate-300">이번 라운드가 다 끝나면 붙어!</p>
           </div>
         )}
       </div>
@@ -472,7 +543,7 @@ function Bracket({ t, currentId }: { t: Tournament; currentId: string | null }) 
                 </div>
               );
             })}
-            {r === 0 && t.waiting !== null && t.waiting !== undefined && (
+            {r === t.rounds.length - 1 && t.waiting !== null && t.waiting !== undefined && (
               <div className="rounded-lg border border-dashed border-orange-400/80 bg-slate-900 px-[0.8vmin] py-[0.4vmin] text-[1.8vmin] font-bold">
                 <p className="text-[1.5vmin] font-black text-orange-300">🔥 패자부활전 대기</p>
                 <p className="truncate max-w-[14vmin]">{t.entrants[t.waiting].nick}</p>

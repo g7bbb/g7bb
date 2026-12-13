@@ -335,14 +335,16 @@ function buildRound(t: Tournament, round: number, players: number[]): Match[] {
 /** 이 라운드에서 제일 아깝게 진 아이 (패자부활전 경기·이미 부활한 아이 빼고). 없으면 null */
 function bestLoser(t: Tournament, round: Match[]): number | null {
   const revived = new Set(t.revived ?? []);
-  const cands = round
+  let cands = round
     .filter((m) => !m.revival && m.winner && m.a !== null && m.b !== null)
     .map((m) => {
       const loser = m.winner === 'a' ? m.b! : m.a!;
       const last = m.games[m.games.length - 1];
       return { loser, left: last?.left ?? 50, r: Math.random() };
-    })
-    .filter((c) => !revived.has(c.loser));
+    });
+  // 늦게 온 친구가 여러 번 끼면 부활할 아이가 다 떨어질 수 있다 → 그때만 이미 부활했던 아이도 (부전승이 생기지 않게, 12/13)
+  const fresh = cands.filter((c) => !revived.has(c.loser));
+  if (fresh.length) cands = fresh;
   if (!cands.length) return null;
   cands.sort((x, y) => x.left - y.left || x.r - y.r);
   return cands[0].loser;
@@ -387,10 +389,9 @@ function maybeNextRound(t: Tournament) {
   t.rounds.push(buildRound(t, t.rounds.length, winners));
 }
 
-/** 라운드마다 경기 수 (15명 → 8(7 + 패자부활전) · 4 · 2 · 1 / 14명 → 7 · 4 · 2 · 1) */
-export function roundSizes(t: Tournament): number[] {
+/** n 명이 한 라운드에 올라왔을 때 앞으로의 라운드별 경기 수 */
+function projectSizes(n: number): number[] {
   const out: number[] = [];
-  let n = t.entrants.length;
   while (n > 1) {
     out.push(n % 2 === 0 ? n / 2 : (n - 1) / 2 + 1);
     let next = Math.ceil(n / 2);
@@ -398,6 +399,48 @@ export function roundSizes(t: Tournament): number[] {
     n = next;
   }
   return out;
+}
+
+/**
+ * 라운드마다 경기 수 (15명 → 8(7 + 패자부활전) · 4 · 2 · 1 / 14명 → 7 · 4 · 2 · 1).
+ * 이미 짠 라운드는 실제 경기 수(대기한 아이의 패자부활전 포함) — 늦게 온 친구가 끼면 처음 인원으로 계산한 것과 달라져서 (12/13).
+ */
+export function roundSizes(t: Tournament): number[] {
+  if (!t.rounds.length) return projectSizes(t.entrants.length);
+  const out = t.rounds.map((r) => r.length);
+  const wait = t.waiting !== null && t.waiting !== undefined ? 1 : 0;
+  out[out.length - 1] += wait;
+  if (t.status === 'done') return out;
+  let n = t.rounds[t.rounds.length - 1].length + wait; // 이번 라운드에서 올라갈 아이 수
+  if (n % 2 === 1 && n > 1) n += 1; // 홀수면 아깝게 진 아이 부활
+  return [...out, ...projectSizes(n)];
+}
+
+/**
+ * 🙋 늦게 온 친구 넣기 (12/13 Jin "늦게 와서 못 들어왔는데 캐릭터 생성되면 패자부활전처럼 한 번 더").
+ *  - 지금 라운드에 패자부활전 대기 아이가 없으면 → 늦게 온 아이가 **대기** → 이 라운드가 끝나면 🔥 패자부활전(제일 아깝게 진 아이와).
+ *  - 대기 아이가 이미 있으면 → 그 아이와 바로 한 경기 (지금 라운드 끝에 붙임).
+ *  - 결승 라운드(경기 1개)·끝난 토너먼트·이미 들어 있는 아이는 안 됨 → 이유 문구를 돌려준다.
+ */
+export function addLateEntrant(t: Tournament, e: Entrant): { t: Tournament; error?: string; paired?: string } {
+  if (t.status !== 'running') return { t, error: '토너먼트가 이미 끝났어요. 새로 섞어 시작해야 해요.' };
+  if (t.entrants.some((x) => x.pid === e.pid)) return { t, error: '이미 대진표에 있는 친구예요.' };
+  const copy: Tournament = JSON.parse(JSON.stringify(t));
+  const round = copy.rounds.length - 1;
+  const last = copy.rounds[round];
+  if (!last || last.filter((m) => !m.revival).length <= 1) return { t, error: '지금은 결승이라 넣을 수 없어요.' };
+  copy.entrants.push(e);
+  const idx = copy.entrants.length - 1;
+  if (copy.waiting === null || copy.waiting === undefined) {
+    copy.waiting = idx;
+  } else {
+    const w = copy.waiting;
+    copy.waiting = null;
+    last.push({ id: `r${round}m${last.length}`, round, slot: last.length, a: w, b: idx, winner: null, bestOf: 1, games: [] });
+    if (!copy.current) copy.current = nextMatchId(copy);
+    return { t: copy, paired: copy.entrants[w].kid || copy.entrants[w].nick };
+  }
+  return { t: copy };
 }
 
 /** 전체 라운드 수 */
