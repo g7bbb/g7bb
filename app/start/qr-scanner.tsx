@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 // 네이버 앱·카메라 앱이 QR 을 못 읽는 옛날 폰도 된다 (HTTPS 라 카메라 허락만 받으면 됨).
 // 읽는 건 jsQR (이 버튼을 누를 때만 불러온다). 우리 종이 QR(…?t=A-014&k=3429)만 받아들인다.
 
-export default function QrScanner({ onClose }: { onClose: () => void }) {
+export default function QrScanner({ onClose, onTicket }: { onClose: () => void; /** 있으면 이동하지 않고 번호·비밀번호만 넘긴다 (/results 내 순위 보기) */ onTicket?: (t: string, k: string | null) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -50,7 +50,10 @@ export default function QrScanner({ onClose }: { onClose: () => void }) {
               const target = ticketLink(code.data);
               if (target) {
                 stopped = true;
-                window.location.assign(target);
+                if (onTicket) {
+                  const u = new URL(target, window.location.origin);
+                  onTicket(u.searchParams.get('t') ?? '', u.searchParams.get('k'));
+                } else window.location.assign(target);
                 return;
               }
               setWrong(true);
