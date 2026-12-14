@@ -3,14 +3,15 @@
 import { supabase } from '@/lib/supabaseClient';
 import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
+import { INCHEON_COMMON_LAST, INCHEON_COMMON_REWARDS, INCHEON_RANKING_REWARDS, RANKING_REWARDS } from '@/lib/survey';
 import { loadTestPlayerIds } from '@/lib/test-world';
 
 /** 대회 버튼 (왼쪽부터 오래된 대회) */
-export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: string }[] = [
-  { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전' },
-  { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천' },
-  { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산' },
-  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도' },
+export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: string; dates: string }[] = [
+  { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', dates: '10월 3~4일' },
+  { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', dates: '11월 21~22일' },
+  { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', dates: '12월 5~6일' },
+  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', dates: '12월 12~13일' },
 ].filter((x) => EVENTS.includes(x.ev));
 
 /**
@@ -22,6 +23,33 @@ export const PRIZE_LINKS: Record<string, string> = {
   incheon: '',
   busan: '',
   songdo: '',
+};
+
+/** 📢 첫 화면 안내 (12/14 Jin) — ⚠️ 문구는 Claude 초안, Jin 확인 */
+export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; link?: { label: string; url: string } }[] = [
+  {
+    emoji: '👑',
+    title: '왕중왕전 — 2026년 12월 27일 ~ 30일',
+    lines: [
+      '대전 · 인천 · 부산 · 송도 대회에 참가한 친구라면 누구나!',
+      '이 기간에 한 번 더 접속해서 내 곤충으로 왕중왕에 도전할 수 있어요.',
+      '참여 방법은 카카오톡 채널에서 안내해 드려요.',
+    ],
+  },
+  {
+    emoji: '🌙',
+    title: '곤충본부 야외 채집 체험',
+    lines: ['여름엔 야간 곤충채집, 봄·가을·겨울엔 애벌레 채집을 떠나요!', '일정과 신청 방법은 카카오톡 채널에서 확인해 주세요.'],
+    link: { label: '🌿 곤충본부 소개 보기', url: 'https://pf.kakao.com/_fMPCG/114783238' },
+  },
+];
+
+/** 🎁 대회별 순위 상품 (Jin 안내 글 그대로). 비어 있으면 "카카오톡 채널로 문의" 만 보인다. */
+export const EVENT_PRIZES: Record<string, { rows: { rank: string; emoji: string; text: string }[]; note?: string }> = {
+  daejeon: { rows: RANKING_REWARDS },
+  incheon: { rows: INCHEON_RANKING_REWARDS, note: `1~${INCHEON_COMMON_LAST}위 공통: ${INCHEON_COMMON_REWARDS.join(' · ')}` },
+  busan: { rows: [] },
+  songdo: { rows: [] },
 };
 
 export interface RankedEntry {
