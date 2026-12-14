@@ -9,8 +9,9 @@
 export type DuelKind = 'battle' | 'sap' | 'oak';
 export type MinigameKind = Exclude<DuelKind, 'battle'>;
 
-/** 미니게임이 나올 확률 (나머지는 원래 카드 배틀) — 12/13 Jin "50%" */
-export const MINIGAME_CHANCE = 0.5;
+/** 미니게임이 나올 확률 (나머지는 원래 카드 배틀) — 12/13 Jin "50%".
+ *  ⏸ 12/14 Jin "미니게임은 한 번 더 파악" → 정할 때까지 0 (전부 원래 배틀). 다시 켜려면 0.5 로. */
+export const MINIGAME_CHANCE = 0;
 
 /** 판 씨앗 → 이번 판 종류. 같은 씨앗이면 어느 기기에서나 같은 답 */
 export function duelKindFor(seed: number | undefined | null): DuelKind {
