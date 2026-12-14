@@ -220,6 +220,14 @@ function ResultsInner() {
         >
           💬 카카오톡 채널 추가하기
         </a>
+        {/* 🏠 집에서 게임 (12/14 Jin) */}
+        <Link
+          href="/home-game"
+          className="flex flex-col items-center justify-center rounded-2xl bg-emerald-400 border-2 border-emerald-200 py-3 text-slate-900 active:scale-95 transition"
+        >
+          <span className="text-lg font-black">🏠 집에서 게임 접속하기</span>
+          <span className="text-xs font-bold">만원에 10게임 · 연말 왕중왕전까지 레벨 쑥쑥!</span>
+        </Link>
 
         <section className="mt-1">
           <p className="text-center text-xl font-black">📋 대회별 순위 보기</p>

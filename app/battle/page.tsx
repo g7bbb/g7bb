@@ -43,6 +43,7 @@ import { BOSS_ID, BOSS_PERKS, BOT_INSECTS, findBot, insectImageSrc, isBotId, mak
 import { isTestPlayer, loadTestPlayerIds, sameWorld } from '@/lib/test-world';
 import { BonusKey, bonusInfo, planLadderEvent, readBonus, rollBonus } from '@/lib/bonus-stage';
 import { tierForPlayer } from '@/lib/tiers';
+import { battlePace, setSlowPace, waitMs } from '@/lib/pace';
 import { LevelUpIntroPopup, LoseLevelPopup, levelTipSeen, levelUpUpsell, markLevelTipSeen } from '@/lib/levelup-tips';
 import BonusStage from './bonus-stage';
 import QuizPopup from '@/app/quiz/quiz-popup';
@@ -68,10 +69,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 // 🔁 12/12 송도 현장 Jin "1인당 시간이 너무 길다, 15% 줄여줘" → 2 → 1.6 (globals.css 효과 글씨 시간도 같이 ×0.8).
 //    한 판 = 연출 약 9.9초×배수 + 미니게임 3.5초 안팎 → 23.3초 → 19.4초(−17%). 미니게임 시간은 밸런스 때문에 그대로.
-const BATTLE_PACE = 1.6;
+// 🐢 12/14: 🏠 집에서 게임 아이는 줄이기 전 2 — 실제 값은 `lib/pace.ts` battlePace() (<html data-pace="slow">)
 
 /** 연출용 멈춤. 폴링 같은 내부 대기에는 쓰지 않습니다(그건 그대로 `sleep`). */
-const pause = (ms: number) => sleep(ms * BATTLE_PACE);
+const pause = (ms: number) => sleep(ms * battlePace());
 
 // 필살기 버튼이 떠 있는 시간. 부스에서 어린 친구들도 누를 수 있도록 넉넉하게 둡니다.
 //
@@ -385,6 +386,9 @@ export default function BattlePage() {
     return () => window.clearInterval(id);
   }, []);
 
+  // 🐢 배틀 화면을 나가면 연출 속도 표시를 지운다 (다른 화면 애니메이션엔 안 쓰게)
+  useEffect(() => () => setSlowPace(false), []);
+
   useEffect(() => {
     getCurrentPlayer().then(async (p) => {
       if (!p) {
@@ -394,6 +398,7 @@ export default function BattlePage() {
       // 🛟 이 수정 전에 시작해서 판 수가 안 적힌 랭킹 도전이면 battles 기록으로 되살린다 (lib/game-state.ts)
       p = await repairLadderRun(p);
       setPlayer(p);
+      setSlowPace(!!p && !!tierForPlayer(p).slow);
       loadMyInsect(p.id);
       // 뱃지는 버프·업적 표시에만 쓰여서, 실패해도 배틀은 그대로 된다.
       loadBadgeSnapshot(p)
@@ -545,7 +550,7 @@ export default function BattlePage() {
     if (gameBadges.current.keys.length || gameBadges.current.milestones.length) {
       const got = { ...gameBadges.current, shown: 0 };
       gameBadges.current = { keys: [], milestones: [] };
-      window.setTimeout(() => setRecap(got), at + 2200);
+      window.setTimeout(() => setRecap(got), at + waitMs(2200));
     }
   }
 
@@ -629,7 +634,7 @@ export default function BattlePage() {
   const finalDue = phase === 'done' && !!ladder && !practiceRef.current && finalQuizPending(ladder) && !bossRef.current;
   useEffect(() => {
     if (!finalDue || quizAsk || frameUp || bonusOpen || bossAlert) return;
-    const id = window.setTimeout(() => askFinalQuiz(), 1870);
+    const id = window.setTimeout(() => askFinalQuiz(), waitMs(1870));
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finalDue, quizAsk, frameUp, bonusOpen, bossAlert]);
@@ -658,7 +663,7 @@ export default function BattlePage() {
         setBossAlert(true);
         playSound('spCommonAttack');
       }
-    }, 1530);
+    }, waitMs(1530));
     return () => window.clearTimeout(id);
   }, [bossDue]);
 
@@ -690,7 +695,7 @@ export default function BattlePage() {
     const id = window.setTimeout(() => {
       setRecap((r) => (r ? { ...r, shown: r.shown + 1 } : r));
       playSound('next');
-    }, recap.shown === 0 ? 600 : 1870);
+    }, recap.shown === 0 ? 600 : waitMs(1870));
     return () => window.clearTimeout(id);
   }, [recap]);
 

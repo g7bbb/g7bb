@@ -25,6 +25,11 @@ export function rememberPlayer(playerId: string) {
   }
 }
 
+/** 이 기기에 들어와 있는 아이 id (DB 조회 없이) */
+export function storedPlayerId(): string | null {
+  return readStoredId();
+}
+
 /** 이 기기에 들어와 있는 아이가 있나 (DB 조회 없이) */
 export function hasStoredPlayer(): boolean {
   return !!readStoredId();

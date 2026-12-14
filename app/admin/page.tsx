@@ -28,6 +28,8 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/qr', emoji: '📱', title: '곤충 만들기 QR (큰 화면용)', desc: '(체험용) 아이들이 자기 폰으로 찍고 → 종이 QR → 곤충 만들기 → 내 카드' },
   { href: '/admin/reset', emoji: '🧹', title: '오늘 기록 지우기 (초기화)', desc: '(체험용) 연습한 아이·곤충 한 명씩 🗑️ 또는 전부 초기화 · 토너먼트 표 비우기 · 행사 기록은 그대로' },
   { href: '/arena', emoji: '📲', title: '이 기기를 배틀 태블릿으로', desc: '(체험용) 배틀용 태블릿 2대에서 한 번씩 누르기 · 이 기기에서만 배틀이 돼요 (아이 폰은 응원만)' },
+  // 12/14 Jin "집에서 게임 — QR 찍으면 대기중, 직원 화면에 카드 · 집에서 게임하기 버튼 → 10게임"
+  { href: '/admin/home-game', emoji: '🏠', title: '집에서 게임 (입금 확인)', desc: '집에서 QR 찍고 기다리는 아이 카드 · 입금 확인 → 🏠 10게임 열어주기 · 켜 두면 띵 알림' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
   // 12/6 Jin "직원화면에서 전체순위만 스크롤해서 볼 수 있는 화면"

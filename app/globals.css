@@ -1162,3 +1162,9 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .medal-glint, .mg-word, .mg-bump, .mg-chip { animation: none; }
 }
+
+/* 🐢 집에서 게임(12/14 Jin "줄이기 전처럼"): <html data-pace="slow"> 면 효과 글씨를 12/12 전 길이로 (BATTLE_PACE 2 와 짝, lib/pace.ts) */
+[data-pace='slow'] .animate-impact-pop { animation-duration: 1s; }
+[data-pace='slow'] .animate-damage-float { animation-duration: 1.8s; }
+[data-pace='slow'] .animate-special-name { animation-duration: 3s; }
+[data-pace='slow'] .animate-judge-pop { animation-duration: 2s; }

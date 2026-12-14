@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { TimingTier } from '@/lib/special-moves';
 import { playTap } from '@/lib/sfx';
+import { isSlowPace } from '@/lib/pace';
 import {
   RHYTHM_FALL_MS,
   RHYTHM_GOOD_MS,
@@ -189,17 +190,19 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
   onDoneRef.current = onDone;
 
   useEffect(() => {
+    // 🐢 집에서 게임은 줄이기 전처럼 읽을 시간 1.4초 (lib/pace.ts) — 누르는 4초는 그대로
+    const sapReady = isSlowPace() ? 1400 : SAP_READY_MS;
     const t1 = window.setTimeout(() => {
       void afterPaint().then(() => {
         goRef.current = true;
         setPhase('go');
       });
-    }, SAP_READY_MS);
+    }, sapReady);
     const t2 = window.setTimeout(() => {
       goRef.current = false;
       setPhase('end');
       onDoneRef.current(tapsRef.current > 0 ? sapTier(tapsRef.current) : null); // 한 번도 안 누르면 필살기를 안 쓴 것
-    }, SAP_READY_MS + SAP_MS + 60);
+    }, sapReady + SAP_MS + 60);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);

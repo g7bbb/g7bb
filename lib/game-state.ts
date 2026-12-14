@@ -121,6 +121,13 @@ export interface GameState {
   extraGames?: number;
   /** 🎯 연습 게임에서 만난 상대 곤충 id (10/4 Jin: "연습한 상대에게 승리 확률 +10%", `PRACTICE_EDGE`) */
   practiced?: string[];
+  /** 🏠 집에서 게임: 쓸 수 있는 게임 수 **합계** (직원이 확인할 때마다 '그때까지 시작한 게임 수 + 10', `grantHomePlay`) */
+  homeAllow?: number;
+  /** 🏠 집에서 게임: 입금 확인을 기다리는 중 (직원 화면 /admin/home-game 목록에 뜬다) */
+  homePending?: boolean;
+  /** 🏠 집에서 게임 요청 시각 · 직원이 확인한 시각 */
+  homeReqAt?: string;
+  homeOkAt?: string;
 }
 
 /** 한국 날짜 (YYYY-MM-DD) — 5만원 "하루만" 을 세려고 */
@@ -140,6 +147,10 @@ export function readGameState(player: Pick<Player, 'survey'> | null | undefined)
     ...(Number.isFinite(raw.extraGames) && raw.extraGames > 0 ? { extraGames: Math.floor(raw.extraGames) } : {}),
     // ⚠️ 새 칸을 GameState 에 넣으면 여기에도 꼭 넣을 것 — 안 넣으면 다음 저장 때 지워진다 (10/4 practiced 에서 실제로 겪음)
     ...(Array.isArray(raw.practiced) ? { practiced: raw.practiced.filter((t: unknown) => typeof t === 'string') } : {}),
+    ...(Number.isFinite(raw.homeAllow) && raw.homeAllow > 0 ? { homeAllow: Math.floor(raw.homeAllow) } : {}),
+    ...(raw.homePending === true ? { homePending: true } : {}),
+    ...(typeof raw.homeReqAt === 'string' ? { homeReqAt: raw.homeReqAt } : {}),
+    ...(typeof raw.homeOkAt === 'string' ? { homeOkAt: raw.homeOkAt } : {}),
   };
 }
 
@@ -184,7 +195,9 @@ export function playStatus(player: Player, now = Date.now()): PlayStatus {
       (!!tier.perHour && now >= Date.parse(EVENT_END)));
   // ➕ 직원이 서비스로 더 준 게임 (`grantExtraGame`) — 하루권이 끝났어도 이건 쓸 수 있다
   const extra = state.extraGames ?? 0;
-  const allowance = (expired ? Math.min(used, tier.games) : tier.games) + extra;
+  // 🏠 집에서 게임(W)은 게임 수를 homeAllow(합계)로 센다
+  const baseGames = tier.key === 'W' ? state.homeAllow ?? 0 : tier.games;
+  const allowance = (expired ? Math.min(used, baseGames) : baseGames) + extra;
   const left = test ? Infinity : Math.max(0, allowance - used);
   const elapsed = last ? now - Date.parse(last.at) : Infinity;
   const waived = !!last && state.waivedAt === last.at;
@@ -571,4 +584,74 @@ export async function waiveCooldown(playerId: string): Promise<Player> {
   const last = state.sessions[state.sessions.length - 1];
   if (!last) return player;
   return saveGameState(player, { ...state, waivedAt: last.at });
+}
+
+// ───────────────────────── 🏠 집에서 게임 (12/14 Jin) ─────────────────────────
+// 아이: /home-game 에서 자기 QR → `requestHomePlay` (대기 중) → 직원이 /admin/home-game 에서 입금 확인 → `grantHomePlay` (+10게임).
+// 저장은 그 아이 players.survey.game 에만 한다(마이그레이션 없음). 직원 목록은 jsonb contains 로 찾는다.
+
+/** 집에서 게임 1번 살 때 주는 게임 수 */
+export const HOME_GAMES = 10;
+
+/** 지금 집에서 바로 할 수 있는지 (집에서 게임 참가권 + 남은 게임) */
+export function homeReady(player: Player, now = Date.now()): boolean {
+  const s = playStatus(player, now);
+  if (s.tier.key === 'W') return s.left > 0;
+  // 이미 무제한 참가권(5만·10만원)인 아이도 직원이 확인했으면 바로
+  return !!s.state.homeOkAt && !Number.isFinite(s.tier.games) && !s.tier.perHour;
+}
+
+/** 아이가 QR 을 찍었다 → 입금 확인 대기 (이미 대기 중이면 그대로) */
+export async function requestHomePlay(playerId: string): Promise<Player> {
+  const player = await freshPlayer(playerId);
+  if (!player) throw new Error('참가 정보를 못 찾았어.');
+  const state = readGameState(player);
+  if (state.homePending) return player;
+  return saveGameState(player, { ...state, homePending: true, homeReqAt: new Date().toISOString() });
+}
+
+/**
+ * 직원이 입금을 확인했다 → 10게임. 게임 수는 '지금까지 시작한 게임 수(또는 전에 받은 합계 중 큰 것) + 10'.
+ * 이미 무제한 참가권(5만·10만원)이면 참가권은 그대로 두고 확인만 적는다(내려가지 않게).
+ */
+export async function grantHomePlay(playerId: string): Promise<Player> {
+  const player = await freshPlayer(playerId);
+  if (!player) throw new Error('참가 정보를 못 찾았어.');
+  const state = readGameState(player);
+  const cur = tierForPlayer(player);
+  const okAt = new Date().toISOString();
+  if (!Number.isFinite(cur.games) && !cur.perHour) {
+    return saveGameState(player, { ...state, homePending: false, homeOkAt: okAt });
+  }
+  const base = Math.max(state.homeAllow ?? 0, state.sessions.length);
+  return saveGameState(player, {
+    ...state,
+    tier: 'W',
+    homeAllow: base + HOME_GAMES,
+    homePending: false,
+    homeOkAt: okAt,
+  });
+}
+
+/** 직원이 요청을 목록에서 지운다 (입금이 안 됐거나 잘못 찍은 경우) */
+export async function dismissHomeRequest(playerId: string): Promise<Player> {
+  const player = await freshPlayer(playerId);
+  if (!player) throw new Error('참가 정보를 못 찾았어.');
+  return saveGameState(player, { ...readGameState(player), homePending: false });
+}
+
+/** 직원 화면 목록: 대기 중인 아이 / 집에서 하는 아이(참가권 W) */
+export async function loadHomeList(): Promise<{ pending: Player[]; active: Player[] }> {
+  const [a, b] = await Promise.all([
+    supabase.from('players').select('*').contains('survey', { game: { homePending: true } }).limit(200),
+    supabase.from('players').select('*').contains('survey', { game: { tier: 'W' } }).limit(300),
+  ]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  const at = (p: Player, k: 'homeReqAt' | 'homeOkAt') => (readGameState(p)[k] ?? '');
+  const pending = ((a.data as Player[]) ?? []).sort((x, y) => at(x, 'homeReqAt').localeCompare(at(y, 'homeReqAt')));
+  const active = ((b.data as Player[]) ?? [])
+    .filter((p) => !readGameState(p).homePending)
+    .sort((x, y) => at(y, 'homeOkAt').localeCompare(at(x, 'homeOkAt')));
+  return { pending, active };
 }

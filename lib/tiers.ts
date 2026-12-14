@@ -14,7 +14,7 @@
 // 금액·횟수·혜택을 바꾸려면 이 파일만 고치면 된다.
 // ─────────────────────────────────────────────────────────────
 
-export type TierKey = 'A' | 'B' | 'C' | 'D' | 'H';
+export type TierKey = 'A' | 'B' | 'C' | 'D' | 'H' | 'W';
 
 /** 카드 바탕 꾸밈 — 5만원은 금장식, 10만원은 홀로그램 다이아 (첫 카드부터) */
 export type TierCardStyle = 'normal' | 'gold' | 'diamond';
@@ -52,6 +52,11 @@ export interface Tier {
    * 다 쓰면 그 1시간이 지날 때까지 기다림(`playStatus`). 행사가 끝나면(`EVENT_END`) 더 못 함.
    */
   perHour?: number;
+  /**
+   * 🐢 배틀 연출을 '시간 줄이기 전(12/12 전)' 속도로 (12/14 Jin "1만원 내면 게임 시간을 줄이기 전처럼 늘려준 버전으로").
+   * `app/battle/page.tsx` 가 이 표시를 보고 BATTLE_PACE 2 · 고정 대기 원래대로 · 효과 글씨 CSS 원래 길이(`lib/pace.ts`).
+   */
+  slow?: boolean;
 }
 
 // 🔁 2026-10-02 밤 Jin (카톡 채널 안내 글과 맞춤): 3만원 2 → **3게임**, 5만원 2일간 5 → **첫날 하루 6게임**.
@@ -157,6 +162,26 @@ TIERS.H = {
   continuous: true,
   card: 'normal',
   perks: ['1시간에 2게임 (6판)', '행사가 끝날 때까지 계속', '게임 속도·보너스는 행사장과 똑같이'],
+};
+
+// 🏠 집에서 게임 (12/14 Jin): 카톡 안내 → 계좌 입금(곤충 이름으로) → /home-game 에서 QR → "대기 중" →
+// 직원이 /admin/home-game 에서 입금 확인 후 "집에서 게임하기" → 이 참가권 + 10게임. 언제든 껐다 켜도 이어서.
+// 게임 수는 `survey.game.homeAllow` (직원이 누를 때마다 '그때까지 시작한 게임 수 + 10', lib/game-state.ts `grantHomePlay`).
+// 한 게임 내용(3판·퀴즈·2판 뒤 보너스)은 1만원(A)과 같고, 배틀 연출만 줄이기 전 속도(slow).
+TIERS.W = {
+  key: 'W',
+  price: '1만원',
+  name: '집에서 게임',
+  emoji: '🏠',
+  games: 0, // 실제 게임 수는 homeAllow 로 센다 (playStatus)
+  label: '집에서 10게임 · 언제든 이어서',
+  eventChance: TIERS.A.eventChance,
+  levelUpOnce: TIERS.A.levelUpOnce,
+  bonusAlways: TIERS.A.bonusAlways,
+  continuous: true,
+  slow: true,
+  card: 'normal',
+  perks: ['만원에 10게임 (30판)', '언제든 껐다 켜도 이어서', '연말 왕중왕전에 레벨 그대로'],
 };
 
 export const TIER_ORDER: TierKey[] = ['A', 'B', 'C', 'D'];

@@ -5,7 +5,7 @@
 import { supabase } from '@/lib/supabaseClient';
 import { CURRENT_EVENT, EVENT_END, SEASON_FROM, eventFor, finalRankingCloseAt, finalRankingOpen, type EventInfo } from '@/lib/event-config';
 import { findPlayerByTicket } from '@/lib/session';
-import { gameIsOver, isPending } from '@/lib/game-state';
+import { gameIsOver, homeReady, isPending } from '@/lib/game-state';
 import { normalizeTicket } from '@/lib/ticket';
 
 /** 그 행사 랭킹에 세는 기록 구간 — 이번 행사는 행사 끝 시각까지 */
@@ -25,10 +25,12 @@ export async function lastEventForPlayer(playerId: string): Promise<EventInfo> {
 /** QR(/start?t=…)로 온 아이를 랭킹 화면으로 보낼까 */
 export async function shouldShowFinal(rawTicket: string, now = Date.now()): Promise<boolean> {
   if (now >= finalRankingCloseAt().getTime()) return false;
-  if (finalRankingOpen(now)) return true; // 부산 행사가 끝났으면 누구나
   const ticket = normalizeTicket(rawTicket);
-  if (!ticket) return false;
+  if (!ticket) return finalRankingOpen(now);
   const player = await findPlayerByTicket(ticket);
+  // 🏠 집에서 게임(입금 확인됨) 아이는 게임이 남아 있으면 랭킹 대신 게임으로 (12/14 Jin)
+  if (player && homeReady(player, now)) return false;
+  if (finalRankingOpen(now)) return true; // 행사가 끝났으면 누구나
   if (!player || isPending(player)) return false; // 처음 온 아이 → 평소처럼 등록
   const ev = await lastEventForPlayer(player.id);
   if (ev !== CURRENT_EVENT) return true; // 대전·인천 아이 → 자기 행사 랭킹
