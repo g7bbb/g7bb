@@ -234,8 +234,8 @@ function HomeGameInner() {
         <p className="text-base font-black text-yellow-100">① 곤충 캐릭터 이름으로 입금하고</p>
         {homeBankReady() ? (
           <>
-            <p className="mt-2 text-lg font-black text-white">{HOME_BANK.bank}</p>
-            <p className="text-2xl font-black tracking-wide text-white">{HOME_BANK.number}</p>
+            {HOME_BANK.bank && <p className="mt-2 text-lg font-black text-white">{HOME_BANK.bank}</p>}
+            <p className="mt-1 text-2xl font-black tracking-wide text-white">{HOME_BANK.number}</p>
             {HOME_BANK.holder && <p className="text-sm text-slate-300">예금주 {HOME_BANK.holder}</p>}
             <button
               onClick={() => void copyBank()}

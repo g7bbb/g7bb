@@ -1,16 +1,17 @@
 // 🏠 집에서 게임 (12/14 Jin) — 화면 문구·계좌를 한 곳에.
-// ⚠️ 계좌는 Jin 이 알려주면 여기 세 칸만 채우면 된다. 비어 있으면 화면은 "계좌는 카카오톡 채널에서 안내" 로 대신한다.
+// 계좌 (12/14 Jin). 계좌번호가 비어 있으면 화면은 "계좌는 카카오톡 채널에서 안내" 로 대신한다.
+// ⚠️ 은행 이름은 아직 못 받음 → 비어 있으면 화면에 은행 줄 없이 번호·예금주만. 받으면 bank 만 채우기.
 export const HOME_BANK = {
-  bank: '', // 예: '카카오뱅크'
-  number: '', // 예: '3333-00-0000000'
-  holder: '', // 예금주
+  bank: '',
+  number: '881-910035-42107',
+  holder: '작은것들 차진호',
 };
 
 export const HOME_PRICE = '만원에 10게임!';
 
-/** 은행·계좌·예금주가 다 채워졌는지 */
+/** 계좌번호가 채워졌는지 (은행 이름은 없어도 보여줌) */
 export function homeBankReady(): boolean {
-  return !!(HOME_BANK.bank && HOME_BANK.number);
+  return !!HOME_BANK.number;
 }
 
 /** 복사 버튼이 넣는 글자 (은행 + 계좌번호) */
