@@ -234,8 +234,8 @@ function ResultsInner() {
                   className="rounded-2xl border-2 border-amber-300/60 bg-slate-800 px-2 py-3 text-center active:scale-95 transition hover:border-amber-300"
                 >
                   <span className="block text-3xl">{x.emoji}</span>
-                  <span className="block text-lg font-black">{x.label} 대회</span>
-                  <span className="block text-xs text-slate-400">{x.dates}</span>
+                  <span className="block text-[1.05rem] font-black leading-tight">{x.place}</span>
+                  <span className="mt-1.5 inline-block rounded-full bg-amber-300/15 border border-amber-300/50 px-2.5 py-0.5 whitespace-nowrap text-[0.9rem] font-black text-amber-200">📅 {x.dates}</span>
                   {mine?.rank && <span className="mt-1 inline-block rounded-full bg-emerald-400 px-2 text-xs font-black text-slate-900">내 순위 {mine.rank}위</span>}
                 </Link>
               );
@@ -263,10 +263,10 @@ function ResultsInner() {
       </Link>
       <header className="rounded-2xl border-2 border-amber-300/60 bg-slate-900 px-3 py-3 text-center">
         <p className="text-3xl">{cur.emoji}</p>
-        <h1 className="text-xl font-black text-amber-300 leading-tight">{cur.ev.name}</h1>
-        <p className="text-xs text-slate-400">
-          {cur.dates} · 최종 순위{list ? ` · 참가 ${list.length}명` : ''}
-        </p>
+        <h1 className="text-xl font-black text-amber-300 leading-tight">{cur.place}</h1>
+        <p className="text-xs text-slate-400">{cur.ev.name}</p>
+        <p className="mt-1.5 inline-block rounded-full bg-amber-300/15 border border-amber-300/50 px-3 py-0.5 text-sm font-bold text-amber-200">📅 {cur.dates} (토·일)</p>
+        <p className="mt-1 text-xs text-slate-400">최종 순위{list ? ` · 참가 ${list.length}명` : ''}</p>
       </header>
 
       {/* 🎁 순위별 상품 (맨 위) */}
@@ -343,7 +343,7 @@ function ResultsInner() {
       ) : (
         <section className="rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-3 text-center">
           <p className="text-sm font-bold text-emerald-200">
-            {me.kid ? `👦 ${me.kid}` : ''} ({displayTicket(me.ticket)}번) · {cur.label} 대회
+            {me.kid ? `👦 ${me.kid}` : ''} ({displayTicket(me.ticket)}번) · {cur.place}
           </p>
           <p className="text-3xl font-black text-white leading-tight">
             {!mine ? (

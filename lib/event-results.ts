@@ -7,11 +7,15 @@ import { INCHEON_COMMON_LAST, INCHEON_COMMON_REWARDS, INCHEON_RANKING_REWARDS, R
 import { loadTestPlayerIds } from '@/lib/test-world';
 
 /** 대회 버튼 (왼쪽부터 오래된 대회) */
-export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: string; dates: string }[] = [
-  { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', dates: '10월 3~4일' },
-  { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', dates: '11월 21~22일' },
-  { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', dates: '12월 5~6일' },
-  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', dates: '12월 12~13일' },
+/**
+ * place = 버튼·제목에 크게 쓰는 상세 이름 (12/14 Jin "부산대회 → 부산 벡스코 처럼").
+ * ⚠️ 대전·인천 행사장 이름은 기록이 없어 행사 이름으로 둠 — Jin 이 장소를 주면 place 만 바꿀 것.
+ */
+export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: string; place: string; dates: string }[] = [
+  { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', place: '대전 곤충박람회', dates: '10월 3~4일' },
+  { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', place: '인천 G7BB 배틀', dates: '11월 21~22일' },
+  { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', place: '부산 벡스코', dates: '12월 5~6일' },
+  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
 ].filter((x) => EVENTS.includes(x.ev));
 
 /**
