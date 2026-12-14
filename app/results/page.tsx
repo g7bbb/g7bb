@@ -293,9 +293,11 @@ function ResultsInner() {
               <p className="rounded-xl bg-slate-900/80 px-3 py-2 text-sm text-slate-200">이 대회 상품 안내는 카카오톡 채널에서 확인해 주세요.</p>
             )}
             <p className="rounded-xl border border-yellow-300/60 bg-yellow-300/15 px-3 py-2 text-center text-[0.95rem] font-black text-yellow-100 leading-snug">
-              본인 순위 확인 뒤 카카오톡 채널 추가 후
+              본인 순위 확인 뒤
               <br />
-              상품 문의 주시면 감사드리겠습니다 🙏
+              카카오톡 채널 추가 후 상품 문의 주시면
+              <br />
+              감사드리겠습니다 🙏
             </p>
             <a
               href={prizeUrl || KAKAO_CHANNEL_URL}

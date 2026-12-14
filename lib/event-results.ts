@@ -3,7 +3,6 @@
 import { supabase } from '@/lib/supabaseClient';
 import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
-import { INCHEON_COMMON_LAST, INCHEON_COMMON_REWARDS, INCHEON_RANKING_REWARDS, RANKING_REWARDS } from '@/lib/survey';
 import { loadTestPlayerIds } from '@/lib/test-world';
 
 /** 대회 버튼 (왼쪽부터 오래된 대회) */
@@ -49,11 +48,18 @@ export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; li
 ];
 
 /** 🎁 대회별 순위 상품 (Jin 안내 글 그대로). 비어 있으면 "카카오톡 채널로 문의" 만 보인다. */
+/** 12/14 Jin: 모든 대회 순위권 상품을 하나로 통일 (상품 안내 그림 그대로) */
+export const UNIFIED_PRIZES: { rank: string; emoji: string; text: string }[] = [
+  { rank: '1위', emoji: '🥇', text: '5회 야외채집 체험권 + 왕사슴벌레 산란세트' },
+  { rank: '2위', emoji: '🥈', text: '3회 야외채집 체험권 + 사슴벌레 암수세트' },
+  { rank: '3~5위', emoji: '🥉', text: '1회 야외채집 체험권 + 사슴벌레' },
+  { rank: '6~10위', emoji: '🏅', text: '곤충젤리' },
+];
 export const EVENT_PRIZES: Record<string, { rows: { rank: string; emoji: string; text: string }[]; note?: string }> = {
-  daejeon: { rows: RANKING_REWARDS },
-  incheon: { rows: INCHEON_RANKING_REWARDS, note: `1~${INCHEON_COMMON_LAST}위 공통: ${INCHEON_COMMON_REWARDS.join(' · ')}` },
-  busan: { rows: [] },
-  songdo: { rows: [] },
+  daejeon: { rows: UNIFIED_PRIZES },
+  incheon: { rows: UNIFIED_PRIZES },
+  busan: { rows: UNIFIED_PRIZES },
+  songdo: { rows: UNIFIED_PRIZES },
 };
 
 export interface RankedEntry {
