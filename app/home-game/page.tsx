@@ -260,7 +260,7 @@ function HomeGameInner() {
       </section>
 
       <section className="rounded-2xl border-2 border-yellow-300 bg-yellow-300/10 px-4 py-3 text-center">
-        <p className="text-base font-black text-yellow-100">① 곤충 캐릭터 이름으로 입금하고</p>
+        <p className="text-base font-black text-yellow-100">곤충 캐릭터 이름으로 입금하고</p>
         {homeBankReady() ? (
           <>
             {HOME_BANK.bank && <p className="mt-2 text-lg font-black text-white">{HOME_BANK.bank}</p>}
@@ -280,7 +280,7 @@ function HomeGameInner() {
       </section>
 
       <section className="rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-3 text-center">
-        <p className="text-base font-black text-emerald-100">② 내 QR 을 찍으면 게임 접속!</p>
+        <p className="text-base font-black text-emerald-100">내 QR 을 찍으면 게임 접속!</p>
         <button
           onClick={() => setScan(true)}
           disabled={busy}

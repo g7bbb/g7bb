@@ -53,9 +53,9 @@ export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; li
  * /results 첫 화면 왕중왕전 안내 · /home-game 왕중왕전 칸의 "👑 왕중왕전 대박 상품!" 버튼으로 들어간다.
  */
 export const CHAMPION_PRIZE_TITLE = '26년 왕중왕 상품';
-export const CHAMPION_PRIZE_COMMON = '10위까지 공통 상품: 27년 시즌 케릭터 버프 & 카드 동반 행사장 방문 시 할인';
+export const CHAMPION_PRIZE_COMMON = '10위까지 공통 상품: 27년 시즌 캐릭터 버프 & 카드 동반 행사장 방문 시 할인';
 export const CHAMPION_PRIZES: { rank: string; emoji: string; text: string }[] = [
-  { rank: '1위', emoji: '🥇', text: '곤충본부 1년 멤버쉽 (체험 무제한 이용권) & 구글 기프트카드 10만원' },
+  { rank: '1위', emoji: '🥇', text: '곤충본부 1년 멤버십 (체험 무제한 이용권) & 구글 기프트카드 10만원' },
   { rank: '2위', emoji: '🥈', text: '구글 기프트카드 10만원 & 야외 곤충채집 체험권 1회' },
   { rank: '3위', emoji: '🥉', text: '과학생태 관련 서적 세트 & 야외 곤충채집 체험권 1회' },
   { rank: '4위', emoji: '🏅', text: '야외 곤충채집 체험권 3회' },
