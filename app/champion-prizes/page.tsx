@@ -5,6 +5,23 @@ import { BrandMark } from '@/app/brand-logo';
 import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { CHAMPION_DATE, CHAMPION_PRIZES, CHAMPION_PRIZE_COMMON, CHAMPION_PRIZE_REST, CHAMPION_PRIZE_TITLE, CHAMPION_TIME } from '@/lib/event-results';
 
+// 문구의 **굵게** 부분 = 노랗고 굵고 조금 크게. 나머지는 조금 가늘고 흐리게 — 폰에서 상품 이름·횟수가 먼저 눈에 들어오게 (12/15 Jin).
+function Highlight({ text, tone = 'text-yellow-300' }: { text: string; tone?: string }) {
+  return (
+    <>
+      {text.split('**').map((part, i) =>
+        i % 2 === 1 ? (
+          <strong key={i} className={`font-black text-[1.12em] ${tone} [text-shadow:0_0_10px_rgba(250,204,21,0.35)]`}>
+            {part}
+          </strong>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 const TOP_STYLE = [
   'border-yellow-300 bg-gradient-to-r from-yellow-400/30 to-amber-500/20 shadow-[0_0_18px_rgba(250,204,21,0.45)]',
   'border-slate-200 bg-gradient-to-r from-slate-200/25 to-slate-400/15 shadow-[0_0_14px_rgba(226,232,240,0.3)]',
@@ -31,8 +48,8 @@ export default function ChampionPrizesPage({ searchParams }: { searchParams: { f
         </div>
       </header>
 
-      <p className="rounded-2xl border-2 border-dashed border-amber-300/70 bg-amber-300/10 px-3 py-2.5 text-center text-[0.95rem] font-black leading-snug text-amber-100">
-        🎁 {CHAMPION_PRIZE_COMMON}
+      <p className="rounded-2xl border-2 border-dashed border-amber-300/70 bg-amber-300/10 px-3 py-2.5 text-center text-[0.95rem] font-semibold leading-snug text-amber-100/90">
+        🎁 <Highlight text={CHAMPION_PRIZE_COMMON} />
       </p>
 
       <ol className="flex flex-col gap-2">
@@ -47,7 +64,9 @@ export default function ChampionPrizesPage({ searchParams }: { searchParams: { f
                 <span className={top ? 'text-4xl leading-none' : 'text-2xl leading-none'}>{p.emoji}</span>
                 <span className={`mt-1 font-black ${top ? 'text-lg text-yellow-200' : 'text-base text-slate-200'}`}>{p.rank}</span>
               </div>
-              <p className={`font-black leading-snug ${top ? 'text-[1.08rem] text-white' : 'text-[0.98rem] text-slate-100'}`}>{p.text}</p>
+              <p className={`font-semibold leading-snug ${top ? 'text-[1.08rem] text-white' : 'text-[0.98rem] text-slate-300'}`}>
+                <Highlight text={p.text} />
+              </p>
             </li>
           );
         })}
@@ -58,7 +77,9 @@ export default function ChampionPrizesPage({ searchParams }: { searchParams: { f
           <span className="text-2xl leading-none">{CHAMPION_PRIZE_REST.emoji}</span>
           <span className="mt-1 text-sm font-black text-emerald-200">{CHAMPION_PRIZE_REST.rank}</span>
         </div>
-        <p className="text-[0.98rem] font-black leading-snug text-emerald-50">{CHAMPION_PRIZE_REST.text}</p>
+        <p className="text-[0.98rem] font-semibold leading-snug text-emerald-50/90">
+          <Highlight text={CHAMPION_PRIZE_REST.text} tone="text-emerald-200" />
+        </p>
       </div>
 
       <a

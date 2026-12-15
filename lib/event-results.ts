@@ -60,21 +60,24 @@ export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; li
  * 👑 26년 왕중왕전 상품 (12/15 Jin 문구 그대로, 띄어쓰기만 다듬음) — 화면 /champion-prizes.
  * /results 첫 화면 왕중왕전 안내 · /home-game 왕중왕전 칸의 "👑 왕중왕전 대박 상품!" 버튼으로 들어간다.
  */
+// 문구 안 **굵게** = 화면에서 노란 굵은 글씨로 강조 (app/champion-prizes/page.tsx Highlight).
+// 👑 "왕중왕전 궁금해?" 버튼이 여는 카카오톡 채널 왕중왕전 설명 글 — 비어 있으면 버튼이 안 보임 (Jin 이 링크 주면 넣기).
+export const CHAMPION_INFO_URL = 'https://pf.kakao.com/_fMPCG';
 export const CHAMPION_PRIZE_TITLE = '26년 왕중왕 상품';
-export const CHAMPION_PRIZE_COMMON = '10위까지 공통 상품: 27년 시즌 캐릭터 버프 & 카드 동반 행사장 방문 시 할인';
+export const CHAMPION_PRIZE_COMMON = '10위까지 공통 상품: 27년 시즌 **캐릭터 버프** & 카드 동반 행사장 방문 시 **할인**';
 export const CHAMPION_PRIZES: { rank: string; emoji: string; text: string }[] = [
-  { rank: '1위', emoji: '🥇', text: '곤충본부 1년 멤버십 (체험 무제한 이용권) & 구글 기프트카드 10만원' },
-  { rank: '2위', emoji: '🥈', text: '구글 기프트카드 10만원 & 야외 곤충채집 체험권 1회' },
-  { rank: '3위', emoji: '🥉', text: '과학생태 관련 서적 세트 & 야외 곤충채집 체험권 1회' },
-  { rank: '4위', emoji: '🏅', text: '야외 곤충채집 체험권 3회' },
-  { rank: '5위', emoji: '🏅', text: '왕사슴벌레 사육세트 & 야외 곤충채집 체험권 1회' },
-  { rank: '6위', emoji: '🎖️', text: '야외 곤충채집 체험권 1회' },
-  { rank: '7위', emoji: '🎖️', text: '야외 곤충채집 체험권 1회' },
-  { rank: '8위', emoji: '🎖️', text: '사슴벌레 OR 장수풍뎅이 유충 (선택 가능)' },
-  { rank: '9위', emoji: '🎖️', text: '곤충용 발효톱밥' },
-  { rank: '10위', emoji: '🎖️', text: '곤충젤리' },
+  { rank: '1위', emoji: '🥇', text: '곤충본부 **1년 멤버십** (**체험 무제한** 이용권) & 구글 기프트카드 **10만원**' },
+  { rank: '2위', emoji: '🥈', text: '구글 기프트카드 **10만원** & 야외 곤충채집 체험권 **1회**' },
+  { rank: '3위', emoji: '🥉', text: '**과학생태 관련 서적 세트** & 야외 곤충채집 체험권 **1회**' },
+  { rank: '4위', emoji: '🏅', text: '야외 곤충채집 체험권 **3회**' },
+  { rank: '5위', emoji: '🏅', text: '**왕사슴벌레 사육세트** & 야외 곤충채집 체험권 **1회**' },
+  { rank: '6위', emoji: '🎖️', text: '야외 곤충채집 체험권 **1회**' },
+  { rank: '7위', emoji: '🎖️', text: '야외 곤충채집 체험권 **1회**' },
+  { rank: '8위', emoji: '🎖️', text: '**사슴벌레 OR 장수풍뎅이 유충** (선택 가능)' },
+  { rank: '9위', emoji: '🎖️', text: '곤충용 **발효톱밥**' },
+  { rank: '10위', emoji: '🎖️', text: '**곤충젤리**' },
 ];
-export const CHAMPION_PRIZE_REST = { rank: '11~20위', emoji: '🎟️', text: '야외 곤충채집 체험권 50% 할인권' };
+export const CHAMPION_PRIZE_REST = { rank: '11~20위', emoji: '🎟️', text: '야외 곤충채집 체험권 **50% 할인권**' };
 
 /** 🎁 대회별 순위 상품 (Jin 안내 글 그대로). 비어 있으면 "카카오톡 채널로 문의" 만 보인다. */
 /** 12/14 Jin: 모든 대회 순위권 상품을 하나로 통일 (상품 안내 그림 그대로) */
@@ -82,7 +85,7 @@ export const UNIFIED_PRIZES: { rank: string; emoji: string; text: string }[] = [
   { rank: '1위', emoji: '🥇', text: '5회 야외채집 체험권 + 왕사슴벌레 산란세트' },
   { rank: '2위', emoji: '🥈', text: '3회 야외채집 체험권 + 사슴벌레 암수세트' },
   { rank: '3~5위', emoji: '🥉', text: '1회 야외채집 체험권 + 사슴벌레' },
-  { rank: '6~10위', emoji: '🏅', text: '곤충젤리' },
+  { rank: '6~10위', emoji: '🏅', text: '**곤충젤리**' },
 ];
 export const EVENT_PRIZES: Record<string, { rows: { rank: string; emoji: string; text: string }[]; note?: string }> = {
   daejeon: { rows: UNIFIED_PRIZES },
