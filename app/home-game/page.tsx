@@ -250,6 +250,26 @@ function HomeGameInner() {
         <p className="mt-2 text-sm font-bold text-yellow-100">(곤충 캐릭터 이름으로 입금 후, QR 찍어주세요)</p>
       </section>
 
+      {/* 🏆 왕중왕전 안내 — 계좌 칸 바로 아래, 폰(360~414px)에서 잘 보이게 크게 (12/15 Jin).
+          줄은 일부러 나눠 둠: 360px 폭에서도 단어 중간에 안 끊기게. */}
+      <section className="rounded-2xl border-2 border-amber-300/70 bg-slate-900 px-3 py-4 text-center leading-snug text-slate-100">
+        <p className="text-lg font-bold">
+          🎓 퀴즈를 많이 풀고,
+          <br />
+          ⚔️ 게임을 해서 레벨업을 많이 해두면
+        </p>
+        <p className="mt-2 text-2xl font-black text-amber-300">
+          연말 왕중왕전에
+          <br />
+          레벨이 유지돼!
+        </p>
+        <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
+        <p className="mt-2 text-base text-slate-300">
+          언제든 껐다 켜도 다시 할 수 있어
+          <br />({HOME_GAMES}게임 다 할 때까지)
+        </p>
+      </section>
+
       <section className="rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-3 text-center">
         <p className="text-base font-black text-emerald-100">② 내 QR 을 찍으면 게임 접속!</p>
         <button
@@ -281,14 +301,6 @@ function HomeGameInner() {
         {msg && <p className="mt-2 text-sm font-bold text-rose-300">{msg}</p>}
       </section>
 
-      <section className="rounded-2xl border border-slate-600 bg-slate-900 px-4 py-3 text-[0.95rem] leading-relaxed text-slate-100">
-        <p>🎓 퀴즈를 많이 풀고, ⚔️ 게임을 해서 레벨업을 많이 해두면</p>
-        <p>
-          <b className="text-amber-300">연말 왕중왕전에 레벨이 유지돼!</b>
-        </p>
-        <p className="mt-1 text-lg font-black text-yellow-300">우승하자!!! 🏆</p>
-        <p className="mt-1 text-sm text-slate-300">(언제든 껐다 켜도 다시 할 수 있어 · {HOME_GAMES}게임 다 할 때까지)</p>
-      </section>
 
       <a href={KAKAO_CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="text-center text-xs font-bold text-slate-400 underline underline-offset-2 py-2">
         궁금한 점은 카카오톡 채널로 물어봐 주세요
