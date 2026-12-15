@@ -1,7 +1,7 @@
 // 🏆 대회별 결과 (12/13 Jin: "첫 대전 대회부터 각 대회 20위까지 + 내 QR 로 내 순위 + 각 대회 선물 링크 — 참가자들에게 링크로 보내서 순위대로 선물")
 // 화면: /results. 순위 기준은 /final 과 같다 — 그 대회 기간 기록(rankingWindow) · 아이별 최고 점수 · 같은 점수 같은 등수 · 테스트 번호(900~) 빠짐.
 import { supabase } from '@/lib/supabaseClient';
-import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, type EventInfo } from '@/lib/event-config';
+import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, EVENT_END, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 
@@ -10,12 +10,39 @@ import { loadTestPlayerIds } from '@/lib/test-world';
  * place = 버튼·제목에 크게 쓰는 상세 이름 (12/14 Jin "부산대회 → 부산 벡스코 처럼").
  * ⚠️ 대전·인천 행사장 이름은 기록이 없어 행사 이름으로 둠 — Jin 이 장소를 주면 place 만 바꿀 것.
  */
-export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: string; place: string; dates: string }[] = [
-  { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', place: '대전 곤충박람회', dates: '10월 3~4일' },
-  { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', place: '인천 G7BB 배틀', dates: '11월 21~22일' },
-  { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', place: '부산 벡스코', dates: '12월 5~6일' },
-  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
-].filter((x) => EVENTS.includes(x.ev));
+export type ResultEvent = { ev: EventInfo; key: string; emoji: string; label: string; place: string; dates: string; online?: boolean };
+
+/**
+ * 🌐 온라인 배틀 (12/15 Jin: "카톡 채널 구독자·인스타 팔로워도 1인당 만원 — 대회별 순위에 온라인 배틀 한 칸, 실시간 순위,
+ * 다른 지역에서 순위권에 들었어도 여기서 한 번 더 1등할 수 있게").
+ * 기준 = 마지막 행사(송도)가 끝난 시각(EVENT_END) **뒤**의 랭킹 도전 기록 전부 — 집에서 게임(W)·5만/10만원 아이가 집에서 한 것 모두.
+ * 끝 시각 없음(계속 실시간). 아이별 최고 점수 · 테스트 번호 빠짐 (다른 대회 순위와 같은 규칙).
+ * ⚠️ 다음 오프라인 행사를 열면 그 기록도 여기 섞인다 → 그때 `to` 를 넣을 것.
+ */
+export const ONLINE_EVENT: EventInfo = {
+  name: 'G7BB 온라인 배틀',
+  short: '온라인',
+  from: EVENT_END,
+};
+
+/** 온라인 배틀 화면 설명 (12/15 Jin 말을 다듬음 · 마지막 줄은 Jin 문구 그대로) */
+export const ONLINE_INTRO: string[] = [
+  '행사장에 못 왔던 친구도 집에서 참여할 수 있어요!',
+  '카카오톡 채널 · 인스타그램 친구 누구나 참가비 1만원으로 함께해요.',
+  '다른 지역 대회에서 순위권에 들었어도 여기서 한 번 더 1등할 수 있어!',
+];
+
+export const RESULT_EVENTS: ResultEvent[] = (
+  [
+    { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', place: '대전 곤충박람회', dates: '10월 3~4일' },
+    { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', place: '인천 G7BB 배틀', dates: '11월 21~22일' },
+    { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', place: '부산 벡스코', dates: '12월 5~6일' },
+    { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
+  ] as ResultEvent[]
+)
+  .filter((x) => EVENTS.includes(x.ev))
+  // 맨 끝 = 🌐 온라인 배틀 (대회 목록에서 두 칸 넓이로)
+  .concat([{ ev: ONLINE_EVENT, key: 'online', emoji: '🌐', label: '온라인', place: '온라인 배틀', dates: '실시간', online: true }]);
 
 /**
  * 🎁 대회별 선물 안내 링크 — Jin 이 카톡 채널 글 주소를 주면 여기에 넣는다.
