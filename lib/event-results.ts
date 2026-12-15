@@ -28,13 +28,14 @@ export const PRIZE_LINKS: Record<string, string> = {
   songdo: '',
 };
 
-/** 📢 첫 화면 안내 (12/14 Jin) — ⚠️ 문구는 Claude 초안, Jin 확인 */
+/** 📢 첫 화면 안내 (12/14 Jin) — ⚠️ 문구는 Claude 초안, Jin 확인. 왕중왕전 날짜·시간은 12/15 Jin 확정 (28~31일 매일 저녁 7시) */
 export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; link?: { label: string; url: string } }[] = [
   {
     emoji: '👑',
-    title: '왕중왕전 — 2026년 12월 27일 ~ 30일',
+    title: '왕중왕전 — 2026년 12월 28일 ~ 31일',
     lines: [
       '대전 · 인천 · 부산 · 송도 대회에 참가한 친구라면 누구나!',
+      '이 기간에 매일 저녁 7시에 왕중왕전 토너먼트가 열려요.',
       '이 기간에 한 번 더 접속해서 내 곤충으로 왕중왕에 도전할 수 있어요.',
       '참여 방법은 카카오톡 채널에서 안내해 드려요.',
     ],
