@@ -230,6 +230,33 @@ function HomeGameInner() {
         <p className="mt-2 text-3xl font-black text-yellow-300">💰 {HOME_PRICE}</p>
       </header>
 
+      {/* 🏆 왕중왕전 안내 — 머리 칸 바로 아래(계좌 위), 폰(360~414px)에서 잘 보이게 크게 (12/15 Jin).
+          줄은 일부러 나눠 둠: 360px 폭에서도 단어 중간에 안 끊기게. */}
+      <section className="rounded-2xl border-2 border-amber-300/70 bg-slate-900 px-3 py-4 text-center leading-snug text-slate-100">
+        <p className="text-lg font-bold">
+          🎓 퀴즈를 많이 풀고,
+          <br />
+          ⚔️ 게임을 해서 레벨업을 많이 해두면
+        </p>
+        <p className="mt-2 text-2xl font-black text-amber-300">
+          연말 왕중왕전에
+          <br />
+          레벨이 유지돼!
+        </p>
+        <p className="mt-2 rounded-xl bg-amber-300/15 px-2 py-2 text-xl font-black text-white">
+          📅 28일~31일까지
+          <br />
+          왕중왕전 토너먼트가
+          <br />
+          매일 저녁 7시에 있어!
+        </p>
+        <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
+        <p className="mt-2 text-base text-slate-300">
+          언제든 껐다 켜도 다시 할 수 있어
+          <br />({HOME_GAMES}게임 다 할 때까지)
+        </p>
+      </section>
+
       <section className="rounded-2xl border-2 border-yellow-300 bg-yellow-300/10 px-4 py-3 text-center">
         <p className="text-base font-black text-yellow-100">① 곤충 캐릭터 이름으로 입금하고</p>
         {homeBankReady() ? (
@@ -248,26 +275,6 @@ function HomeGameInner() {
           <p className="mt-2 text-sm text-slate-200">계좌는 카카오톡 채널에서 안내해 드려요.</p>
         )}
         <p className="mt-2 text-sm font-bold text-yellow-100">(곤충 캐릭터 이름으로 입금 후, QR 찍어주세요)</p>
-      </section>
-
-      {/* 🏆 왕중왕전 안내 — 계좌 칸 바로 아래, 폰(360~414px)에서 잘 보이게 크게 (12/15 Jin).
-          줄은 일부러 나눠 둠: 360px 폭에서도 단어 중간에 안 끊기게. */}
-      <section className="rounded-2xl border-2 border-amber-300/70 bg-slate-900 px-3 py-4 text-center leading-snug text-slate-100">
-        <p className="text-lg font-bold">
-          🎓 퀴즈를 많이 풀고,
-          <br />
-          ⚔️ 게임을 해서 레벨업을 많이 해두면
-        </p>
-        <p className="mt-2 text-2xl font-black text-amber-300">
-          연말 왕중왕전에
-          <br />
-          레벨이 유지돼!
-        </p>
-        <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
-        <p className="mt-2 text-base text-slate-300">
-          언제든 껐다 켜도 다시 할 수 있어
-          <br />({HOME_GAMES}게임 다 할 때까지)
-        </p>
       </section>
 
       <section className="rounded-2xl border-2 border-emerald-400 bg-emerald-400/10 px-4 py-3 text-center">
