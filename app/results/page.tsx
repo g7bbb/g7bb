@@ -1,7 +1,7 @@
 'use client';
 
 // 🏆 G7BB 대회 순위 안내 — 참가자에게 링크로 보내는 화면 (12/13~14 Jin)
-// 첫 화면(/results): 제목 "대회 순위 안내" → 📢 안내 ① 왕중왕전(12/28~31) ② 야외 채집 → 대회별 버튼
+// 첫 화면(/results): 제목 "대회 순위 안내" → 📢 안내 왕중왕전(12/28~31, 👑 대박 상품 버튼) · 야외 채집 (12/15 Jin: 1·2 숫자 뺌) → 대회별 버튼
 // 대회 화면(/results?ev=busan): 맨 위 🎁 순위별 상품(누르면 상품표 + "본인 순위 확인 뒤 카카오톡 채널 추가 후 상품 문의") → 🔎 내 순위 → TOP 20
 // - 내 순위: 📷 QR 또는 번호 + 비밀번호 4자리 → 20위 밖이어도 내 등수. 링크에 ?t=A-014&k=1234 가 있으면 바로.
 // - 순위 기준·데이터·문구는 lib/event-results.ts. 그림은 안 받는다(글자만). 음악·자동 로그아웃 없음.
@@ -17,6 +17,7 @@ import { loadKidNames } from '@/lib/kid-names';
 import { EVENT_PRIZES, PRIZE_LINKS, RESULT_EVENTS, RESULT_NOTICES, RankedEntry, loadEventRanking } from '@/lib/event-results';
 import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
+import ChampionPrizeButton from '@/app/champion-prizes/button';
 
 const SHOW = 20;
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -196,7 +197,7 @@ function ResultsInner() {
         {RESULT_NOTICES.map((n, i) => (
           <section key={i} className={`rounded-2xl border-2 px-4 py-3 ${i === 0 ? 'border-amber-300 bg-amber-400/10' : 'border-emerald-400 bg-emerald-400/10'}`}>
             <p className={`text-lg font-black ${i === 0 ? 'text-amber-300' : 'text-emerald-300'}`}>
-              {i + 1}. {n.emoji} {n.title}
+              {n.emoji} {n.title}
             </p>
             <div className="mt-1 flex flex-col gap-0.5">
               {n.lines.map((l, j) => (
@@ -205,6 +206,7 @@ function ResultsInner() {
                 </p>
               ))}
             </div>
+            {i === 0 && <ChampionPrizeButton from="results" />}
             {n.link && (
               <a href={n.link.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block rounded-xl bg-slate-800 border border-slate-600 px-3 py-1.5 text-sm font-black">
                 {n.link.label}

@@ -19,6 +19,7 @@ import { HOME_GAMES, homeReady, isPending, requestHomePlay } from '@/lib/game-st
 import { HOME_BANK, HOME_PRICE, homeBankCopyText, homeBankReady, markHomeDevice } from '@/lib/home-play';
 import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
+import ChampionPrizeButton from '@/app/champion-prizes/button';
 
 const WAIT_KEY = 'g7bb-home-wait';
 const POLL_MS = 5000;
@@ -251,6 +252,7 @@ function HomeGameInner() {
           매일 저녁 7시에 있어!
         </p>
         <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
+        <ChampionPrizeButton from="home" />
         <p className="mt-2 text-base text-slate-300">
           언제든 껐다 켜도 다시 할 수 있어
           <br />({HOME_GAMES}게임 다 할 때까지)
