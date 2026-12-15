@@ -14,12 +14,14 @@ import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { displayTicket, normalizeTicket, skipsPin } from '@/lib/ticket';
 import { verifyTicketPin } from '@/lib/ticket-pin-client';
 import { loadKidNames } from '@/lib/kid-names';
-import { EVENT_PRIZES, PRIZE_LINKS, RESULT_EVENTS, RESULT_NOTICES, RankedEntry, loadEventRanking } from '@/lib/event-results';
+import { CHAMPION_DATE, CHAMPION_TIME, EVENT_PRIZES, ONLINE_INTRO, PRIZE_LINKS, RESULT_EVENTS, RESULT_NOTICES, RankedEntry, loadEventRanking } from '@/lib/event-results';
 import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
 import ChampionPrizeButton from '@/app/champion-prizes/button';
 
 const SHOW = 20;
+/** 🌐 온라인 배틀 순위 새로고침 간격 */
+const LIVE_MS = 30_000;
 const MEDALS = ['🥇', '🥈', '🥉'];
 const ME_KEY = 'g7bb-results-me';
 
@@ -60,47 +62,61 @@ function ResultsInner() {
   const [meMsg, setMeMsg] = useState('');
   const [checking, setChecking] = useState(false);
   const [prizeOpen, setPrizeOpen] = useState(false);
+  const [liveAt, setLiveAt] = useState<Date | null>(null);
 
-  async function ensure(key: string): Promise<RankedEntry[]> {
-    if (ranked[key]) return ranked[key];
+  async function ensure(key: string, fresh = false): Promise<RankedEntry[]> {
+    if (ranked[key] && !fresh) return ranked[key];
     const item = RESULT_EVENTS.find((x) => x.key === key)!;
     const list = await loadEventRanking(item.ev);
     setRanked((r) => ({ ...r, [key]: list }));
     return list;
   }
 
+  /** 20위까지 곤충 이름·아이 닉네임 (그림은 안 받음) */
+  async function topRows(list: RankedEntry[]): Promise<TopRow[]> {
+    const top = list.slice(0, SHOW);
+    const [{ data: insects }, kids] = await Promise.all([
+      top.length ? supabase.from('insects').select('id, nickname, species, level').in('id', top.map((r) => r.insect_id)) : Promise.resolve({ data: [] as any[] }),
+      loadKidNames(top.map((r) => r.player_id)),
+    ]);
+    const info = new Map((insects || []).map((r: any) => [r.id, r]));
+    return top.map((r) => {
+      const ins: any = info.get(r.insect_id) || {};
+      return { ...r, nickname: ins.nickname || '이름없음', species: ins.species || '', level: ins.level ?? 1, kid: kids.get(r.player_id) || '' };
+    });
+  }
+
   // 고른 대회: 순위 + 20위까지 곤충 이름·아이 닉네임
+  // 🌐 온라인 배틀은 열어 둔 동안 30초마다 다시 받는다 (실시간, 그림 없이 글자만이라 가벼움)
   useEffect(() => {
     if (!cur) return;
     const key = cur.key;
+    const live = !!cur.online;
     let alive = true;
+    let shown = false;
     setError('');
     setPrizeOpen(false);
     window.scrollTo(0, 0);
-    (async () => {
+    const load = async (fresh: boolean) => {
       try {
-        const list = await ensure(key);
-        if (tops[key]) return;
-        const top = list.slice(0, SHOW);
-        const [{ data: insects }, kids] = await Promise.all([
-          top.length ? supabase.from('insects').select('id, nickname, species, level').in('id', top.map((r) => r.insect_id)) : Promise.resolve({ data: [] as any[] }),
-          loadKidNames(top.map((r) => r.player_id)),
-        ]);
-        const info = new Map((insects || []).map((r: any) => [r.id, r]));
+        const list = await ensure(key, fresh);
+        if (tops[key] && !fresh) return;
+        const rows = await topRows(list);
         if (!alive) return;
-        setTops((t) => ({
-          ...t,
-          [key]: top.map((r) => {
-            const ins: any = info.get(r.insect_id) || {};
-            return { ...r, nickname: ins.nickname || '이름없음', species: ins.species || '', level: ins.level ?? 1, kid: kids.get(r.player_id) || '' };
-          }),
-        }));
+        setTops((t) => ({ ...t, [key]: rows }));
+        shown = true;
+        if (live) setLiveAt(new Date());
+        setError('');
       } catch {
-        if (alive) setError('순위를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.');
+        // 실시간 새로고침이 한 번 실패해도 이미 보이는 순위는 그대로 둔다
+        if (alive && !shown) setError('순위를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.');
       }
-    })();
+    };
+    void load(live);
+    const timer = live ? window.setInterval(() => void load(true), LIVE_MS) : 0;
     return () => {
       alive = false;
+      if (timer) window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur?.key]);
@@ -237,6 +253,23 @@ function ResultsInner() {
           <div className="mt-2 grid grid-cols-2 gap-2">
             {RESULT_EVENTS.map((x) => {
               const mine = myRankIn(x.key);
+              if (x.online)
+                return (
+                  <Link
+                    key={x.key}
+                    href={qs(x.key)}
+                    className="col-span-2 rounded-2xl border-2 border-sky-300 bg-gradient-to-br from-sky-900 to-indigo-900 px-3 py-3 text-center active:scale-95 transition hover:border-sky-200"
+                  >
+                    <span className="block text-3xl">{x.emoji}</span>
+                    <span className="block text-[1.25rem] font-black leading-tight">{x.place}</span>
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-0.5 whitespace-nowrap text-[0.9rem] font-black text-white">
+                      <span className="inline-block h-2 w-2 rounded-full bg-white animate-pulse" />
+                      실시간 순위
+                    </span>
+                    <span className="mt-1.5 block text-xs font-bold text-sky-100">집에서 참여하는 친구들의 순위 · 다른 지역 순위권도 한 번 더 도전!</span>
+                    {mine?.rank && <span className="mt-1 inline-block rounded-full bg-emerald-400 px-2 text-xs font-black text-slate-900">내 순위 {mine.rank}위</span>}
+                  </Link>
+                );
               return (
                 <Link
                   key={x.key}
@@ -275,11 +308,52 @@ function ResultsInner() {
         <p className="text-3xl">{cur.emoji}</p>
         <h1 className="text-xl font-black text-amber-300 leading-tight">{cur.place}</h1>
         <p className="text-xs text-slate-400">{cur.ev.name}</p>
-        <p className="mt-1.5 inline-block rounded-full bg-amber-300/15 border border-amber-300/50 px-3 py-0.5 text-sm font-bold text-amber-200">📅 {cur.dates} (토·일)</p>
-        <p className="mt-1 text-xs text-slate-400">최종 순위{list ? ` · 참가 ${list.length}명` : ''}</p>
+        {cur.online ? (
+          <>
+            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-0.5 text-sm font-black text-white">
+              <span className="inline-block h-2 w-2 rounded-full bg-white animate-pulse" />
+              LIVE 실시간 순위
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              참가 {list ? list.length : '…'}명{liveAt ? ` · ${liveAt.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Seoul' })} 기준` : ''} · 30초마다 새로 고쳐져요
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mt-1.5 inline-block rounded-full bg-amber-300/15 border border-amber-300/50 px-3 py-0.5 text-sm font-bold text-amber-200">📅 {cur.dates} (토·일)</p>
+            <p className="mt-1 text-xs text-slate-400">최종 순위{list ? ` · 참가 ${list.length}명` : ''}</p>
+          </>
+        )}
       </header>
 
-      {/* 🎁 순위별 상품 (맨 위) */}
+      {/* 🌐 온라인 배틀 설명 (12/15 Jin) */}
+      {cur.online && (
+        <section className="rounded-2xl border-2 border-sky-300 bg-sky-400/10 px-4 py-3">
+          <p className="text-center text-lg font-black text-sky-200">🌐 온라인 배틀이 뭐예요?</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {ONLINE_INTRO.map((line, i) => (
+              <li key={i} className={`rounded-xl bg-slate-900/70 px-3 py-2 text-[0.95rem] leading-snug ${i === ONLINE_INTRO.length - 1 ? 'font-black text-yellow-200' : 'text-slate-100'}`}>
+                {i === ONLINE_INTRO.length - 1 ? '🏆 ' : '✅ '}
+                {line}
+              </li>
+            ))}
+          </ul>
+          {/* 👑 왕중왕전 날짜·시간 (12/25, lib/event-results.ts CHAMPION_* 한 곳) */}
+          <p className="mt-2 rounded-xl border border-amber-300/60 bg-amber-300/10 px-3 py-2 text-center text-[0.95rem] font-black leading-snug text-amber-200" style={{ wordBreak: 'keep-all' }}>
+            👑 왕중왕전 토너먼트 📅 {CHAMPION_DATE} · 매일 {CHAMPION_TIME}
+          </p>
+          <Link
+            href="/home-game"
+            className="mt-2.5 flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 border-2 border-emerald-200 py-2.5 text-slate-900 active:scale-95 transition"
+          >
+            <span className="text-lg font-black">🏠 집에서 게임 접속하기</span>
+            <span className="text-xs font-bold">만원에 10게임 · 참여 방법 보기</span>
+          </Link>
+        </section>
+      )}
+
+      {/* 🎁 순위별 상품 (맨 위) — 온라인 배틀은 상품 안내가 아직 없어서 안 보임 */}
+      {!cur.online && (
       <section className="rounded-2xl border-2 border-yellow-300 bg-yellow-300/10">
         <button onClick={() => setPrizeOpen((v) => !v)} className="w-full flex items-center justify-between px-4 py-3 text-left">
           <span className="text-lg font-black text-yellow-200">🎁 순위별 상품</span>
@@ -320,6 +394,7 @@ function ResultsInner() {
           </div>
         )}
       </section>
+      )}
 
       {/* 🔎 내 순위 */}
       {!me ? (
@@ -365,7 +440,7 @@ function ResultsInner() {
                 {mine.rank <= 3 ? MEDALS[mine.rank - 1] : '🎉'} {mine.rank}위 <span className="text-sm font-bold text-slate-300">/ {mine.total}명</span>
               </>
             ) : (
-              <span className="text-base text-slate-300">이 대회 순위 기록이 없어요</span>
+              <span className="text-base text-slate-300">{cur.online ? '아직 온라인 배틀 기록이 없어요' : '이 대회 순위 기록이 없어요'}</span>
             )}
           </p>
           {mine?.rank && mine.rank > SHOW && <p className="text-xs text-slate-300">20위 밖은 아래 목록엔 없지만 이게 진짜 내 순위예요!</p>}
@@ -395,7 +470,7 @@ function ResultsInner() {
         ) : !top ? (
           <p className="text-center text-slate-400 py-6">순위 불러오는 중...</p>
         ) : top.length === 0 ? (
-          <p className="text-center text-slate-400 py-6">이 대회 순위 기록이 없어요.</p>
+          <p className="text-center text-slate-400 py-6">{cur.online ? '아직 온라인 배틀 기록이 없어요. 첫 1등의 주인공이 되어 보세요!' : '이 대회 순위 기록이 없어요.'}</p>
         ) : (
           top.map((r, i) => {
             const isMe = me?.id === r.player_id;
