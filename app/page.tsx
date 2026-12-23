@@ -19,6 +19,8 @@ const KAKAO_URL = process.env.NEXT_PUBLIC_KAKAO_CHANNEL_URL || '';
 
 // 첫 화면 공지 · 다음 시리즈 예고 (2026-10-01 Jin). 문구는 여기만 고치면 된다.
 const HOME_NOTICE = '친구나 가족과 함께하면 더 강해져!!';
+/** 12/24 Jin 친구·가족 번호 칸을 빼서 이 공지도 숨김 (다시 켜면 true) */
+const SHOW_HOME_NOTICE = false;
 const COMING_SOON = 'G7BB 시리즈 커밍순! (27년 상반기 앱출시 예정)';
 // 로고 그림은 public/series/ 에 넣으면 바로 그 그림이 나온다 (없으면 이모지 동그라미).
 // 🦖 12/9 Jin: 공룡 버전에서는 '공룡 버전' 대신 '곤충 버전'을 맨 왼쪽에 (곤충 그림 = 사슴벌레 연습 곤충 그림을 동그랗게 자른 것).
@@ -231,13 +233,13 @@ function HomeInner() {
         </div>
       )}
 
-      {/* 공지 — 번호 있는 아이·없는 아이 모두 */}
-      <p
+      {/* 공지 — 번호 있는 아이·없는 아이 모두. ✂️ 12/24 친구 번호 칸을 빼서 같이 숨김(SHOW_HOME_NOTICE) */}
+      {SHOW_HOME_NOTICE && <p
         className="text-center text-lg font-black text-amber-300 bg-amber-400/10 border-2 border-amber-400/50 rounded-2xl px-4 py-3"
         style={{ wordBreak: 'keep-all' }}
       >
         👨‍👩‍👧 {HOME_NOTICE}
-      </p>
+      </p>}
 
       {/* 상품 발표는 카카오톡 채널로만 하므로, 번호를 채널로 보내도록 크게 안내합니다. */}
       {player && (

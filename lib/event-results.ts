@@ -1,7 +1,7 @@
 // 🏆 대회별 결과 (12/13 Jin: "첫 대전 대회부터 각 대회 20위까지 + 내 QR 로 내 순위 + 각 대회 선물 링크 — 참가자들에게 링크로 보내서 순위대로 선물")
 // 화면: /results. 순위 기준은 /final 과 같다 — 그 대회 기간 기록(rankingWindow) · 아이별 최고 점수 · 같은 점수 같은 등수 · 테스트 번호(900~) 빠짐.
 import { supabase } from '@/lib/supabaseClient';
-import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, type EventInfo } from '@/lib/event-config';
+import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 
@@ -14,7 +14,7 @@ export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: 
   { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', place: '대전 곤충박람회', dates: '10월 3~4일' },
   { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', place: '인천 G7BB 배틀', dates: '11월 21~22일' },
   { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', place: '부산 벡스코', dates: '12월 5~6일' },
-  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
+  { ev: SONGDO_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
 ].filter((x) => EVENTS.includes(x.ev));
 
 /**

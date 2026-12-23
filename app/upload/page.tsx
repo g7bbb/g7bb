@@ -57,6 +57,8 @@ const MAX_ATTEMPTS = 3;
  * 다시 보이려면 true 로.
  */
 const SHOW_MUTATIONS = false;
+/** 👨‍👩‍👧 친구·가족 번호 칸 — 12/24 Jin 빼기로 (일산). 다시 켜려면 true */
+const SHOW_FRIEND_INPUT = false;
 
 interface Attempt {
   image: string;
@@ -479,7 +481,10 @@ export default function UploadPage() {
           {/* 📄 종이 찍어서 자동 입력(OMR) 버튼은 뺐다 (2026-10-02 Jin: "자동으로 안 되는 것 같아").
               읽는 코드(lib/sheet-read.ts, app/api/read-sheet)는 남겨뒀다 — 다시 켜려면 git 기록에서 이 자리를 되살리면 된다. */}
           {/* ✂️ 곤충 이름 칸은 뺐다 (12/4 Jin "내 닉네임만") — 곤충 이름 = 아이 닉네임 */}
-          {/* 친구·가족 버프 (2026-10-01 Jin) — 친구 번호를 알면 적는다. 같이 시작 안 했어도 된다. */}
+          {/* 친구·가족 버프 (2026-10-01 Jin) — 친구 번호를 알면 적는다. 같이 시작 안 했어도 된다.
+              ✂️ 12/24 Jin (일산 준비) "만들 때 친구나 가족번호 넣는 거 없애줘" → SHOW_FRIEND_INPUT = false 로 숨김.
+              이미 친구를 적어둔 아이의 +10% 버프(배틀·다시 왔을 때)는 그대로. 다시 켜려면 true 한 줄. */}
+          {SHOW_FRIEND_INPUT && (
           <div className="bg-pink-500/10 border-2 border-pink-400/40 rounded-2xl p-3" style={{ wordBreak: 'keep-all' }}>
             {/* 11/20 Jin: 한 줄로 */}
             <p className="text-sm font-bold text-pink-200">👨‍👩‍👧 친구·가족 번호 적으면 둘 다 <b className="text-pink-300">경험치 +10%</b>! <span className="font-normal text-slate-400">(안 적어도 돼)</span></p>
@@ -535,6 +540,7 @@ export default function UploadPage() {
               <p className={`mt-2 text-xs font-bold ${friendMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{friendMsg.text}</p>
             )}
           </div>
+          )}
 
           <div>
             {/* 자유 입력이면 AI가 어떤 종인지 몰라 생김새를 틀리게 그립니다.
