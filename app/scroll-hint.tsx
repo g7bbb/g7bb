@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 const IDLE_MS = 5000;
-const MIN_LEFT_PX = 120; // 아래로 이만큼은 남아야 띄움 (거의 끝이면 안 띄움)
+const MIN_LEFT_PX = 24; // 아래로 이만큼만 남아도 띄움 (12/25: 120 이면 "만들러 가기" 버튼이 살짝 가려진 화면에서 안 떴다)
 const OFF = ['/print', '/admin', '/live', '/final', '/attract', '/lora-promo', '/howto', '/staff-guide', '/qr', '/together', '/tournament', '/show', '/wall'];
 
 export default function ScrollHint() {
