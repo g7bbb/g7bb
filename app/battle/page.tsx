@@ -5,7 +5,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from 'next/navigation';
 import { clearGameOver, getCurrentPlayer, markGameOver, readGameOverAt } from '@/lib/session';
 import { supabase } from '@/lib/supabaseClient';
-import { SEASON_FROM, inSeason } from '@/lib/event-config';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { ORIGIN_EFFECTS, MATCHUP_BONUS, weakTo } from '@/lib/origins';
 import { awardBadges, blockedMessage, canContinueNow, finalQuizPending, ladderLimit, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
@@ -40,7 +39,8 @@ import { TIMING_ART, MOVE_ART, IMPACT_ART } from '@/lib/fx-art';
 import { CoreStats, EnvironmentKey, Insect, Player } from '@/lib/types';
 import { BrandMark } from '@/app/brand-logo';
 import { BOSS_ID, BOSS_PERKS, BOT_INSECTS, findBot, insectImageSrc, isBotId, makeBoss } from '@/lib/bots';
-import { isTestPlayer, loadTestPlayerIds, sameWorld } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldOfPlayer, worldSeasonFrom } from '@/lib/test-world';
+import { loadVenueRanges, venueOfTicket } from '@/lib/venue';
 import { BonusKey, bonusInfo, planLadderEvent, readBonus, rollBonus } from '@/lib/bonus-stage';
 import { tierForPlayer } from '@/lib/tiers';
 import { battlePace, setSlowPace, waitMs } from '@/lib/pace';
@@ -398,7 +398,11 @@ export default function BattlePage() {
       // 🛟 이 수정 전에 시작해서 판 수가 안 적힌 랭킹 도전이면 battles 기록으로 되살린다 (lib/game-state.ts)
       p = await repairLadderRun(p);
       setPlayer(p);
-      setSlowPace(!!p && !!tierForPlayer(p).slow);
+      // 🛝 로라바운스 아이도 줄이기 전 속도 (12/24 Jin "원래 게임시간대로 혹은 조금 늘릴", lib/venue.ts)
+      const slowTier = !!tierForPlayer(p).slow;
+      setSlowPace(slowTier || venueOfTicket(p.ticket_code) === 'lora');
+      const code = p.ticket_code;
+      void loadVenueRanges().then((r) => window.location.pathname.startsWith('/battle') && setSlowPace(slowTier || venueOfTicket(code, r) === 'lora'));
       loadMyInsect(p.id);
       // 뱃지는 버프·업적 표시에만 쓰여서, 실패해도 배틀은 그대로 된다.
       loadBadgeSnapshot(p)
@@ -435,16 +439,18 @@ export default function BattlePage() {
   // 🤖 상대가 3마리보다 적으면 연습 곤충으로 모자란 만큼 채운다 (lib/bots.ts).
   const loadOpponents = useCallback(async (me: Player) => {
     const playerId = me.id;
-    const viewerIsTest = isTestPlayer(me);
     setListLoading(true);
-    const [{ data: rows }, { data: scores }, testIds] = await Promise.all([
+    // 🛝 로라바운스 아이는 로라바운스끼리 (세계·기록 기간을 먼저 안다, lib/test-world.ts)
+    const testIds = await loadTestPlayerIds();
+    const viewerIsTest = worldOfPlayer(me, testIds);
+    const seasonFrom = worldSeasonFrom(viewerIsTest);
+    const [{ data: rows }, { data: scores }] = await Promise.all([
       supabase
         .from('insects')
         .select('id, player_id, nickname, species, level, stats, created_at')
         .order('created_at', { ascending: false })
         .limit(600),
-      supabase.from('battles').select('player_id, insect_id, score').gte('created_at', SEASON_FROM).order('score', { ascending: false }).limit(1000),
-      loadTestPlayerIds(),
+      supabase.from('battles').select('player_id, insect_id, score').gte('created_at', seasonFrom).order('score', { ascending: false }).limit(1000),
     ]);
 
     const best = new Map<string, number>();
@@ -458,7 +464,7 @@ export default function BattlePage() {
     const list: OpponentSummary[] = (rows || [])
       .filter((row: any) => sameWorld(row.player_id, testIds, viewerIsTest))
       // 🏙️ 이번 행사 곤충만 (대전 때 곤충은 이번 행사에 다시 배틀한 것만, lib/event-config.ts)
-      .filter((row: any) => inSeason(row.created_at) || best.has(row.id))
+      .filter((row: any) => (!!row.created_at && Date.parse(row.created_at) >= Date.parse(seasonFrom)) || best.has(row.id))
       .map((row: any) => ({
       id: row.id,
       player_id: row.player_id,

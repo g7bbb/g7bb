@@ -8,6 +8,8 @@ import { ENVIRONMENTS } from '@/lib/environments';
 import { baseMoveFor, secondMoveFor, SECOND_MOVE_LEVEL } from '@/lib/special-moves';
 import { tierForVisit } from '@/lib/card';
 import { CURRENT_EVENT } from '@/lib/event-config';
+import { venueInfo } from '@/lib/venue';
+import { useVenueOfTicket } from '@/lib/use-venue';
 import type { InsectCardData } from './insect-card';
 import { TitleBadges } from './title-badge';
 
@@ -41,6 +43,8 @@ const STAT_ROWS: { key: 'atk' | 'def' | 'hp' | 'int' | 'eva'; label: string; col
 export default function SelphyCard({ data }: { data: InsectCardData }) {
   const [qr, setQr] = useState('');
   const tier = tierForVisit(data.visit, data.level);
+  // 🛝 로라바운스 번호 아이 카드는 왼쪽 위가 '로라바운스 천호점' (12/24, lib/venue.ts)
+  const venueKey = useVenueOfTicket(data.ticketCode);
   const move = baseMoveFor(data.species);
   const move2 = secondMoveFor(data.species, data.level);
   const locked = move2 ? null : secondMoveFor(data.species, SECOND_MOVE_LEVEL);
@@ -131,7 +135,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
           }}
         >
-          {CURRENT_EVENT.venue ?? CURRENT_EVENT.short}
+          {venueKey ? venueInfo(venueKey).name : CURRENT_EVENT.venue ?? CURRENT_EVENT.short}
         </div>
 
         {/* 오른쪽 위 — 출신지 */}

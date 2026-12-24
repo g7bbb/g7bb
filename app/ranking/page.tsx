@@ -4,12 +4,12 @@ import Link from 'next/link';
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { SEASON_FROM } from '@/lib/event-config';
 import { loadVisitMap } from '@/lib/visit-count';
 import TierFrame from '@/app/card/tier-frame';
 import { BrandMark } from '@/app/brand-logo';
 import PlayStatusCard from '@/app/play-status';
-import { isTestPlayer, loadTestPlayerIds, sameWorld } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldOfPlayer, worldSeasonFrom, type World } from '@/lib/test-world';
+import { LORA } from '@/lib/venue';
 import { getCurrentPlayer } from '@/lib/session';
 import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
@@ -79,6 +79,7 @@ function buildTip(insects: { species: string | null; origin: EnvironmentKey | nu
 export default function RankingPage() {
   const [tab, setTab] = useState<'today' | 'all'>('today');
   const [rows, setRows] = useState<RankRow[]>([]);
+  const [world, setWorld] = useState<World>('');
   // 상위 3명 곤충 그림 (insect_id → data URL). 아직 안 받아왔거나 그림이 없으면 비어 있습니다.
   const [podium, setPodium] = useState<Map<string, string>>(new Map());
   // 곤충 id → 그 아이의 몇 번째 곤충인지. 카드 등급 테두리를 입히는 데 씁니다.
@@ -120,6 +121,10 @@ export default function RankingPage() {
     setPodium(new Map());
     // battles 테이블은 insects를 insect_id(내 곤충), opponent_insect_id(상대 곤충) 두 방식으로 참조하므로
     // 어떤 외래키 관계를 쓸지 명시해야 합니다 (insect_id 기준으로 참여자 닉네임을 가져옴).
+    // 🧪🛝 세계(테스트·로라바운스·행사)를 먼저 알아야 기록 기간을 정한다 (lib/test-world.ts)
+    const testIds = await loadTestPlayerIds();
+    const viewerIsTest = worldOfPlayer(me, testIds);
+    setWorld(viewerIsTest);
     let query = supabase
       .from('battles')
       .select('player_id, insect_id, score, insects!battles_insect_id_fkey(nickname), created_at')
@@ -127,7 +132,7 @@ export default function RankingPage() {
       .limit(200);
 
     // 🏙️ '전체' 도 이번 행사 기록만 (대전 기록은 옆 '대전 1~10위' 칸에, lib/event-config.ts)
-    query = query.gte('created_at', SEASON_FROM);
+    query = query.gte('created_at', worldSeasonFrom(viewerIsTest));
     if (mode === 'today') {
       const startOfDay = new Date();
       startOfDay.setHours(0, 0, 0, 0);
@@ -135,8 +140,7 @@ export default function RankingPage() {
     }
 
     // 🧪 테스트 번호(900번대)는 테스트 번호끼리만 순위를 매긴다 (lib/test-world.ts)
-    const [{ data }, testIds] = await Promise.all([query, loadTestPlayerIds()]);
-    const viewerIsTest = isTestPlayer(me);
+    const { data } = await query;
     const best = new Map<string, RankRow>();
     (data || []).forEach((row: any) => {
       if (!sameWorld(row.player_id, testIds, viewerIsTest)) return;
@@ -193,6 +197,7 @@ export default function RankingPage() {
   return (
     <main className="max-w-md mx-auto min-h-screen flex flex-col gap-6 px-6 py-10">
       <h1 className="text-2xl font-bold text-center"><BrandMark size={32} className="mr-2 -mt-1" />랭킹</h1>
+      {world === 'lora' && <p className="-mt-4 text-center text-sm font-bold text-pink-300">{LORA.emoji} {LORA.name} 친구들끼리 순위야!</p>}
 
       {me && <PlayStatusCard status={playStatus(me, now)} />}
 

@@ -6,7 +6,9 @@ import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
 import { fetchRoomSettings, setClassRange, setCreateTheme, setExperienceMode } from '@/lib/experience';
-import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom, themeForRoom } from '@/lib/tournament';
+import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, saveVenueRanges, setDeviceRoom, themeForRoom } from '@/lib/tournament';
+import { LORA, loadVenueRanges, type TicketRange } from '@/lib/venue';
+import VenuePicker from './venue-picker';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
@@ -150,6 +152,7 @@ export default function AdminHome() {
       <main className={`admin-menu pc-${pc} max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8 content-start`} style={{ wordBreak: 'keep-all' }}>
         <h1 className="text-2xl font-black text-center mb-2">🧑‍🏫 직원 메뉴</h1>
         <LocationPanel />
+        <VenuePanel />
         <ModeSwitch />
         <BoothDeviceSwitch />
         {MENU.map((m) => (
@@ -393,6 +396,80 @@ function ClassRangeBox({ room, range, onSaved }: { room: RoomKey; range: ClassRa
             지우기
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 🛝 로라바운스 천호점 (12/24 Jin "키즈카페에서 카드뽑기 · 매일 · 랭킹판 새로 · 게임 시간은 원래대로") — lib/venue.ts
+ * 이 번호 범위 종이로 들어온 아이 = 로라바운스끼리 랭킹·배틀 · 배틀 연출은 줄이기 전 속도 · 카드에 '로라바운스 천호점'.
+ */
+function VenuePanel() {
+  const [range, setRange] = useState<TicketRange | null>(null);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void loadVenueRanges().then((r) => {
+      setRange(r.lora);
+      setFrom(r.lora ? String(r.lora.from) : '');
+      setTo(r.lora ? String(r.lora.to) : '');
+    });
+  }, []);
+  async function save(next: TicketRange | null) {
+    setBusy(true);
+    try {
+      const cur = await loadVenueRanges();
+      await saveVenueRanges({ ...cur, lora: next });
+      await loadVenueRanges(); // 이 기기 기억도 새로
+      setRange(next);
+    } catch {
+      window.alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit() {
+    const a = Number(from.replace(/\D/g, ''));
+    const b = Number(to.replace(/\D/g, ''));
+    if (!a || !b || a > b || b > 999) {
+      window.alert('번호를 확인해 주세요. 예: 601 ~ 800');
+      return;
+    }
+    if (b >= 900 || (a <= 500 && b >= 450)) {
+      if (!window.confirm('900번대(테스트)나 450~500번(직원 번호)이 들어 있어요. 그래도 저장할까요?')) return;
+    }
+    void save({ from: a, to: b });
+  }
+  const pad = (n: number) => String(n).padStart(3, '0');
+  return (
+    <div className="admin-item rounded-2xl px-4 py-3 border-2 border-pink-400/70 bg-pink-500/10" style={{ wordBreak: 'keep-all' }}>
+      <p className="admin-title text-lg font-black">
+        {LORA.emoji} {LORA.name} {range && <span className="text-pink-300">✓ {pad(range.from)} ~ {pad(range.to)}번</span>}
+      </p>
+      <p className="admin-desc mt-1 text-xs text-slate-300">
+        이 번호 종이 아이들은 <b>로라바운스끼리</b> 랭킹·배틀 (일산 순위엔 안 나와) · 배틀은 원래 속도 · 카드에 &lsquo;{LORA.name}&rsquo;. ⚠️ 다른 행사에서 쓴 적 없는 번호로!
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="처음" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <span className="font-black">~</span>
+        <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="끝" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <button onClick={submit} disabled={busy} className="rounded-lg bg-pink-400 text-slate-900 font-black px-3 py-2 disabled:opacity-60">저장</button>
+        {range && (
+          <button onClick={() => window.confirm('로라바운스 번호를 지울까요? (그 번호 아이들은 일산 행사 쪽으로 섞여요)') && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
+            지우기
+          </button>
+        )}
+      </div>
+      <p className="admin-title mt-3 text-base font-black">📺 이 기기 순위판·카드 인쇄는 어디 거?</p>
+      <div className="mt-2">
+        <VenuePicker compact />
+      </div>
+      <p className="admin-desc mt-1 text-xs text-slate-400">로라바운스로 해두면 이 기기의 📺 실시간 랭킹·홍보 영상·🔔 새 카드 바로 인쇄가 로라바운스 아이들만 보여줘.</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Link href="/live?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📺 로라바운스 순위판</Link>
+        <Link href="/admin/ranking?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📋 로라바운스 전체 순위</Link>
       </div>
     </div>
   );

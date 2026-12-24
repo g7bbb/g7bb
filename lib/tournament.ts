@@ -650,6 +650,11 @@ export function saveCreateTheme(theme: 'insect' | 'dino' | null, room: RoomKey =
   return queue(() => patchRoom(room, { createTheme: theme }));
 }
 
+/** 🛝 상설 장소 번호 범위 (12/24 로라바운스 천호점) — 기본 T-ROOM 줄의 survey.venueRanges (lib/venue.ts 가 읽는다) */
+export function saveVenueRanges(v: Record<string, ClassRange | null>): Promise<void> {
+  return queue(() => patchRoom('', { venueRanges: v }));
+}
+
 /** 체험 모드인지 (T-ROOM survey.mode === 'class') */
 export async function loadRoomMode(): Promise<boolean> {
   const row = await roomRow('');

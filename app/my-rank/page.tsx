@@ -11,7 +11,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { SEASON_FROM, CURRENT_EVENT } from '@/lib/event-config';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
-import { loadTestPlayerIds } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldOfPlayer, worldSeasonFrom } from '@/lib/test-world';
 import { BrandMark } from '@/app/brand-logo';
 import { INCHEON_PRIZE_LAST } from '@/lib/survey';
 
@@ -35,13 +35,13 @@ interface Result {
 }
 
 /** 이번 행사 랭킹 기록 전부 (1000줄씩 끊어서) */
-async function loadSeasonBattles(): Promise<{ player_id: string; insect_id: string; score: number }[]> {
+async function loadSeasonBattles(from: string = SEASON_FROM): Promise<{ player_id: string; insect_id: string; score: number }[]> {
   const out: { player_id: string; insect_id: string; score: number }[] = [];
   for (let page = 0; page < 20; page++) {
     const { data, error } = await supabase
       .from('battles')
       .select('player_id, insect_id, score')
-      .gte('created_at', SEASON_FROM)
+      .gte('created_at', from)
       .order('score', { ascending: false })
       .range(page * 1000, page * 1000 + 999);
     if (error) throw error;
@@ -56,11 +56,13 @@ async function lookUp(ticket: string): Promise<Result | 'none'> {
   if (!player || !(player as any).display_name) return 'none';
   const me = player as { id: string; display_name: string };
 
-  const [battles, testIds] = await Promise.all([loadSeasonBattles(), loadTestPlayerIds()]);
-  const viewerIsTest = isTestTicket(ticket);
+  // 🧪🛝 테스트·로라바운스 아이는 자기 세계 순위 (lib/test-world.ts)
+  const testIds = await loadTestPlayerIds();
+  const viewerIsTest = worldOfPlayer({ id: me.id, ticket_code: ticket }, testIds);
+  const battles = await loadSeasonBattles(worldSeasonFrom(viewerIsTest));
   const best = new Map<string, { score: number; insect_id: string }>();
   battles.forEach((b) => {
-    if (testIds.has(b.player_id) !== viewerIsTest) return;
+    if (!sameWorld(b.player_id, testIds, viewerIsTest)) return;
     const cur = best.get(b.player_id);
     if (!cur || b.score > cur.score) best.set(b.player_id, { score: b.score, insect_id: b.insect_id });
   });

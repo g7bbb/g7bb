@@ -4,8 +4,9 @@ import TransformShow from '@/app/transform-show';
 import { SHOW_COMPARE_MS, SHOW_PAIR_MS, SHOW_PAIRS } from '@/lib/transform-show';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { SEASON_FROM } from '@/lib/event-config';
-import { loadTestPlayerIds } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldSeasonFrom, type World } from '@/lib/test-world';
+import { venueFromUrlOrDevice } from '@/lib/venue';
+const world0 = () => !!venueFromUrlOrDevice();
 import { useWakeLock } from '@/lib/wake-lock';
 import { EVENT_LIVE } from '@/lib/event-mode';
 import { BOT_INSECTS } from '@/lib/bots';
@@ -49,6 +50,11 @@ function botCards(): ShowCard[] {
   return BOT_INSECTS.map((b) => ({ id: b.id, nickname: b.nickname, species: b.species ?? '곤충', level: 1, src: b.image_url ?? '' }));
 }
 
+/** 🛝 이 기기가 로라바운스면 로라바운스 아이들 카드·순위만 (lib/venue.ts) */
+function showWorld(): World {
+  return venueFromUrlOrDevice() ?? '';
+}
+
 async function loadCards(): Promise<ShowCard[]> {
   try {
     // 목록은 글자만 받고, 그림은 기기에 없는 것만 받는다 (lib/image-cache.ts — 10/4 Jin "데이터 줄이기")
@@ -57,10 +63,11 @@ async function loadCards(): Promise<ShowCard[]> {
         .from('insects')
         .select('id, player_id, nickname, species, level')
         .order('created_at', { ascending: false })
-        .limit(14),
+        .limit(world0() ? 60 : 14),
       loadTestPlayerIds(),
     ]);
-    const pick = (data || []).filter((r: any) => !testIds.has(r.player_id)).slice(0, 8);
+    const world = showWorld();
+    const pick = (data || []).filter((r: any) => sameWorld(r.player_id, testIds, world)).slice(0, 8);
     const imgs = await loadInsectImages(pick.map((r: any) => r.id));
     const real = pick
       .filter((r: any) => imgs.has(r.id))
@@ -87,13 +94,14 @@ interface TopCard extends ShowCard {
 /** 🏆 지금 전체 랭킹 1~3위 (랭킹 화면과 같은 기준: 아이별 최고 점수, 테스트 번호 제외). 그림은 3장만 받는다. */
 async function loadTop3(): Promise<TopCard[]> {
   try {
+    const world = showWorld();
     const [{ data }, testIds] = await Promise.all([
-      supabase.from('battles').select('player_id, insect_id, score').gte('created_at', SEASON_FROM).order('score', { ascending: false }).limit(300),
+      supabase.from('battles').select('player_id, insect_id, score').gte('created_at', worldSeasonFrom(world)).order('score', { ascending: false }).limit(300),
       loadTestPlayerIds(),
     ]);
     const best = new Map<string, { insect_id: string; score: number }>();
     (data || []).forEach((r: any) => {
-      if (testIds.has(r.player_id)) return;
+      if (!sameWorld(r.player_id, testIds, world)) return;
       const cur = best.get(r.player_id);
       if (!cur || r.score > cur.score) best.set(r.player_id, { insect_id: r.insect_id, score: r.score });
     });

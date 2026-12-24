@@ -7,6 +7,7 @@ import { CURRENT_EVENT, EVENT_END, SEASON_FROM, eventFor, finalRankingCloseAt, f
 import { findPlayerByTicket } from '@/lib/session';
 import { gameIsOver, homeReady, isPending } from '@/lib/game-state';
 import { normalizeTicket } from '@/lib/ticket';
+import { loadVenueRanges, venueOfTicket } from '@/lib/venue';
 
 /** 그 행사 랭킹에 세는 기록 구간 — 이번 행사는 행사 끝 시각까지 */
 export function rankingWindow(ev: EventInfo): { from: string; to: string | null } {
@@ -27,6 +28,8 @@ export async function shouldShowFinal(rawTicket: string, now = Date.now()): Prom
   if (now >= finalRankingCloseAt().getTime()) return false;
   const ticket = normalizeTicket(rawTicket);
   if (!ticket) return finalRankingOpen(now);
+  // 🛝 로라바운스 아이는 매일 하는 곳이라 일산 행사 /final 로 안 보낸다 (12/24, lib/venue.ts)
+  if (venueOfTicket(ticket, await loadVenueRanges())) return false;
   const player = await findPlayerByTicket(ticket);
   // 🏠 집에서 게임(입금 확인됨) 아이는 게임이 남아 있으면 랭킹 대신 게임으로 (12/14 Jin)
   if (player && homeReady(player, now)) return false;

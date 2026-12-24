@@ -15,6 +15,8 @@
 // 크기: 엽서 세로 1200×1776 (100×148mm ≈ 305dpi) / 가로 1776×1200.
 // 셀피 테두리 없음 인쇄는 가장자리 1~2mm 가 잘린다 → 글자는 가장자리에서 4mm 안쪽에만.
 
+import { venueInfo } from '@/lib/venue';
+import { useVenueOfTicket } from '@/lib/use-venue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import type { Insect, Player } from '@/lib/types';
@@ -253,7 +255,9 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
   const tier = tierForVisit(visit, insect.level);
   const ticket = owner?.ticket_code ?? null;
   const kidName = owner?.display_name && owner.display_name !== insect.nickname ? owner.display_name : '';
-  const eventName = eventFor(insect.created_at).name;
+  // 🛝 로라바운스 번호 아이는 장소 이름 (12/24, lib/venue.ts)
+  const venueKey = useVenueOfTicket(ticket);
+  const eventName = venueKey ? venueInfo(venueKey).name : eventFor(insect.created_at).name;
   const frameColors = (tier.frame.match(/#[0-9a-f]{6}/gi) || ['#3f4a63', '#4a5570']).slice(0, 6);
   const previewScale = big ? 0.8 : 0.5;
 

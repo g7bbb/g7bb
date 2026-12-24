@@ -3,9 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import { SEASON_FROM } from '@/lib/event-config';
 import { getCurrentPlayer } from '@/lib/session';
-import { isTestPlayer, loadTestPlayerIds, sameWorld } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldOfPlayer, worldSeasonFrom } from '@/lib/test-world';
 import { calculateStats, defaultBodyParts, statsForInsect } from '@/lib/insect-stats';
 import { findSpecies } from '@/lib/species';
 import { baseMoveFor } from '@/lib/special-moves';
@@ -60,11 +59,14 @@ export default function TipsPage() {
       } catch {
         // 로그인 안 했어도 1~5위는 보여준다
       }
-      const [{ data }, testIds] = await Promise.all([
-        supabase.from('battles').select('player_id, insect_id, score').gte('created_at', SEASON_FROM).order('score', { ascending: false }).limit(300),
-        loadTestPlayerIds(),
-      ]);
-      const viewerIsTest = isTestPlayer(me);
+      const testIds = await loadTestPlayerIds();
+      const viewerIsTest = worldOfPlayer(me, testIds);
+      const { data } = await supabase
+        .from('battles')
+        .select('player_id, insect_id, score')
+        .gte('created_at', worldSeasonFrom(viewerIsTest))
+        .order('score', { ascending: false })
+        .limit(300);
       const best = new Map<string, { insect_id: string; score: number }>();
       (data || []).forEach((r: any) => {
         if (!sameWorld(r.player_id, testIds, viewerIsTest)) return;
