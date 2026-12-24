@@ -189,6 +189,17 @@ export default function AdminHome() {
         >
           🔒 직원 로그아웃 (이 기기에서 암호 지우기)
         </button>
+        {/* 12/24 Jin "이 영상 재생은 직원 화면 맨 밑에 재생 버튼" — 로라바운스 큰 화면용 체험 소개 영상 */}
+        <Link
+          href="/lora-promo"
+          className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-5 font-black text-white"
+        >
+          <span className="text-3xl">▶️</span>
+          <span className="text-left leading-tight">
+            <span className="block text-lg">로라바운스 체험 소개 영상 틀기</span>
+            <span className="block text-xs font-bold text-white/80">약 48초 반복 · 화면 누르면 전체 화면 · 인터넷 끊겨도 계속</span>
+          </span>
+        </Link>
         </div>
       </main>
     </AdminGate>
