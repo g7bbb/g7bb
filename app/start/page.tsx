@@ -29,6 +29,7 @@ import { fetchCreateTheme, fetchExperienceMode, fetchRoomTheme } from '@/lib/exp
 import {
   COLLECTING_OPTIONS,
   COLLECTING_QUESTION,
+  COLLECTING_QUESTION_SHORT,
   COLLECTING_NOTE,
   favoritesFor,
   OTHER_INSECT_KEY,
@@ -281,8 +282,8 @@ function friendlyError(message?: string): string {
     }
 
     const favoriteAnswer = favorite === OTHER_INSECT_KEY ? favoriteOther.trim() : favorite;
-    if (!favoriteAnswer || !prize || !collecting) {
-      setError('질문 3개에 모두 답해줘!');
+    if (SHOW_FAVORITE_PRIZE ? !favoriteAnswer || !prize || !collecting : !collecting) {
+      setError(SHOW_FAVORITE_PRIZE ? '질문 3개에 모두 답해줘!' : '채집 질문에 답해줘!');
       return;
     }
 
@@ -312,7 +313,7 @@ function friendlyError(message?: string): string {
     }
 
     const survey = {
-      favoriteInsect: favoriteAnswer,
+      ...(SHOW_FAVORITE_PRIZE ? { favoriteInsect: favoriteAnswer } : {}),
       wantsCollecting: collecting,
       // 맞췄으면 곤충을 만들 때 레벨 +1 (leveled: false → /upload 가 올려줌)
       quiz: { log: [{ ...startQuiz, leveled: startQuiz.correct ? false : undefined }] },
@@ -325,7 +326,7 @@ function friendlyError(message?: string): string {
         .from('players')
         .update({
           display_name: nickname.trim(),
-          prize_choice: prize,
+          prize_choice: prize || null,
           survey: { ...((row.survey as any) ?? {}), ...survey },
         })
         .eq('id', row.id)
@@ -340,7 +341,7 @@ function friendlyError(message?: string): string {
           .insert({
             ticket_code: code,
             display_name: nickname.trim(),
-            prize_choice: prize,
+            prize_choice: prize || null,
             survey,
           })
           .select()
@@ -365,7 +366,7 @@ function friendlyError(message?: string): string {
     logToSheet({
       번호: code,
       이름: nickname.trim(),
-      받고싶은선물: prizeLabel(prize),
+      받고싶은선물: prize ? prizeLabel(prize) : '',
       좋아하는곤충: favoriteAnswer,
       같이채집: collecting,
       곤충이름: insectName.trim(),
@@ -418,7 +419,7 @@ function friendlyError(message?: string): string {
       <header className="text-center">
         <BrandLogo size={120} />
         <h1 className="mt-3 text-2xl font-bold">{GAME_TITLE}</h1>
-        <p className="mt-2 text-sm text-slate-400">{pinOk ? '질문 3개만 답하면 바로 시작해!' : '그림을 다 그렸으면 시작!'}</p>
+        <p className="mt-2 text-sm text-slate-400">{pinOk ? (SHOW_FAVORITE_PRIZE ? '질문 3개만 답하면 바로 시작해!' : '질문 하나만 답하면 바로 시작해!') : '그림을 다 그렸으면 시작!'}</p>
       </header>
 
       {/* 🎫 들어오는 길 (2026-10-02 Jin): **그림 먼저 → 종이 QR 찍기 → 능력 고르기 → 그림 촬영.**
@@ -502,6 +503,8 @@ function friendlyError(message?: string): string {
 
       {/* ✂️ 곤충 닉네임 칸은 뺐다 (12/4 Jin "내 닉네임만 정하기로"). 곤충 이름은 곤충 만들기 화면에서 (비우면 아이 닉네임). */}
 
+      {SHOW_FAVORITE_PRIZE && (
+        <>
       <Question title={FAVORITE_TITLE}>
         <ChoiceGrid
           options={[...FAVORITE_INSECTS, OTHER_INSECT_KEY]}
@@ -537,11 +540,19 @@ function friendlyError(message?: string): string {
         </div>
       </Question>
 
-      <Question title={`3. ${COLLECTING_QUESTION}`}>
+        </>
+      )}
+
+      <Question title={SHOW_FAVORITE_PRIZE ? `3. ${COLLECTING_QUESTION}` : COLLECTING_QUESTION_SHORT}>
         <ChoiceGrid options={COLLECTING_OPTIONS} selected={collecting} onSelect={setCollecting} />
         {/* 링크는 일부러 안 걸었다 — 부스 태블릿에서 누르면 태블릿 카톡에 추가돼서 소용없다. 보호자 폰으로 추가하게 글만. */}
         <p className="mt-3 bg-yellow-300/15 border border-yellow-300/50 text-yellow-200 font-bold text-sm text-center rounded-xl px-3 py-2.5 break-keep">💬 {COLLECTING_NOTE}</p>
       </Question>
+
+      {/* 🏆 12/25 Jin: 질문이 아니라 멋진 안내 한 줄 */}
+      <p className="bg-gradient-to-r from-amber-500/25 via-yellow-300/25 to-sky-400/25 border-2 border-amber-300 rounded-2xl px-4 py-4 text-center text-lg font-black text-amber-200" style={{ wordBreak: 'keep-all' }}>
+        🏆 오늘 만든 너의 카드로<br />전국대회, 세계대회에 나갈 수 있어!! 🌏
+      </p>
 
       {/* 11/20 Jin: 한 줄로 (전엔 "시즌1에 참여했어 / 꼭 1등이 아니더라도…" 2줄) */}
       <p className="bg-amber-400/10 border border-amber-400/40 rounded-2xl px-4 py-3 text-center text-sm font-bold text-amber-300" style={{ wordBreak: 'keep-all' }}>
@@ -652,6 +663,9 @@ function StartGate() {
   if (!ready) return <p className="min-h-screen flex items-center justify-center text-slate-400">잠깐만...</p>;
   return <StartInner />;
 }
+
+// ✂️ 12/25 Jin (로라바운스): '제일 좋아하는 곤충' · '받고 싶은 상품' 질문 뺌 — 채집 질문만. 다시 켜려면 true.
+const SHOW_FAVORITE_PRIZE = false;
 
 export default function StartPage() {
   return (
