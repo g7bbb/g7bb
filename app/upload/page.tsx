@@ -36,6 +36,8 @@ import {
 import { AgeStageKey, BodyPart, EnvironmentKey } from '@/lib/types';
 import HowTo from './how-to';
 import StatRadar from './stat-radar';
+import StatTypePicker from './stat-type-picker';
+import { STAT_TYPES, StatTypeKey, USE_STAT_TYPES, statTypeOf } from '@/lib/stat-types';
 import { BrandMark } from '@/app/brand-logo';
 import { fetchCreateSetting, useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
@@ -77,6 +79,8 @@ interface UploadDraft {
   origin: EnvironmentKey;
   ageStage: AgeStageKey;
   bodyParts: ReturnType<typeof defaultBodyParts>;
+  /** ⚔️🛡️🧠🍀 고른 타입 (12/25) */
+  statType?: StatTypeKey | null;
   insectName: string;
   color: string;
   mood: string;
@@ -107,6 +111,8 @@ export default function UploadPage() {
   const [origin, setOrigin] = useState<EnvironmentKey>('lowland');
   const [ageStage, setAgeStage] = useState<AgeStageKey>('yearling');
   const [bodyParts, setBodyParts] = useState(defaultBodyParts());
+  // ⚔️🛡️🧠🍀 12/25: 숫자 고르기 대신 타입 하나 (lib/stat-types.ts). 고르면 부위 점수가 그 타입 묶음으로 바뀐다.
+  const [statType, setStatType] = useState<StatTypeKey | null>(null);
   // 이 아이가 이미 만들어둔 곤충 개수. 지금 만드는 것이 `이 값 + 1` 번째 = 카드 등급.
   const [savedCount, setSavedCount] = useState(0);
 
@@ -170,6 +176,10 @@ export default function UploadPage() {
         if (d.origin) setOrigin(d.origin);
         if (d.ageStage) setAgeStage(d.ageStage);
         if (d.bodyParts) setBodyParts(d.bodyParts);
+        if (USE_STAT_TYPES && statTypeOf(d.statType)) {
+          setStatType(d.statType!);
+          setBodyParts({ ...statTypeOf(d.statType)!.parts });
+        }
         if (typeof d.color === 'string') setColor(d.color);
         if (typeof d.mood === 'string') setMood(d.mood);
         if (typeof d.friendInput === 'string') setFriendInput(d.friendInput);
@@ -202,10 +212,10 @@ export default function UploadPage() {
   useEffect(() => {
     if (!draftReady || !player) return;
     const draft: UploadDraft = {
-      species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
+      species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, statType, insectName, color, mood, friendInput,
     };
     saveDraft(`upload:${player.ticket_code}`, draft);
-  }, [draftReady, player, species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
+  }, [draftReady, player, species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, statType, insectName, color, mood, friendInput]);
   useEffect(() => {
     if (!draftReady || !player || !attempts.length) return;
     // 그림 3장이면 1.5MB 남짓 — 저장 공간이 모자라면 조용히 건너뛴다
@@ -281,6 +291,14 @@ export default function UploadPage() {
     setMutations(defaultMutations(''));
   }
 
+  function pickStatType(key: StatTypeKey) {
+    const t = STAT_TYPES.find((x) => x.key === key);
+    if (!t) return;
+    setStatType(key);
+    setBodyParts({ ...t.parts });
+    setError('');
+  }
+
   function updatePart(part: BodyPart, value: number) {
     setBodyParts((prev) => ({ ...prev, [part]: value }));
   }
@@ -309,6 +327,10 @@ export default function UploadPage() {
     }
     if (!species.trim()) {
       setError(`${creature} 종류를 골라줘!`);
+      return;
+    }
+    if (USE_STAT_TYPES && !statType) {
+      setError('🔀 타입을 하나 골라줘! (공격형 · 방어형 · 지능형 · 럭키가이형)');
       return;
     }
     if (hasBadWord(insectName) || (species === 'other' && hasBadWord(customSpecies))) {
@@ -402,7 +424,13 @@ export default function UploadPage() {
         image_base64: result.image,
         mime_type: result.mime,
         // ✍️ 아이가 쓴 프롬프트도 같이 남긴다 (11/25 체험용 "오늘 곤충 다같이 보기"에서 큰 화면에 보여줌). stats 는 jsonb 라 구조 변경 없음.
-        stats: { ...stats, prompt: { look: customLook.trim(), scene: customScene.trim() }, ...(boosted ? { alloc: quizBoost } : {}) },
+        stats: {
+          ...stats,
+          prompt: { look: customLook.trim(), scene: customScene.trim() },
+          ...(boosted ? { alloc: quizBoost } : {}),
+          // ⚔️🛡️🧠🍀 타입 (12/25) — 배틀 상성은 이걸 본다
+          ...(USE_STAT_TYPES && statType ? { type: statType } : {}),
+        },
         // 🆙 시작 퀴즈를 맞췄으면 그만큼 레벨을 올린 채로 태어난다 (12/4 Jin "퀴즈를 맞추면 레벨 +1")
         level: 1 + quizLevels,
         xp: quizLevels * 100,
@@ -781,6 +809,9 @@ export default function UploadPage() {
           </div>
           )}
 
+          {USE_STAT_TYPES ? (
+            <StatTypePicker theme={theme} value={statType} onPick={pickStatType} stats={stats} base={radarBase} />
+          ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-slate-400">신체 부위 강화 (1~5점)</p>
             {/* 🕸️ 누를 때마다 모양이 바뀌는 밸런스 도형 (10/2 Jin). 점수를 고르는 동안 화면 위에 붙어 있다. */}
@@ -810,6 +841,7 @@ export default function UploadPage() {
               </div>
             ))}
           </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <p className="text-sm text-slate-400">{creature} 그림 사진</p>

@@ -7,6 +7,7 @@ import { clearGameOver, getCurrentPlayer, markGameOver, readGameOverAt } from '@
 import { supabase } from '@/lib/supabaseClient';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { ORIGIN_EFFECTS, MATCHUP_BONUS, weakTo } from '@/lib/origins';
+import { TYPE_MATCHUP_BONUS, readStatType, statTypeOf } from '@/lib/stat-types';
 import { awardBadges, blockedMessage, canContinueNow, finalQuizPending, ladderLimit, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
 import { BADGES, BadgeMilestone, badgePerks, countBadges, earnedBadges, heldBadges, milestonesCrossed, speciesBeatKey } from '@/lib/badges';
 import { BadgeSnapshot, loadBadgeSnapshot } from '@/lib/badge-state';
@@ -259,6 +260,8 @@ export default function BattlePage() {
 
   // 출신지 상성 안내 (예: "💧물근처가 🌡️기온상승을 이겨!"). 상성이 없으면 null.
   const [edgeNote, setEdgeNote] = useState<{ text: string; good: boolean } | null>(null);
+  // ⚔️🛡️🧠🍀 타입 상성 (12/25)
+  const [typeNote, setTypeNote] = useState<{ text: string; good: boolean } | null>(null);
 
   // ─── 상대 고르기 ───
   const [opponents, setOpponents] = useState<OpponentSummary[]>([]);
@@ -936,8 +939,9 @@ export default function BattlePage() {
       level: myInsect.level,
       origin: myInsect.origin ?? null,
       perks: badgePerks(badgeRef.current?.count ?? 0),
+      type: readStatType(myInsect.stats),
     };
-    const sideB: BattleSide = { stats: statsForInsect(foe), level: foe.level, origin: foe.origin ?? null, perks: foePerks ?? badgePerks(foeBadges) };
+    const sideB: BattleSide = { stats: statsForInsect(foe), level: foe.level, origin: foe.origin ?? null, perks: foePerks ?? badgePerks(foeBadges), type: readStatType(foe.stats) };
     const rolls: { a: SideRoll; b: SideRoll } = rollBattle(sideA, sideB);
     // ❤️ HP 바에 보여줄 총량 (10/4 Jin "퍼센트 말고 HP 총량으로")
     setHpMax({ A: battleHp(sideA), B: battleHp(sideB) });
@@ -953,6 +957,20 @@ export default function BattlePage() {
           ? { text: `${theirs.emoji}${josa(theirs.label, '이', '가')} ${mine.emoji}${josa(mine.label, '을', '를')} 이겨! (상대 힘 +${bonus}%)`, good: false }
           : null
     );
+
+    // ⚔️🛡️🧠🍀 타입 상성 (12/25, lib/stat-types.ts)
+    {
+      const myT = statTypeOf(readStatType(myInsect.stats));
+      const foeT = statTypeOf(readStatType(foe.stats));
+      const tb = Math.round(TYPE_MATCHUP_BONUS * 100);
+      setTypeNote(
+        rolls.a.typeMatchup === 1 && myT && foeT
+          ? { text: `${myT.emoji}${myT.label}이 ${foeT.emoji}${foeT.label}을 이겨! (내 힘 +${tb}%)`, good: true }
+          : rolls.a.typeMatchup === -1 && myT && foeT
+            ? { text: `${foeT.emoji}${foeT.label}이 ${myT.emoji}${myT.label}을 이겨! (상대 힘 +${tb}%)`, good: false }
+            : null
+      );
+    }
 
     // 🎯 연습한 상대면 공격 패턴을 읽어서 유리 (연습 게임 자체에는 안 붙는다)
     const read = !practiceRef.current && practicedWith(playerRef.current ?? player, foe.id);
@@ -1752,6 +1770,14 @@ export default function BattlePage() {
               style={{ wordBreak: 'keep-all' }}
             >
               ⚡ 상성! {edgeNote.text}
+            </p>
+          )}
+          {typeNote && (
+            <p
+              className={`mt-1 text-xs font-bold ${typeNote.good ? 'text-emerald-300' : 'text-rose-300'}`}
+              style={{ wordBreak: 'keep-all' }}
+            >
+              🔀 타입 상성! {typeNote.text}
             </p>
           )}
           {patternRead && phase !== 'done' && (

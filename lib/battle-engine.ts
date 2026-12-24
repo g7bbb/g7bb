@@ -3,6 +3,7 @@ import { statsWithLevelBonus } from './insect-stats';
 import { bonusSpecialChance, critChance } from './leveling';
 import { MATCHUP_BONUS, matchup } from './origins';
 import { SPECIAL_MOVES, SpecialMoveKey, rollMoveRate } from './special-moves';
+import { LUCKY_CRIT_BONUS, StatTypeKey, TYPE_MATCHUP_BONUS, typeMatchup } from './stat-types';
 
 // ─────────────────────────────────────────────────────────────
 // 배틀 점수 (2026-09-30 재설계)
@@ -69,6 +70,8 @@ export interface BattleSide {
    * hp·def 는 능력치 배수, special 은 공격형 필살기 위력 배수.
    */
   perks?: { hp: number; def: number; special: number };
+  /** ⚔️🛡️🧠🍀 능력치 타입 (12/25, lib/stat-types.ts). 없으면(옛 곤충) 타입 상성 없음 */
+  type?: StatTypeKey | null;
 }
 
 /**
@@ -83,6 +86,8 @@ export interface SideRoll {
   dodged: boolean;
   grit: number;
   matchup: -1 | 0 | 1;
+  /** 타입 상성 (12/25): 1 이김 / 0 상관없음 / -1 짐 */
+  typeMatchup?: -1 | 0 | 1;
   /**
    * "필살기 한 번 더!" 가 걸렸는지 (역전 찬스, lib/leveling.ts).
    * 걸리면 기본 필살기를 한 번 더 쓸 수 있다. 레벨이 낮을수록 잘 걸린다 (LV1 50%).
@@ -122,16 +127,19 @@ function rollSide(me: BattleSide, foe: BattleSide, random: () => number): SideRo
   const edge = matchup(me.origin, foe.origin);
   const luck = 0.9 + random() * 0.2; // 운 요소 ±10%
   // 크리티컬은 레벨과 상관없이 같고, **상대보다 레벨이 낮으면** 더 잘 터진다 (역전 찬스).
-  const crit = random() < critChance(me.level, foe.level);
+  const tEdge = typeMatchup(me.type, foe.type);
+  // 🍀 럭키가이형은 크리티컬이 더 잘 터진다 (12/25)
+  const crit = random() < critChance(me.level, foe.level) + (me.type === 'luck' ? LUCKY_CRIT_BONUS : 0);
   const dodged = random() < dodgeChance(me.stats);
   const bonus = random() < bonusSpecialChance(me.level);
   const guardFail = random() >= GUARD_SUCCESS;
   return {
-    base: power(effective) * luck * (crit ? 1.5 : 1) * (edge === 1 ? 1 + MATCHUP_BONUS : 1),
+    base: power(effective) * luck * (crit ? 1.5 : 1) * (edge === 1 ? 1 + MATCHUP_BONUS : 1) * (tEdge === 1 ? 1 + TYPE_MATCHUP_BONUS : 1),
     crit,
     dodged,
     grit: me.stats.grit ?? 0,
     matchup: edge,
+    typeMatchup: tEdge,
     bonus,
     specialBoost: perks?.special ?? 1,
     guardFail,

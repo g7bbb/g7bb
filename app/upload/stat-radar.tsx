@@ -41,7 +41,28 @@ function point(i: number, r: number): [number, number] {
 }
 const poly = (rs: number[]) => rs.map((r, i) => point(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
 
-export default function StatRadar({ stats, base, theme = THEME }: { stats: RadarStats; base: RadarStats; theme?: Theme }) {
+/** 보통보다 6% 넘게 높으면 초록 · 6% 넘게 낮으면 빨강 · 그 사이 노랑 (12/25 타입 화면) */
+function levelColor(value: number, base: number): string {
+  const r = value / Math.max(1, base);
+  return r >= 1.06 ? '#4ade80' : r <= 0.94 ? '#f87171' : '#facc15';
+}
+
+/**
+ * variant 'type' (12/25 Jin, 타입 4개 화면): 주황빛 도형 + 큰 두꺼운 글씨(약 21px) + 높음 초록·보통 노랑·낮음 빨강.
+ * 'classic' 은 예전 1~5점 화면 그대로.
+ */
+export default function StatRadar({
+  stats,
+  base,
+  theme = THEME,
+  variant = 'classic',
+}: {
+  stats: RadarStats;
+  base: RadarStats;
+  theme?: Theme;
+  variant?: 'classic' | 'type';
+}) {
+  const typeLook = variant === 'type';
   const CREATURE = creatureOf(theme);
   const target = AXES.map((a) => radius(a.key, stats[a.key], base[a.key]));
   const [shown, setShown] = useState(target);
@@ -85,7 +106,7 @@ export default function StatRadar({ stats, base, theme = THEME }: { stats: Radar
 
   return (
     <div className="bg-slate-900/95 backdrop-blur rounded-2xl border border-slate-700 px-2 pt-1 pb-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[15rem] mx-auto block" role="img" aria-label="능력치 밸런스 도형">
+      <svg viewBox={`0 0 ${W} ${H}`} className={`w-full ${typeLook ? 'max-w-[20rem]' : 'max-w-[15rem]'} mx-auto block`} role="img" aria-label="능력치 밸런스 도형">
         <defs>
           <filter id="radar-glow" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="3" result="b" />
@@ -106,10 +127,17 @@ export default function StatRadar({ stats, base, theme = THEME }: { stats: Radar
         {/* 보통 곤충 (전부 3점) */}
         <polygon points={poly(AXES.map(() => BASE_R))} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" />
         {/* 내 곤충 */}
-        <polygon points={poly(shown)} fill="rgba(52,211,153,0.28)" stroke="#34d399" strokeWidth="3" strokeLinejoin="round" filter="url(#radar-glow)" />
+        <polygon
+          points={poly(shown)}
+          fill={typeLook ? 'rgba(251,146,60,0.35)' : 'rgba(52,211,153,0.28)'}
+          stroke={typeLook ? '#fb923c' : '#34d399'}
+          strokeWidth="3"
+          strokeLinejoin="round"
+          filter="url(#radar-glow)"
+        />
         {shown.map((r, i) => {
           const [x, y] = point(i, r);
-          return <circle key={i} cx={x} cy={y} r="4" fill="#a7f3d0" />;
+          return <circle key={i} cx={x} cy={y} r="4" fill={typeLook ? '#fed7aa' : '#a7f3d0'} />;
         })}
         {/* 이름 + 값 */}
         {AXES.map((a, i) => {
@@ -117,19 +145,35 @@ export default function StatRadar({ stats, base, theme = THEME }: { stats: Radar
           const d = delta[a.key];
           return (
             <g key={a.key}>
-              <text x={x} y={y - 4} textAnchor="middle" fontSize="15" fontWeight="800" fill="#e2e8f0">
+              <text x={x} y={typeLook ? y - 8 : y - 4} textAnchor="middle" fontSize={typeLook ? 18 : 15} fontWeight="800" fill="#e2e8f0">
                 {a.emoji} {a.label}
               </text>
-              <text x={x} y={y + 14} textAnchor="middle" fontSize="15" fontWeight="900" fill={d ? (d > 0 ? '#4ade80' : '#f87171') : '#fcd34d'}>
+              <text
+                x={x}
+                y={typeLook ? y + 16 : y + 14}
+                textAnchor="middle"
+                fontSize={typeLook ? 22 : 15}
+                fontWeight="900"
+                fill={typeLook ? levelColor(stats[a.key], base[a.key]) : d ? (d > 0 ? '#4ade80' : '#f87171') : '#fcd34d'}
+                stroke={typeLook ? '#0f172a' : undefined}
+                strokeWidth={typeLook ? 3 : undefined}
+                paintOrder="stroke"
+              >
                 {Math.round(stats[a.key])}
-                {d ? ` ${d > 0 ? '▲' : '▼'}${Math.abs(d)}` : ''}
+                {d && !typeLook ? ` ${d > 0 ? '▲' : '▼'}${Math.abs(d)}` : ''}
               </text>
             </g>
           );
         })}
       </svg>
       <p className="text-center text-xs text-slate-400 -mt-1">
-        점선 = 보통 {CREATURE} (전부 3점) · 바깥으로 갈수록 더 세!
+        {typeLook ? (
+          <>
+            점선 = 보통 {CREATURE} · <b className="text-emerald-400">초록 높음</b> · <b className="text-yellow-400">노랑 보통</b> · <b className="text-red-400">빨강 낮음</b>
+          </>
+        ) : (
+          <>점선 = 보통 {CREATURE} (전부 3점) · 바깥으로 갈수록 더 세!</>
+        )}
       </p>
     </div>
   );
