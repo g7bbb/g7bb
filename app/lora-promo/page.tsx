@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import TransformShow from '@/app/transform-show';
+import { SHOW_COMPARE_MS, SHOW_PAIR_MS, SHOW_PAIRS } from '@/lib/transform-show';
 import { supabase } from '@/lib/supabaseClient';
 import { loadWorldMap } from '@/lib/test-world';
 import { loadInsectImages } from '@/lib/image-cache';
@@ -15,7 +17,7 @@ import { useWakeLock } from '@/lib/wake-lock';
 //   window.__seek(ms) 로 한 장씩 찍어 MP4 로 만들 수 있다 (USB 용, scratchpad 렌더 스크립트).
 // - 문구·순서·길이는 아래 SCENES 한 곳. 체험 사진이 생기면 photo 칸에 넣으면 그림 대신 사진이 나온다.
 
-type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'prize';
+type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'transform' | 'compare' | 'prize';
 type Scene = {
   key: SceneKey;
   ms: number;
@@ -27,6 +29,8 @@ type Scene = {
   bg: [string, string];
   /** public/ 안 사진 경로 (있으면 그림 대신) */
   photo?: string;
+  /** 앞 체험에 딸린 장면 (아래 진행 칸·첫 화면 목록에 따로 안 나옴) */
+  part?: SceneKey;
 };
 
 const SCENES: Scene[] = [
@@ -36,6 +40,9 @@ const SCENES: Scene[] = [
   { key: 'exhibit', ms: 6500, emoji: '🔍', title: '신기한 곤충 전시', line: '세상에 이런 곤충이?!', sub: '크기도 색깔도 모양도 다 달라!', bg: ['#4b1f6e', '#1f0b33'] },
   { key: 'touch', ms: 6500, emoji: '🖐️', title: '곤충 만지기', line: '살아있는 곤충을 손 위에 올려봐!', sub: '살살~ 부드럽게 만져 주자', bg: ['#7a2e3e', '#33101a'] },
   { key: 'battle', ms: 9000, emoji: '⚔️', title: '곤충 AI 배틀', line: '내가 그린 곤충이 AI 카드로 변신!', sub: '친구들이 만든 곤충 카드들이야!', bg: ['#1a2a6c', '#0a0f2e'] },
+  // 12/24 Jin "태블릿 대기영상의 곤충 AI 체험 설명을 이 영상 중간에" → 대기 화면(app/attract)의 변신·비교 장면 그대로 (app/transform-show.tsx)
+  ...(SHOW_PAIRS.length ? [{ key: 'transform' as const, ms: SHOW_PAIRS.length * SHOW_PAIR_MS, emoji: '🪄', title: '', bg: ['#14213d', '#070b16'] as [string, string], part: 'battle' as const }] : []),
+  { key: 'compare', ms: SHOW_COMPARE_MS, emoji: '🆚', title: '', bg: ['#14213d', '#070b16'], part: 'battle' },
   { key: 'prize', ms: 7500, emoji: '🎁', title: '랭킹 10위 안에 들면 선물!', bg: ['#7a4a00', '#2e1a00'] },
 ];
 const LOOP_MS = SCENES.reduce((s, x) => s + x.ms, 0);
@@ -71,6 +78,48 @@ function slideIn(p: number, at: number): React.CSSProperties {
 }
 function pop(p: number, at: number, len = 600): number {
   return backOut(prog(p, at, len));
+}
+
+/**
+ * 한 줄 맞추기 — 글자가 칸보다 길면 줄을 바꾸지 않고 작게 줄인다 (12/24 Jin "줄바뀜 한 번 더 체크").
+ * 부모 칸 너비를 재서 넘치면 그만큼 scale. 부모는 너비가 정해져 있어야 한다(글자에 맞춰 줄어드는 칸이면 안 됨).
+ */
+function Fit({ children, origin = 'center' }: { children: React.ReactNode; origin?: 'left' | 'center' }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [k, setK] = useState(1);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = ref.current;
+      const box = el?.parentElement;
+      if (!el || !box) return;
+      const cs = getComputedStyle(box);
+      const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const need = el.offsetWidth;
+      setK(need > avail && avail > 0 ? avail / need : 1);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    void document.fonts?.ready.then(measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  return (
+    <span
+      ref={ref}
+      className="inline-block whitespace-nowrap"
+      style={{ transform: k < 1 ? `scale(${k})` : undefined, transformOrigin: `${origin} center` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** 한 줄짜리 글 칸 — 칸 너비는 부모(열)를 꽉 채우고, 글이 길면 Fit 이 줄인다 */
+function FitLine({ as: Tag = 'p', left, className = '', style, children }: { as?: 'p' | 'h1' | 'h2' | 'div'; left?: boolean; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  return (
+    <Tag className={`w-full flex ${left ? 'justify-start' : 'justify-center'} ${className}`} style={style}>
+      <Fit origin={left ? 'left' : 'center'}>{children}</Fit>
+    </Tag>
+  );
 }
 
 // ── 장면별 그림 (원 안) ─────────────────────────────────────
@@ -251,24 +300,26 @@ function CardWallScene({ scene, n, p, cards, wide }: { scene: Scene; n: number; 
   return (
     <div className="absolute inset-0">
       <div className={`absolute inset-x-0 ${wide ? 'top-[9%]' : 'top-[12%]'} flex flex-col items-center text-center px-[4vmin]`}>
-        <div className="flex items-center gap-[2vmin]">
+        <FitLine as="div">
+        <span className="inline-flex items-center gap-[2vmin]">
           <span
             className="rounded-full bg-white px-[2.2vmin] py-[0.5vmin] font-black text-slate-900 card-font-title"
             style={{ fontSize: '3.6vmin', opacity: pop(p, 100, 500), transform: `scale(${pop(p, 100, 500)})` }}
           >
             체험 {n}
           </span>
-          <h2 className="font-black leading-[1.05] text-white card-font-title drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]" style={{ fontSize: '9vmin', ...rise(p, 250) }}>
+          <h2 className="font-black leading-[1.05] text-white card-font tracking-tight drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]" style={{ fontSize: '9vmin', ...rise(p, 250) }}>
             {scene.emoji} {scene.title}
           </h2>
-        </div>
-        <p className="mt-[0.8vmin] font-bold text-amber-200 card-font" style={{ fontSize: '4.4vmin', wordBreak: 'keep-all', ...rise(p, 700) }}>
+        </span>
+        </FitLine>
+        <FitLine className="mt-[0.8vmin] font-bold text-amber-200 card-font" style={{ fontSize: '4.4vmin', ...rise(p, 700) }}>
           {scene.line}
-        </p>
+        </FitLine>
         {scene.sub && (
-          <p className="mt-[0.4vmin] font-black text-white card-font" style={{ fontSize: '3.4vmin', ...rise(p, 1200) }}>
+          <FitLine className="mt-[0.4vmin] font-black text-white card-font" style={{ fontSize: '3.4vmin', ...rise(p, 1200) }}>
             🃏 {scene.sub}
-          </p>
+          </FitLine>
         )}
       </div>
       {rows.map((row, i) => (
@@ -286,12 +337,12 @@ const CONFETTI = Array.from({ length: 26 }).map((_, i) => ({
 }));
 
 // ── 장면 화면 ───────────────────────────────────────────────
-function Illustration({ scene, p }: { scene: Scene; p: number }) {
+function Illustration({ scene, p, size }: { scene: Scene; p: number; size: number }) {
   const k = pop(p, 0, 700);
   return (
     <div
       className="relative flex-none overflow-hidden rounded-full border-[0.9vmin] border-white/90 bg-white/10 shadow-[0_0_6vmin_rgba(255,255,255,0.15)]"
-      style={{ width: '52vmin', height: '52vmin', transform: `scale(${0.6 + 0.4 * k})`, opacity: clamp(k * 1.5) }}
+      style={{ width: `${size}vmin`, height: `${size}vmin`, transform: `scale(${0.6 + 0.4 * k})`, opacity: clamp(k * 1.5) }}
     >
       {scene.photo ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -309,57 +360,66 @@ function Illustration({ scene, p }: { scene: Scene; p: number }) {
   );
 }
 
-function ExperienceScene({ scene, n, p, wide }: { scene: Scene; n: number; p: number; wide: boolean }) {
+function ExperienceScene({ scene, n, p, wide, ratio }: { scene: Scene; n: number; p: number; wide: boolean; ratio: number }) {
+  // 4:3 처럼 덜 넓은 화면은 원을 줄여서 글 자리를 넓힌다
+  const C = wide && ratio < 1.6 ? 42 : 52;
+  const left = wide;
   return (
     <div className={`flex items-center justify-center gap-[6vmin] px-[6vmin] ${wide ? 'flex-row' : 'flex-col'}`}>
-      <Illustration scene={scene} p={p} />
-      <div className={`flex flex-col ${wide ? 'items-start text-left' : 'items-center text-center'} max-w-[90vw]`}>
+      <Illustration scene={scene} p={p} size={C} />
+      <div
+        className={`flex flex-col ${wide ? 'items-start text-left' : 'items-center text-center'}`}
+        style={{ width: wide ? `calc(100vw - ${C + 18}vmin)` : 'calc(100vw - 10vmin)' }}
+      >
         <span
           className="rounded-full bg-white px-[2.4vmin] py-[0.6vmin] font-black text-slate-900 card-font-title"
           style={{ fontSize: '4.2vmin', opacity: pop(p, 200, 500), transform: `scale(${pop(p, 200, 500)})` }}
         >
           체험 {n}
         </span>
-        <h2
-          className="mt-[2vmin] font-black leading-[1.05] text-white card-font-title drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]"
-          style={{ fontSize: wide ? '13vmin' : '11vmin', wordBreak: 'keep-all', ...slideIn(p, 350) }}
+        <FitLine
+          as="h2"
+          left={left}
+          className="mt-[2vmin] font-black leading-[1.15] text-white card-font tracking-tight drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]"
+          style={{ fontSize: wide ? '13vmin' : '11vmin', ...slideIn(p, 350) }}
         >
           {scene.emoji} {scene.title}
-        </h2>
+        </FitLine>
         {scene.line && (
-          <p className="mt-[2.4vmin] font-bold text-amber-200 card-font" style={{ fontSize: '5.4vmin', wordBreak: 'keep-all', ...rise(p, 900) }}>
+          <FitLine left={left} className="mt-[2.4vmin] font-bold text-amber-200 card-font" style={{ fontSize: '5.4vmin', ...rise(p, 900) }}>
             {scene.line}
-          </p>
+          </FitLine>
         )}
         {scene.sub && (
-          <p className="mt-[1.2vmin] font-semibold text-white/85 card-font" style={{ fontSize: '4.2vmin', wordBreak: 'keep-all', ...rise(p, 1400) }}>
+          <FitLine left={left} className="mt-[1.2vmin] font-semibold text-white/85 card-font" style={{ fontSize: '4.2vmin', ...rise(p, 1400) }}>
             {scene.sub}
-          </p>
+          </FitLine>
         )}
       </div>
     </div>
   );
 }
 
-function IntroScene({ p }: { p: number }) {
-  const items = SCENES.filter((s) => s.key !== 'intro');
+function IntroScene({ p, wide }: { p: number; wide: boolean }) {
+  const items = SCENES.filter((s) => s.key !== 'intro' && !s.part);
   return (
-    <div className="flex flex-col items-center text-center px-[5vmin]">
+    <div className="flex flex-col items-center text-center px-[5vmin]" style={{ width: '100vw' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BRAND.mark.white} alt="" style={{ height: '22vmin', width: 'auto', transform: `scale(${pop(p, 0, 800)}) rotate(${Math.sin(p / 700) * 4}deg)` }} />
+      <img src={BRAND.mark.white} alt="" style={{ height: wide ? '18vmin' : '22vmin', width: 'auto', transform: `scale(${pop(p, 0, 800)}) rotate(${Math.sin(p / 700) * 4}deg)` }} />
       <span
         className="mt-[2vmin] rounded-full bg-amber-400 px-[3vmin] py-[0.8vmin] font-black text-slate-900 card-font-title"
         style={{ fontSize: '5vmin', ...rise(p, 500) }}
       >
         🛝 {VENUE}
       </span>
-      <h1 className="mt-[2vmin] font-black text-white card-font-title drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]" style={{ fontSize: '12vmin', wordBreak: 'keep-all', ...rise(p, 900, 8) }}>
+      <FitLine as="h1" className="mt-[2vmin] font-black text-white card-font tracking-tight drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]" style={{ fontSize: '12vmin', ...rise(p, 900, 8) }}>
         곤충본부 곤충 체험!
-      </h1>
-      <p className="mt-[1vmin] font-bold text-emerald-200 card-font" style={{ fontSize: '5vmin', ...rise(p, 1400) }}>
+      </FitLine>
+      <FitLine className="mt-[1vmin] font-bold text-emerald-200 card-font" style={{ fontSize: '5vmin', ...rise(p, 1400) }}>
         오늘 여기서 할 수 있는 것
-      </p>
-      <div className="mt-[3vmin] flex flex-wrap justify-center gap-[2.4vmin]">
+      </FitLine>
+      {/* 가로 화면 = 한 줄(넘치면 줄임) · 세로 화면 = 두 줄 */}
+      <Chips wide={wide}>
         {items.map((s, i) => {
           const k = pop(p, 1900 + i * 260, 500);
           return (
@@ -377,8 +437,17 @@ function IntroScene({ p }: { p: number }) {
             </div>
           );
         })}
-      </div>
+      </Chips>
     </div>
+  );
+}
+
+function Chips({ wide, children }: { wide: boolean; children: React.ReactNode }) {
+  if (!wide) return <div className="mt-[3vmin] flex flex-wrap justify-center gap-[2.4vmin]">{children}</div>;
+  return (
+    <FitLine as="div" className="mt-[3vmin]">
+      <span className="inline-flex gap-[2.4vmin]">{children}</span>
+    </FitLine>
   );
 }
 
@@ -411,31 +480,36 @@ function PrizeScene({ p, wide }: { p: number; wide: boolean }) {
           <E ch="🎁" x={50} y={52} size={30 * pop(p, 200, 800)} style={{ transform: `translate(-50%, calc(-50% - ${bounce}vmin))` }} />
           <E ch="🏆" x={82} y={22} size={11 * pop(p, 900, 500)} />
         </div>
-        <div className={`flex flex-col ${wide ? 'items-start text-left' : 'items-center text-center'}`}>
+        <div
+          className={`flex flex-col ${wide ? 'items-start text-left' : 'items-center text-center'}`}
+          style={{ width: wide ? `calc(100vw - ${44 + 18}vmin)` : 'calc(100vw - 10vmin)' }}
+        >
           <span
             className="rounded-full bg-white px-[3vmin] py-[0.8vmin] font-black text-rose-600 card-font-title"
             style={{ fontSize: '6vmin', opacity: pop(p, 300, 500), transform: `scale(${pop(p, 300, 500)})` }}
           >
             📅 {PRIZE_UNTIL}
           </span>
-          <p className="mt-[2.4vmin] font-bold text-white card-font" style={{ fontSize: '5.4vmin', wordBreak: 'keep-all', ...rise(p, 800) }}>
+          <FitLine left={wide} className="mt-[2.4vmin] font-bold text-white card-font" style={{ fontSize: '5.4vmin', ...rise(p, 800) }}>
             🛝 {VENUE} 곤충 AI 배틀
-          </p>
-          <h2
-            className="mt-[1vmin] font-black leading-[1.05] text-amber-300 card-font-title drop-shadow-[0_0.7vmin_0_rgba(0,0,0,0.4)]"
-            style={{ fontSize: wide ? '13vmin' : '11vmin', wordBreak: 'keep-all', ...slideIn(p, 1200) }}
+          </FitLine>
+          <FitLine
+            as="h2"
+            left={wide}
+            className="mt-[1vmin] font-black leading-[1.15] text-amber-300 card-font tracking-tight drop-shadow-[0_0.7vmin_0_rgba(0,0,0,0.4)]"
+            style={{ fontSize: wide ? '12vmin' : '11vmin', ...slideIn(p, 1200) }}
           >
             랭킹 10위 안에 들면
-          </h2>
+          </FitLine>
           <h2
-            className="font-black leading-[1.1] text-white card-font-title drop-shadow-[0_0.7vmin_0_rgba(0,0,0,0.4)]"
+            className="font-black leading-[1.15] text-white card-font tracking-tight drop-shadow-[0_0.7vmin_0_rgba(0,0,0,0.4)]"
             style={{ fontSize: wide ? '15vmin' : '13vmin', transform: `scale(${pop(p, 1900, 700)})`, transformOrigin: wide ? 'left center' : 'center' }}
           >
             🎁 선물!
           </h2>
-          <p className="mt-[2vmin] font-bold text-amber-100 card-font" style={{ fontSize: '4.2vmin', wordBreak: 'keep-all', ...rise(p, 2800) }}>
+          <FitLine left={wide} className="mt-[2vmin] font-bold text-amber-100 card-font" style={{ fontSize: '4.2vmin', ...rise(p, 2800) }}>
             지금 바로 도전해 봐! 💪
-          </p>
+          </FitLine>
         </div>
       </div>
     </>
@@ -444,30 +518,37 @@ function PrizeScene({ p, wide }: { p: number; wide: boolean }) {
 
 // ── 페이지 ──────────────────────────────────────────────────
 export default function LoraPromoPage() {
-  const [t, setT] = useState(0);
+  const [raw, setT] = useState(0);
+  const t = raw % LOOP_MS;
+  const loopN = Math.floor(raw / LOOP_MS);
   const [render, setRender] = useState(false);
   const [wide, setWide] = useState(true);
+  const [ratio, setRatio] = useState(16 / 9);
   const [hint, setHint] = useState(true);
   const [wallCards, setWallCards] = useState<WallCard[]>(SAMPLE_CARDS);
 
   useEffect(() => {
     const isRender = new URLSearchParams(window.location.search).get('render') === '1';
     setRender(isRender);
-    const onSize = () => setWide(window.innerWidth >= window.innerHeight * 1.05);
+    const onSize = () => {
+      setWide(window.innerWidth >= window.innerHeight * 1.05);
+      setRatio(window.innerWidth / window.innerHeight);
+    };
     onSize();
     window.addEventListener('resize', onSize);
     let raf = 0;
     if (isRender) {
       (window as any).__loopMs = LOOP_MS;
+      (window as any).__scenes = SCENES.map((x) => [x.key, x.ms]);
       (window as any).__seek = (ms: number) =>
         new Promise<void>((resolve) => {
-          setT(((ms % LOOP_MS) + LOOP_MS) % LOOP_MS);
+          setT(Math.max(0, ms));
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
         });
     } else {
       const start = performance.now();
       const tick = (now: number) => {
-        setT((now - start) % LOOP_MS);
+        setT(now - start);
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -548,20 +629,24 @@ export default function LoraPromoPage() {
       {/* 장면 */}
       <section className="absolute inset-0 flex items-center justify-center" style={{ opacity: fade }}>
         {scene.key === 'intro' ? (
-          <IntroScene p={p} />
+          <IntroScene p={p} wide={wide} />
         ) : scene.key === 'battle' ? (
           <CardWallScene scene={scene} n={n} p={p} cards={wallCards} wide={wide} />
+        ) : scene.key === 'transform' ? (
+          <TransformShow key={`t-${loopN}`} pairs={SHOW_PAIRS} only="pairs" embedded />
+        ) : scene.key === 'compare' ? (
+          <TransformShow key={`c-${loopN}`} pairs={SHOW_PAIRS} only="compare" embedded />
         ) : scene.key === 'prize' ? (
           <PrizeScene p={p} wide={wide} />
         ) : (
-          <ExperienceScene scene={scene} n={n} p={p} wide={wide} />
+          <ExperienceScene key={scene.key} scene={scene} n={n} p={p} wide={wide} ratio={ratio} />
         )}
       </section>
 
       {/* 아래 진행 칸 */}
       <footer className="absolute bottom-[2.4vmin] inset-x-0 flex justify-center gap-[1.4vmin] z-10">
-        {SCENES.slice(1).map((s, i) => {
-          const on = i + 1 === index;
+        {SCENES.slice(1).filter((s) => !s.part).map((s) => {
+          const on = s.key === scene.key || s.key === scene.part;
           return (
             <span
               key={s.key}
