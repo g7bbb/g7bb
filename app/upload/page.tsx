@@ -231,6 +231,8 @@ export default function UploadPage() {
   const stats = calculateStats(bodyParts, ageStage, mutations, species, origin);
   // 🕸️ 밸런스 도형의 "보통 곤충" 점선 — 전부 3점 · 1년충 · 진화 없음 · 상성 없는 운석충돌 (같은 종류)
   const radarBase = calculateStats(defaultBodyParts(), 'yearling', defaultMutations(species), species, 'meteor');
+  // ⚔️🛡️🧠🍀 타입 화면의 점선·글자색 기준 = 같은 출신지·나이의 '전부 3점' (타입마다 어디가 센지가 보이게)
+  const typeBase = calculateStats(defaultBodyParts(), ageStage, defaultMutations(species), species, origin);
   const normals = normalCountsFor(species);
 
   // 기타 곤충이고 이름을 적었으면 그 이름을 종류로 저장합니다 ("물방개").
@@ -810,7 +812,7 @@ export default function UploadPage() {
           )}
 
           {USE_STAT_TYPES ? (
-            <StatTypePicker theme={theme} value={statType} onPick={pickStatType} stats={stats} base={radarBase} />
+            <StatTypePicker theme={theme} value={statType} onPick={pickStatType} stats={stats} base={typeBase} />
           ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-slate-400">신체 부위 강화 (1~5점)</p>
