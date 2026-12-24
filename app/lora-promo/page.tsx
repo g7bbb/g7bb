@@ -17,7 +17,7 @@ import { useWakeLock } from '@/lib/wake-lock';
 //   window.__seek(ms) 로 한 장씩 찍어 MP4 로 만들 수 있다 (USB 용, scratchpad 렌더 스크립트).
 // - 문구·순서·길이는 아래 SCENES 한 곳. 체험 사진이 생기면 photo 칸에 넣으면 그림 대신 사진이 나온다.
 
-type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'transform' | 'compare' | 'prize';
+type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'transform' | 'compare' | 'poster-draw' | 'poster-prizes' | 'prize';
 type Scene = {
   key: SceneKey;
   ms: number;
@@ -31,6 +31,8 @@ type Scene = {
   photo?: string;
   /** 앞 체험에 딸린 장면 (아래 진행 칸·첫 화면 목록에 따로 안 나옴) */
   part?: SceneKey;
+  /** 안내 종이 그림 (public/ 경로) — 있으면 종이 한 장을 크게 보여주는 장면 */
+  poster?: string;
 };
 
 const SCENES: Scene[] = [
@@ -43,6 +45,9 @@ const SCENES: Scene[] = [
   // 12/24 Jin "태블릿 대기영상의 곤충 AI 체험 설명을 이 영상 중간에" → 대기 화면(app/attract)의 변신·비교 장면 그대로 (app/transform-show.tsx)
   ...(SHOW_PAIRS.length ? [{ key: 'transform' as const, ms: SHOW_PAIRS.length * SHOW_PAIR_MS, emoji: '🪄', title: '', bg: ['#14213d', '#070b16'] as [string, string], part: 'battle' as const }] : []),
   { key: 'compare', ms: SHOW_COMPARE_MS, emoji: '🆚', title: '', bg: ['#14213d', '#070b16'], part: 'battle' },
+  // 12/24 Jin "AI 배틀 내용이 끝날 때쯤" → 안내 종이 2장 (Jin 이 준 그림 그대로)
+  { key: 'poster-draw', ms: 7000, emoji: '🖍️', title: '', bg: ['#14532d', '#052e16'], part: 'battle', poster: '/promo/lora-poster-draw.webp' },
+  { key: 'poster-prizes', ms: 10000, emoji: '🏅', title: '', bg: ['#7c2d12', '#2a0e05'], part: 'battle', poster: '/promo/lora-poster-prizes.webp' },
   { key: 'prize', ms: 7500, emoji: '🎁', title: '랭킹 10위 안에 들면 선물!', bg: ['#7a4a00', '#2e1a00'] },
 ];
 const LOOP_MS = SCENES.reduce((s, x) => s + x.ms, 0);
@@ -55,7 +60,7 @@ const ALL_TEXT = [
 ].join(' ');
 
 // 미리 받아 둘 그림 (장면이 바뀔 때 빈칸이 안 보이게)
-const IMAGES = ['/bots/stag.jpg', '/bots/mantis.jpg', '/bots/butterfly.jpg', '/bots/boss.jpg', '/series/insect.jpg', '/promo/card-1.jpg', '/promo/card-2.jpg', BRAND.mark.white];
+const IMAGES = ['/promo/lora-poster-draw.webp', '/promo/lora-poster-prizes.webp', '/bots/stag.jpg', '/bots/mantis.jpg', '/bots/butterfly.jpg', '/bots/boss.jpg', '/series/insect.jpg', '/promo/card-1.jpg', '/promo/card-2.jpg', BRAND.mark.white];
 
 // ── 시간 도우미 ─────────────────────────────────────────────
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -516,6 +521,30 @@ function PrizeScene({ p, wide }: { p: number; wide: boolean }) {
   );
 }
 
+// 안내 종이 한 장 — 위 띠·아래 진행 칸 사이에 꽉 차게, 톡 커지며 들어와서 아주 천천히 다가옴
+function PosterScene({ src, p, ms }: { src: string; p: number; ms: number }) {
+  const zoom = 0.9 + 0.1 * backOut(prog(p, 0, 700)) + 0.03 * (p / ms);
+  return (
+    <div className="relative flex items-center justify-center" style={{ height: 'min(75vh, 127vw)', aspectRatio: '1414 / 2000' }}>
+      <div
+        className="absolute rounded-full"
+        style={{
+          inset: '-12%',
+          background: 'radial-gradient(circle, rgba(253,224,71,0.35), rgba(253,224,71,0) 65%)',
+          transform: `scale(${1 + 0.05 * Math.sin(p / 500)})`,
+        }}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        className="relative h-full w-full rounded-[1.2vmin] bg-white object-contain shadow-[0_2vmin_6vmin_rgba(0,0,0,0.55)]"
+        style={{ transform: `scale(${zoom})`, opacity: prog(p, 0, 300) }}
+      />
+    </div>
+  );
+}
+
 // ── 페이지 ──────────────────────────────────────────────────
 export default function LoraPromoPage() {
   const [raw, setT] = useState(0);
@@ -636,6 +665,8 @@ export default function LoraPromoPage() {
           <TransformShow key={`t-${loopN}`} pairs={SHOW_PAIRS} only="pairs" embedded />
         ) : scene.key === 'compare' ? (
           <TransformShow key={`c-${loopN}`} pairs={SHOW_PAIRS} only="compare" embedded />
+        ) : scene.poster ? (
+          <PosterScene key={scene.key} src={scene.poster} p={p} ms={scene.ms} />
         ) : scene.key === 'prize' ? (
           <PrizeScene p={p} wide={wide} />
         ) : (
