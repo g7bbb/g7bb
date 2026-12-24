@@ -44,6 +44,46 @@ function mmss(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+// 12/24 Jin "낚시가 끝나면 카운팅 · 곤충을 총 몇 마리 가져갔는지 — 왕사·넓사·장풍, 한 번 누르면 1씩"
+// 오늘(한국 날짜) 숫자만 이 기기에 — 날짜가 바뀌면 0 부터.
+const COUNT_LS = 'g7bb-fishing-count';
+const CATCH = [
+  { key: 'wang', label: '왕사', full: '왕사슴벌레', emoji: '🪲' },
+  { key: 'neolp', label: '넓사', full: '넓적사슴벌레', emoji: '🪲' },
+  { key: 'jang', label: '장풍', full: '장수풍뎅이', emoji: '🦏' },
+] as const;
+type CatchKey = (typeof CATCH)[number]['key'];
+interface Counts {
+  day: string;
+  done: number;
+  catch: Record<CatchKey, number>;
+}
+function today(): string {
+  return new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+function emptyCounts(): Counts {
+  return { day: today(), done: 0, catch: { wang: 0, neolp: 0, jang: 0 } };
+}
+function loadCounts(): Counts {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(COUNT_LS) || 'null');
+    if (!v || v.day !== today()) return emptyCounts();
+    const c = emptyCounts();
+    c.done = Math.max(0, Number(v.done) || 0);
+    for (const k of CATCH) c.catch[k.key] = Math.max(0, Number(v.catch?.[k.key]) || 0);
+    return c;
+  } catch {
+    return emptyCounts();
+  }
+}
+function saveCounts(c: Counts) {
+  try {
+    window.localStorage.setItem(COUNT_LS, JSON.stringify(c));
+  } catch {
+    // 못 적어도 화면은 그대로
+  }
+}
+
 function ring() {
   try {
     playPerfect();
@@ -64,8 +104,28 @@ function FishingTimer() {
   const [name, setName] = useState('');
   const [now, setNow] = useState(Date.now());
   const [min, setMin] = useState(DEFAULT_MIN);
+  const [counts, setCounts] = useState<Counts>(emptyCounts);
 
-  useEffect(() => setList(load()), []);
+  useEffect(() => {
+    setList(load());
+    setCounts(loadCounts());
+  }, []);
+  // 자정이 지나면 오늘 숫자 0 부터
+  useEffect(() => {
+    if (counts.day !== today()) changeCounts(() => emptyCounts());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+  function changeCounts(fn: (c: Counts) => Counts) {
+    setCounts((prev) => {
+      const base = prev.day === today() ? prev : emptyCounts();
+      const next = fn({ ...base, catch: { ...base.catch } });
+      saveCounts(next);
+      return next;
+    });
+  }
+  function bumpCatch(k: CatchKey, d: number) {
+    changeCounts((c) => ({ ...c, catch: { ...c.catch, [k]: Math.max(0, c.catch[k] + d) } }));
+  }
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
@@ -124,10 +184,14 @@ function FishingTimer() {
   function end(f: Fisher) {
     const left = leftMs(f, now);
     if (left !== null && left > 0 && !window.confirm(`${f.name} 아직 ${mmss(left)} 남았어. 종료할까?`)) return;
+    // 시작한 친구만 '낚시 마친 친구' 로 센다 (시작 안 하고 지운 건 안 셈)
+    if (f.startedAt !== null) changeCounts((c) => ({ ...c, done: c.done + 1 }));
     update(list.filter((x) => x.id !== f.id));
   }
   function endAll() {
     if (!list.length || !window.confirm('전부 종료할까? (목록이 비워져)')) return;
+    const started = list.filter((f) => f.startedAt !== null).length;
+    if (started) changeCounts((c) => ({ ...c, done: c.done + started }));
     update([]);
   }
 
@@ -136,13 +200,14 @@ function FishingTimer() {
   const over = list.filter((f) => (leftMs(f, now) ?? 1) <= 0).length;
 
   return (
-    <main className="max-w-xl mx-auto min-h-screen flex flex-col gap-3 px-4 py-6" style={{ wordBreak: 'keep-all' }}>
-      <h1 className="text-2xl font-black text-center">🎣 곤충낚시 타이머</h1>
-      <p className="text-center text-sm text-slate-400">
+    // 12/24 Jin "아래로만 길어지면 보기 힘들어 — 모니터로 띄워놓을 거라 한 줄에 4~5개" → 넓은 화면은 칸으로 (1280px~ 한 줄 5개 = 10명이 딱 2줄), 폰은 예전처럼 한 줄씩
+    <main className="max-w-xl md:max-w-[1800px] mx-auto min-h-screen flex flex-col gap-3 px-4 md:px-6 py-6" style={{ wordBreak: 'keep-all' }}>
+      <h1 className="text-2xl md:text-4xl font-black text-center">🎣 곤충낚시 타이머</h1>
+      <p className="text-center text-sm md:text-lg text-slate-400">
         👥 {list.length}/{MAX}명 · 🟢 하는 중 {running} · {over ? <b className="text-rose-400">⏰ 끝남 {over}</b> : '⏰ 끝남 0'}
       </p>
 
-      <div className="rounded-2xl bg-slate-800 p-3 flex flex-col gap-2">
+      <div className="w-full max-w-xl md:max-w-3xl mx-auto rounded-2xl bg-slate-800 p-3 flex flex-col gap-2">
         <div className="flex gap-2">
           <input
             value={name}
@@ -171,9 +236,54 @@ function FishingTimer() {
         </div>
       </div>
 
+      {/* 📊 오늘 숫자 — 낚시 마친 친구 · 가져간 곤충 (누르면 +1, ➖ 는 잘못 눌렀을 때) */}
+      <div className="w-full max-w-xl md:max-w-[1800px] mx-auto grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-3">
+        <div className="rounded-2xl bg-sky-900/60 border-2 border-sky-400/60 px-3 py-2 md:py-3 flex flex-col items-center justify-center text-center">
+          <span className="text-sm md:text-lg font-bold text-sky-200">🎣 오늘 낚시 마친 친구</span>
+          <span className="text-4xl md:text-6xl font-black tabular-nums leading-tight">
+            {counts.done}
+            <span className="text-lg md:text-2xl ml-1">명</span>
+          </span>
+          <button
+            onClick={() => window.confirm('낚시 마친 친구 수를 1 줄일까?') && changeCounts((c) => ({ ...c, done: Math.max(0, c.done - 1) }))}
+            className="mt-1 rounded-lg bg-slate-800/80 px-2 py-0.5 text-xs md:text-sm font-bold text-slate-300"
+          >
+            ➖ 1 빼기
+          </button>
+        </div>
+        {CATCH.map((k) => (
+          <div key={k.key} className="relative">
+            <button
+              onClick={() => bumpCatch(k.key, 1)}
+              className="w-full h-full rounded-2xl bg-amber-500/20 border-2 border-amber-400/70 px-3 pt-2 pb-3 md:py-3 flex flex-col items-center justify-center text-center active:scale-95 transition-transform"
+            >
+              <span className="text-lg md:text-2xl font-black text-amber-200">
+                {k.emoji} {k.label}
+              </span>
+              <span className="text-4xl md:text-6xl font-black tabular-nums leading-tight">{counts.catch[k.key]}</span>
+              <span className="text-xs md:text-sm font-bold text-amber-200/80">👆 누르면 +1</span>
+            </button>
+            <button
+              onClick={() => bumpCatch(k.key, -1)}
+              aria-label={`${k.full} 1 빼기`}
+              className="absolute top-1.5 right-1.5 rounded-lg bg-slate-900/80 border border-slate-600 w-8 h-8 md:w-10 md:h-10 text-sm md:text-base font-black"
+            >
+              ➖
+            </button>
+          </div>
+        ))}
+        <div className="col-span-2 md:col-span-1 rounded-2xl bg-emerald-900/50 border-2 border-emerald-400/60 px-3 py-2 md:py-3 flex flex-col items-center justify-center text-center">
+          <span className="text-sm md:text-lg font-bold text-emerald-200">🐞 오늘 가져간 곤충</span>
+          <span className="text-4xl md:text-6xl font-black tabular-nums leading-tight">
+            {CATCH.reduce((n, k) => n + counts.catch[k.key], 0)}
+            <span className="text-lg md:text-2xl ml-1">마리</span>
+          </span>
+        </div>
+      </div>
+
       {list.length === 0 && <p className="text-center text-slate-400 py-8">➕ 추가를 눌러 낚시하는 친구를 넣어줘</p>}
 
-      <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4 xl:grid-cols-5">
         {list.map((f, i) => {
           const left = leftMs(f, now);
           const done = left !== null && left <= 0;
@@ -182,34 +292,41 @@ function FishingTimer() {
           return (
             <div
               key={f.id}
-              className={`relative overflow-hidden rounded-2xl border-2 px-3 py-3 flex items-center gap-3 ${
+              className={`relative overflow-hidden rounded-2xl border-2 px-3 py-3 flex items-center gap-3 md:flex-col md:items-stretch md:gap-2 md:px-4 md:pt-4 md:pb-5 ${
                 done ? 'border-rose-400 bg-rose-600/40 animate-pulse' : warn ? 'border-amber-400 bg-slate-800' : 'border-slate-600 bg-slate-800'
               }`}
             >
               {left !== null && !done && (
                 <div className={`absolute left-0 bottom-0 h-1.5 ${warn ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${ratio * 100}%` }} />
               )}
-              <span className="shrink-0 w-7 text-center text-lg font-black text-slate-400">{i + 1}</span>
+              <div className="min-w-0 flex-1 flex items-center gap-3 md:flex-col md:items-stretch md:gap-1">
+              <p className="min-w-0 flex items-center gap-3 md:gap-2 md:justify-center">
+                <span className="shrink-0 w-7 md:w-auto text-center text-lg md:text-xl font-black text-slate-400">{i + 1}</span>
+                <span className="hidden md:inline min-w-0 text-2xl font-black truncate">{f.name}</span>
+              </p>
               <div className="min-w-0 flex-1">
-                <p className="text-lg font-black truncate">{f.name}</p>
-                <p className={`text-3xl font-black tabular-nums leading-tight ${done ? 'text-white' : warn ? 'text-amber-300' : left === null ? 'text-slate-500' : 'text-emerald-300'}`}>
+                <p className="text-lg font-black truncate md:hidden">{f.name}</p>
+                <p className={`text-3xl md:text-[clamp(2.75rem,4.4vw,5.5rem)] md:text-center font-black tabular-nums leading-tight ${done ? 'text-white' : warn ? 'text-amber-300' : left === null ? 'text-slate-500' : 'text-emerald-300'}`}>
                   {done ? '⏰ 끝!' : left === null ? `${f.min}:00` : mmss(left)}
                 </p>
               </div>
+              </div>
+              <div className="shrink-0 flex gap-2">
               {left === null ? (
-                <button onClick={() => start(f.id)} className="shrink-0 rounded-xl bg-emerald-500 text-slate-900 px-4 py-3 text-lg font-black">
+                <button onClick={() => start(f.id)} className="shrink-0 md:flex-1 rounded-xl bg-emerald-500 text-slate-900 px-4 py-3 text-lg font-black">
                   ▶️ 시작
                 </button>
               ) : (
                 !done && (
-                  <button onClick={() => addMinute(f.id)} className="shrink-0 rounded-xl bg-slate-700 px-2.5 py-3 text-sm font-black">
+                  <button onClick={() => addMinute(f.id)} className="shrink-0 md:flex-1 rounded-xl bg-slate-700 px-2.5 py-3 text-sm md:text-lg font-black">
                     +1분
                   </button>
                 )
               )}
-              <button onClick={() => end(f)} className={`shrink-0 rounded-xl px-4 py-3 text-lg font-black ${done ? 'bg-white text-rose-600' : 'bg-slate-700'}`}>
+              <button onClick={() => end(f)} className={`shrink-0 md:flex-1 rounded-xl px-4 py-3 text-lg font-black ${done ? 'bg-white text-rose-600' : 'bg-slate-700'}`}>
                 ⏹ 종료
               </button>
+              </div>
             </div>
           );
         })}
@@ -221,8 +338,14 @@ function FishingTimer() {
         </button>
       )}
       <p className="text-center text-xs text-slate-500">
-        시간은 이 기기에만 저장돼 (새로고침해도 이어서 흘러). 끝나면 띵 소리·진동 — 처음 한 번 화면을 눌러야 소리가 나.
+        시간·숫자는 이 기기에만 저장돼 (새로고침해도 이어서). 숫자는 날짜가 바뀌면 0 부터. 끝나면 띵 소리·진동 — 처음 한 번 화면을 눌러야 소리가 나.
       </p>
+      <button
+        onClick={() => window.confirm('오늘 숫자(낚시 마친 친구·가져간 곤충)를 전부 0 으로 할까?') && changeCounts(() => emptyCounts())}
+        className="self-center rounded-lg px-3 py-1 text-xs font-bold text-slate-500 underline"
+      >
+        🔄 오늘 숫자 0 으로
+      </button>
     </main>
   );
 }
