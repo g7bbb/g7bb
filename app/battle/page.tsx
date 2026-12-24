@@ -249,6 +249,9 @@ function josa(word: string, withBatchim: string, without: string) {
   return word + (code >= 0 && code <= 11171 && code % 28 !== 0 ? withBatchim : without);
 }
 
+// 🛝 12/25 Jin: 천호(로라바운스)도 일산과 같은 속도로 통일. 다시 느리게 하려면 true.
+const LORA_SLOW_PACE = false;
+
 export default function BattlePage() {
   const router = useRouter();
   const [player, setPlayer] = useState<Player | null>(null);
@@ -401,11 +404,11 @@ export default function BattlePage() {
       // 🛟 이 수정 전에 시작해서 판 수가 안 적힌 랭킹 도전이면 battles 기록으로 되살린다 (lib/game-state.ts)
       p = await repairLadderRun(p);
       setPlayer(p);
-      // 🛝 로라바운스 아이도 줄이기 전 속도 (12/24 Jin "원래 게임시간대로 혹은 조금 늘릴", lib/venue.ts)
+      // 🛝 로라바운스 아이도 줄이기 전 속도였다 (12/24) → 12/25 Jin "일산 쪽으로 통일" = LORA_SLOW_PACE false (true 면 다시 느리게)
       const slowTier = !!tierForPlayer(p).slow;
-      setSlowPace(slowTier || venueOfTicket(p.ticket_code) === 'lora');
+      setSlowPace(slowTier || (LORA_SLOW_PACE && venueOfTicket(p.ticket_code) === 'lora'));
       const code = p.ticket_code;
-      void loadVenueRanges().then((r) => window.location.pathname.startsWith('/battle') && setSlowPace(slowTier || venueOfTicket(code, r) === 'lora'));
+      if (LORA_SLOW_PACE) void loadVenueRanges().then((r) => window.location.pathname.startsWith('/battle') && setSlowPace(slowTier || venueOfTicket(code, r) === 'lora'));
       loadMyInsect(p.id);
       // 뱃지는 버프·업적 표시에만 쓰여서, 실패해도 배틀은 그대로 된다.
       loadBadgeSnapshot(p)

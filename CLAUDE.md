@@ -71,6 +71,8 @@
 - 🔄 **AI 그림 다시 만들기 2번 → 1번** (12/25 Jin "세 번 꽉 채워 만드는 데가 있어 — 한 번만 더"): `MAX_ATTEMPTS` 3 → **2** (`app/upload/page.tsx`, 처음 1 + 다시 1). 그림 모델(나노바나나2)은 그대로.
   보호자 안내(/guide·/guide/incheon)·직원 설명 영상 문구도 "1번". ⚠️ 사진을 새로 고르면 횟수가 새로 시작하는 건 그대로(예전부터).
 - 🚀 **12/25 main 배포** (Jin "그 상태로 해서 배포해줘"): 위 질문 줄임 + 반짝 화살표 + 다시 만들기 1번.
+- 🛝 **천호(로라바운스) 게임 속도 = 일산과 같게** (12/25 Jin "다르게 세팅하는 건 손이 너무 많이 가 — 일산 쪽으로 통일"): `LORA_SLOW_PACE = false` (`app/battle/page.tsx`) → 로라바운스 아이도 12/12 에 15% 줄인 속도(`BATTLE_PACE` 1.6).
+  true 로 바꾸면 12/24 처럼 줄이기 전 속도. 🏠 집에서 게임(참가권 W `slow`)은 그대로 느린 속도. 바로 main 배포.
 
 ## 🛝 로라바운스 천호점 (키즈카페 · 12/25~ 매일) + 🎣 곤충낚시 타이머 + 🎬 직원 설명 영상 — 12/24 Jin
 - 🚀 **12/24 main 배포 `0ceed63`** (Jin "배포해줘"). 기기: **로라바운스 = 100% 부모님 폰** · **일산 = 우리 태블릿 + 부모님 폰** (12/24 Jin).
@@ -86,7 +88,7 @@
 - **로라바운스 = 종이 번호 범위로 나눈 '세계'** (`lib/venue.ts`, 범위는 직원 메뉴 🛝 칸 → 기본 T-ROOM 줄 `survey.venueRanges.lora`, 마이그레이션 없음). ⚠️ **범위를 저장하기 전엔 로라바운스 아이 없음** — Jin 이 쓸 번호를 넣어야 함(다른 행사에서 쓴 적 없는 번호로).
   `lib/test-world.ts` 를 세계('' 행사 · 'test' · 'lora')로 넓힘: `loadWorldMap`(=옛 `loadTestPlayerIds`, 기본 세계 아닌 아이만 → `map.has` = 행사 순위에서 뺄 아이) · `worldOfPlayer` · `sameWorld(id, map, world)` · `filterWorldQuery` · `worldSeasonFrom`(로라바운스 = `LORA.from` 12/25 0시부터 끝없이).
   → 랭킹·/live·배틀 상대·갤러리·팁·내 순위·홍보 영상이 로라바운스끼리 · 일산 순위·/final·/results·심사엔 안 나옴 · `shouldShowFinal` 은 로라바운스 아이를 /final 로 안 보냄(일산 끝나도).
-  배틀 연출 = 줄이기 전 속도(`setSlowPace`, Jin "원래 게임시간대로 혹은 조금 늘릴") · 셀피 카드 왼쪽 위·엽서·포스터 꼬리 = "로라바운스 천호점"(`useVenueOfTicket`, `lib/use-venue.ts`).
+  배틀 연출 = ~~줄이기 전 속도~~ → 12/25 일산과 같은 속도로 통일(`LORA_SLOW_PACE` false, 아래 4타입 항목) · 셀피 카드 왼쪽 위·엽서·포스터 꼬리 = "로라바운스 천호점"(`useVenueOfTicket`, `lib/use-venue.ts`).
   기기 설정 `g7bb-venue-device`(직원 메뉴·🔔 자동 인쇄의 `VenuePicker`): 로라바운스면 /live·/attract·🔔 새 카드 바로 인쇄가 로라바운스 아이만, 행사 부스면 로라바운스 아이는 뺌. 주소 `/live?venue=lora` 도 됨(늘 새로고침 — EVENT_LIVE 꺼도).
   직원 전체 순위 탭 '🛝 로라바운스'(`/admin/ranking?venue=lora`) · 포스터 목록 폴더 '🛝 로라바운스'.
   ✅ 가짜 DB(범위 601~700, 부스 014·015 · 로라 601~603 · 테스트 951): /live 부스만 · ?venue=lora 로라만 · 랭킹 601 로라만+안내 · 014 부스만 · 배틀 601 pace slow·상대 로라만 / 014 보통·부스만 · 직원 순위 로라 탭 · 390 넘침 0 · 에러 0.
