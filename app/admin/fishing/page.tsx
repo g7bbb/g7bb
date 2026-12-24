@@ -84,11 +84,52 @@ function saveCounts(c: Counts) {
   }
 }
 
+// 🎺 "빠라밤!" (12/24 Jin "타이머가 다 되면 빠라밤 하고 알림소리") — 파일 없이 브라우저가 나팔 소리를 만든다.
+// 빠(G4 짧게) · 라(C5 짧게) · 밤!(C5·E5·G5·C6 화음 길게). 키즈카페가 시끄러워서 두 번.
+function fanfare(ac: AudioContext, at: number) {
+  const out = ac.createGain();
+  out.gain.value = 0.45;
+  out.connect(ac.destination);
+  const tone = (freq: number, start: number, len: number, vol: number) => {
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, start);
+    lp.frequency.linearRampToValueAtTime(3200, start + 0.05);
+    lp.frequency.exponentialRampToValueAtTime(1400, start + len);
+    lp.Q.value = 1.2;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.02);
+    g.gain.setValueAtTime(vol * 0.85, start + Math.max(0.03, len - 0.12));
+    g.gain.exponentialRampToValueAtTime(0.0001, start + len);
+    lp.connect(g);
+    g.connect(out);
+    for (const detune of [-7, 7]) {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      o.connect(lp);
+      o.start(start);
+      o.stop(start + len + 0.05);
+    }
+  };
+  tone(392.0, at, 0.13, 0.5); // 빠
+  tone(523.25, at + 0.16, 0.13, 0.5); // 라
+  for (const f of [523.25, 659.25, 783.99, 1046.5]) tone(f, at + 0.34, 0.95, 0.32); // 밤!
+}
+
 function ring() {
   try {
-    playPerfect();
-    window.setTimeout(() => playPerfect(), 450);
-    window.setTimeout(() => playPerfect(), 900);
+    const ac = audioContext();
+    if (ac) {
+      void ac.resume();
+      const t = ac.currentTime + 0.03;
+      fanfare(ac, t);
+      fanfare(ac, t + 1.5);
+    } else {
+      playPerfect();
+    }
   } catch {
     // 소리는 없어도 된다
   }
