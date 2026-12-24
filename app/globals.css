@@ -216,7 +216,7 @@ html {
 
 /* 필살기를 쓸 수 있는 동안 버튼이 두근거림 */
 @keyframes chance-pulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 159, 39, 0.7); }
   50% { transform: scale(1.04); box-shadow: 0 0 0 16px rgba(251, 191, 36, 0); }
 }
 .animate-chance-pulse {
@@ -440,7 +440,7 @@ html {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.7));
+  filter: drop-shadow(0 0 14px rgba(239, 159, 39, 0.7));
   animation: bonus-shine 2.4s linear infinite, boss-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 @keyframes bonus-shine {
@@ -524,7 +524,7 @@ html {
   background: linear-gradient(100deg, #f59e0b 0%, #fef9c3 30%, #fbbf24 55%, #fffbeb 75%, #f59e0b 100%);
   background-size: 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 16px rgba(251, 191, 36, 0.6));
+  filter: drop-shadow(0 0 16px rgba(239, 159, 39, 0.6));
   animation: bonus-shine 2.4s linear infinite;
 }
 .attract-tap { animation: btn-glow 1.2s ease-in-out infinite; }
@@ -1168,3 +1168,22 @@ html, body { overflow-x: clip; }
 [data-pace='slow'] .animate-damage-float { animation-duration: 1.8s; }
 [data-pace='slow'] .animate-special-name { animation-duration: 3s; }
 [data-pace='slow'] .animate-judge-pop { animation-duration: 2s; }
+
+/* ⬇️ 아래로 내려봐 화살표 (12/25 Jin) — 반짝 + 살짝 통통 */
+.scroll-hint {
+  animation: scroll-hint-bounce 1s ease-in-out infinite;
+}
+.scroll-hint-dot {
+  animation: scroll-hint-glow 1s ease-in-out infinite;
+}
+@keyframes scroll-hint-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+@keyframes scroll-hint-glow {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(239, 159, 39, 0.7); }
+  50% { opacity: 0.55; box-shadow: 0 0 18px 6px rgba(239, 159, 39, 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint, .scroll-hint-dot { animation: none; }
+}
