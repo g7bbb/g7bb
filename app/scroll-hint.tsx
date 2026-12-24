@@ -25,7 +25,9 @@ export default function ScrollHint() {
     }
     last.current = Date.now();
     setShow(false);
-    const poke = () => {
+    const poke = (e: Event) => {
+      // 화살표 자체를 누를 때는 숨기지 않는다 (숨기면 버튼이 사라져서 눌러도 안 내려감)
+      if (e.target instanceof Element && e.target.closest('.scroll-hint')) return;
       last.current = Date.now();
       setShow(false);
     };
