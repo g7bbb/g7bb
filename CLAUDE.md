@@ -47,6 +47,10 @@
 - ⏱ 1게임 시간 실측(12/24, 가짜 DB·바로바로 누름): 3판 + 퀴즈 2 + 보물상자 = **79초**, 판당 약 23초. 아이 실제로는 배틀 3~4분 · 처음 온 아이 전체 9~12분(만들기가 절반 넘음, 추정).
 
 ## 🛝 로라바운스 천호점 (키즈카페 · 12/25~ 매일) + 🎣 곤충낚시 타이머 + 🎬 직원 설명 영상 — 12/24 Jin
+- 🚀 **12/24 main 배포 `0ceed63`** (Jin "배포해줘"). 기기: **로라바운스 = 100% 부모님 폰** · **일산 = 우리 태블릿 + 부모님 폰** (12/24 Jin).
+  → 로라바운스는 아이 기기 설정이 필요 없고, 순위판·🔔 자동 인쇄를 띄우는 **직원 기기만** 🛝 로라바운스로 맞추면 됨.
+- 🔐 **보안 (12/24 Jin "AI 로 해킹하고 기록 지우는 사람이 많다는데")**: RLS 가 꺼져 있어(players·insects·battles·hearts) 화면에 든 anon 키로 누구나 **지우기·고치기 가능** — Jin 에게 솔직히 알림.
+  화면이 battles 를 고치거나 지우는 곳은 0. 지우기는 `lib/reset.ts`(직원 기록 지우기)·`lib/hearts.ts`(하트 취소) 두 곳뿐 → 1단계 안(지우기 금지 + battles 고치기 금지 RLS + reset 을 서버 API 로 + 백업) 제안, Jin 답 대기.
 - **로라바운스 = 종이 번호 범위로 나눈 '세계'** (`lib/venue.ts`, 범위는 직원 메뉴 🛝 칸 → 기본 T-ROOM 줄 `survey.venueRanges.lora`, 마이그레이션 없음). ⚠️ **범위를 저장하기 전엔 로라바운스 아이 없음** — Jin 이 쓸 번호를 넣어야 함(다른 행사에서 쓴 적 없는 번호로).
   `lib/test-world.ts` 를 세계('' 행사 · 'test' · 'lora')로 넓힘: `loadWorldMap`(=옛 `loadTestPlayerIds`, 기본 세계 아닌 아이만 → `map.has` = 행사 순위에서 뺄 아이) · `worldOfPlayer` · `sameWorld(id, map, world)` · `filterWorldQuery` · `worldSeasonFrom`(로라바운스 = `LORA.from` 12/25 0시부터 끝없이).
   → 랭킹·/live·배틀 상대·갤러리·팁·내 순위·홍보 영상이 로라바운스끼리 · 일산 순위·/final·/results·심사엔 안 나옴 · `shouldShowFinal` 은 로라바운스 아이를 /final 로 안 보냄(일산 끝나도).
