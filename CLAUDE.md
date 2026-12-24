@@ -49,8 +49,14 @@
 ## 🛝 로라바운스 천호점 (키즈카페 · 12/25~ 매일) + 🎣 곤충낚시 타이머 + 🎬 직원 설명 영상 — 12/24 Jin
 - 🚀 **12/24 main 배포 `0ceed63`** (Jin "배포해줘"). 기기: **로라바운스 = 100% 부모님 폰** · **일산 = 우리 태블릿 + 부모님 폰** (12/24 Jin).
   → 로라바운스는 아이 기기 설정이 필요 없고, 순위판·🔔 자동 인쇄를 띄우는 **직원 기기만** 🛝 로라바운스로 맞추면 됨.
-- 🔐 **보안 (12/24 Jin "AI 로 해킹하고 기록 지우는 사람이 많다는데")**: RLS 가 꺼져 있어(players·insects·battles·hearts) 화면에 든 anon 키로 누구나 **지우기·고치기 가능** — Jin 에게 솔직히 알림.
-  화면이 battles 를 고치거나 지우는 곳은 0. 지우기는 `lib/reset.ts`(직원 기록 지우기)·`lib/hearts.ts`(하트 취소) 두 곳뿐 → 1단계 안(지우기 금지 + battles 고치기 금지 RLS + reset 을 서버 API 로 + 백업) 제안, Jin 답 대기.
+- 🔐 **보안 1단계 (12/24 Jin "AI 로 해킹하고 기록 지우는 사람이 많다는데" → "행사 전에 ㄱㄱ")**: 전엔 RLS 가 꺼져 화면에 든 anon 키로 누구나 지우기·고치기 가능했다.
+  ① SQL (`supabase/schema.sql` 맨 아래 2026-12-24 블록, **Jin 이 SQL Editor 에서 실행**): players·insects·battles·hearts RLS 켬 — 아이·곤충 = 읽기·쓰기·고치기 O / **지우기 X** · 배틀 = 읽기·쓰기 O / **고치기·지우기 X** · 하트 = 읽기·누르기·취소 O · truncate 권한 뺌.
+     문제 생기면 블록 끝 주석의 `disable row level security` 4줄 = 바로 예전 상태. ② 🧹 오늘 기록 지우기(`lib/reset.ts`)는 **`/api/admin-data`**(직원 암호 + service_role 키, 한 번 50개까지, UUID 만)로 지움.
+  ③ **📦 전체 기록 백업 `/admin/backup`** (직원 메뉴): players·insects(그림 빼고)·battles·hearts 를 1000줄씩 받아 `G7BB_backup_YYYYMMDD_HHMM.json` · 읽기만.
+  화면이 battles 를 고치거나 지우는 곳은 0 · 지우기는 reset·하트 취소뿐이라 앱 동작은 그대로. 코드는 SQL 전·후 둘 다 동작 → **main 배포 먼저, 그다음 SQL**.
+  ✅ 로컬 Postgres 16 에서 블록 2번 실행(오류 0) + anon 흉내: 쓰기·고치기·upsert·하트 취소 O / 배틀 점수 고치기·전부 지우기 0줄·truncate 거부 / service_role 지우기 + cascade O ·
+  가짜 DB 390px: API 틀린 암호 401 · UUID 아님 400 · 🧹 한 명 지우기 → 서버 길로 지워짐 · 백업 파일 받음 · 넘침 0 · 에러 0. (main 배포는 Jin "배포해줘" 대기)
+  ⚠️ 2단계(행사 뒤): 아직 화면 키로 **곤충·아이 기록 고치기 · 가짜 배틀 점수 넣기**는 됨 → 저장을 서버로 옮겨야 막힘.
 - **로라바운스 = 종이 번호 범위로 나눈 '세계'** (`lib/venue.ts`, 범위는 직원 메뉴 🛝 칸 → 기본 T-ROOM 줄 `survey.venueRanges.lora`, 마이그레이션 없음). ⚠️ **범위를 저장하기 전엔 로라바운스 아이 없음** — Jin 이 쓸 번호를 넣어야 함(다른 행사에서 쓴 적 없는 번호로).
   `lib/test-world.ts` 를 세계('' 행사 · 'test' · 'lora')로 넓힘: `loadWorldMap`(=옛 `loadTestPlayerIds`, 기본 세계 아닌 아이만 → `map.has` = 행사 순위에서 뺄 아이) · `worldOfPlayer` · `sameWorld(id, map, world)` · `filterWorldQuery` · `worldSeasonFrom`(로라바운스 = `LORA.from` 12/25 0시부터 끝없이).
   → 랭킹·/live·배틀 상대·갤러리·팁·내 순위·홍보 영상이 로라바운스끼리 · 일산 순위·/final·/results·심사엔 안 나옴 · `shouldShowFinal` 은 로라바운스 아이를 /final 로 안 보냄(일산 끝나도).
