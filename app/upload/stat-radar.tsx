@@ -41,10 +41,10 @@ function point(i: number, r: number): [number, number] {
 }
 const poly = (rs: number[]) => rs.map((r, i) => point(i, r).map((n) => n.toFixed(1)).join(',')).join(' ');
 
-/** 보통보다 6% 넘게 높으면 초록 · 6% 넘게 낮으면 빨강 · 그 사이 노랑 (12/25 타입 화면) */
+/** 보통보다 3% 넘게 높으면 초록 · 3% 넘게 낮으면 빨강 · 그 사이 노랑 (12/25 타입 화면) */
 function levelColor(value: number, base: number): string {
   const r = value / Math.max(1, base);
-  return r >= 1.06 ? '#4ade80' : r <= 0.94 ? '#f87171' : '#facc15';
+  return r >= 1.03 ? '#4ade80' : r <= 0.97 ? '#f87171' : '#facc15';
 }
 
 /**
