@@ -17,12 +17,12 @@ const STORE = 'img';
 const MAX_KEEP = 300;
 
 /** 같은 화면 안에서 다시 열 때(첫 화면 영상 등)는 기기 저장소도 안 거치게 */
-const memory = new Map<string, string>();
+const memory = new Map<string, { src: string; rev: number }>();
 const MEMORY_KEEP = 30;
 
-function remember(id: string, src: string) {
+function remember(id: string, src: string, rev = 0) {
   memory.delete(id);
-  memory.set(id, src);
+  memory.set(id, { src, rev });
   while (memory.size > MEMORY_KEEP) memory.delete(memory.keys().next().value as string);
 }
 
@@ -47,8 +47,8 @@ function openDb(): Promise<IDBDatabase | null> {
   return dbPromise;
 }
 
-async function readSaved(ids: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+async function readSaved(ids: string[]): Promise<Map<string, { src: string; rev: number }>> {
+  const out = new Map<string, { src: string; rev: number }>();
   const db = await openDb();
   if (!db || ids.length === 0) return out;
   try {
@@ -58,7 +58,7 @@ async function readSaved(ids: string[]): Promise<Map<string, string>> {
       ids.forEach((id) => {
         const r = store.get(id);
         r.onsuccess = () => {
-          if (r.result?.src) out.set(id, r.result.src);
+          if (r.result?.src) out.set(id, { src: r.result.src, rev: Number(r.result.rev) || 0 });
         };
       });
       tx.oncomplete = () => resolve();
@@ -71,14 +71,14 @@ async function readSaved(ids: string[]): Promise<Map<string, string>> {
   return out;
 }
 
-async function save(items: { id: string; src: string }[]) {
+async function save(items: { id: string; src: string; rev: number }[]) {
   const db = await openDb();
   if (!db || items.length === 0) return;
   try {
     const tx = db.transaction(STORE, 'readwrite');
     const store = tx.objectStore(STORE);
     const now = Date.now();
-    items.forEach((it, i) => store.put({ id: it.id, src: it.src, t: now + i }));
+    items.forEach((it, i) => store.put({ id: it.id, src: it.src, rev: it.rev, t: now + i }));
     // 오래된 것 지우기
     const count = store.count();
     count.onsuccess = () => {
@@ -102,34 +102,59 @@ async function save(items: { id: string; src: string }[]) {
  * 곤충 id 들의 그림(data URL)을 돌려준다. 기기에 있으면 그걸, 없는 것만 서버에서 받는다.
  * 그림이 없는 곤충은 결과에 안 들어간다.
  */
+/**
+ * 🧽 12/25: 직원이 그림 속 글자를 지워 **그림을 바꾸면** `insects.stats.imgRev` 가 바뀐다.
+ * 기기에 저장한 옛 그림과 번호가 다르면 다시 받는다. 번호를 못 읽으면(오류) 저장한 그림을 그대로 쓴다.
+ */
+async function loadRevs(ids: string[]): Promise<Map<string, number> | null> {
+  try {
+    const out = new Map<string, number>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase.from('insects').select('id, rev:stats->imgRev').in('id', ids.slice(i, i + 100));
+      if (error) return null;
+      (data || []).forEach((r: any) => out.set(r.id, Number(r.rev) || 0));
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadInsectImages(insectIds: string[]): Promise<Map<string, string>> {
   const ids = Array.from(new Set(insectIds)).filter(Boolean);
   const out = new Map<string, string>();
+  if (ids.length === 0) return out;
+  const revs = await loadRevs(ids);
+  const revOf = (id: string) => revs?.get(id) ?? 0;
+  const fresh = (rev: number, id: string) => !revs || rev === revOf(id);
   const need: string[] = [];
   ids.forEach((id) => {
     const m = memory.get(id);
-    if (m) out.set(id, m);
+    if (m && fresh(m.rev, id)) out.set(id, m.src);
     else need.push(id);
   });
   if (need.length === 0) return out;
 
   const saved = await readSaved(need);
-  saved.forEach((src, id) => {
-    out.set(id, src);
-    remember(id, src);
+  const missing: string[] = [];
+  need.forEach((id) => {
+    const sv = saved.get(id);
+    if (sv && fresh(sv.rev, id)) {
+      out.set(id, sv.src);
+      remember(id, sv.src, sv.rev);
+    } else missing.push(id);
   });
-  const missing = need.filter((id) => !saved.has(id));
   if (missing.length === 0) return out;
 
   const { data } = await supabase.from('insects').select('id, image_base64, mime_type').in('id', missing);
-  const fresh: { id: string; src: string }[] = [];
+  const got: { id: string; src: string; rev: number }[] = [];
   (data || []).forEach((r: any) => {
     if (!r.image_base64) return;
     const src = `data:${r.mime_type || 'image/jpeg'};base64,${r.image_base64}`;
     out.set(r.id, src);
-    remember(r.id, src);
-    fresh.push({ id: r.id, src });
+    remember(r.id, src, revOf(r.id));
+    got.push({ id: r.id, src, rev: revOf(r.id) });
   });
-  void save(fresh);
+  void save(got);
   return out;
 }

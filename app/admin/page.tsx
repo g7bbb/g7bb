@@ -37,6 +37,8 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   // 12/24 Jin "로라바운스에서 곤충낚시 처음 — 사람 추가하고 시작 누르면 5분, 최대 10명"
   { href: '/admin/fishing', emoji: '🎣', title: '곤충낚시 타이머', desc: '사람 추가(최대 10명) → ▶️ 시작 = 5분 → 끝나면 띵! → ⏹ 종료 · 이 기기에만 저장' },
   // 12/24 Jin "해킹하고 기록 지우는 사람이 많다는데" → 기록을 파일로 받아 두기 (그림 빼고, 읽기만)
+  // 12/25 Jin "글자 들어간 그림 다시 만들게 — 없는 버전을 서버에" (AI 가 지시문을 그림에 글자로 그림)
+  { href: '/admin/clean-text', emoji: '🧽', title: '그림 속 글자 지우기', desc: '오늘 그림 중 글자 들어간 것 찾기 → 글자만 지우기 → 보고 ✅ 저장 (곤충·배경 그대로)' },
   { href: '/admin/backup', emoji: '📦', title: '전체 기록 백업 받기', desc: '아이·곤충 레벨·배틀 점수를 파일 하나로 · 행사 날 아침·점심·끝에 한 번씩' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
