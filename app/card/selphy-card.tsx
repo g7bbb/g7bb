@@ -117,7 +117,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.8)', transform: 'scale(1.15)' }}
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={data.nickname} style={{ position: 'relative', width: SELPHY_W, height: SELPHY_W, objectFit: 'cover', display: 'block' }} />
+            <img src={src} alt={data.nickname} style={{ position: 'relative', width: SELPHY_W, height: SELPHY_W, objectFit: 'contain', display: 'block' }} />
           </>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element

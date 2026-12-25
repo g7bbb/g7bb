@@ -185,6 +185,9 @@ export async function POST(req: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }] }],
+            // 12/25 Jin "얼굴이 계속 잘려": 비율을 안 정하면 모델이 **올린 사진 비율을 그대로** 따라간다.
+            // 태블릿을 눕혀 가로로 찍으면 가로 그림이 나와 카드(4:5)에서 양끝이 잘렸다 → 늘 정사각형으로.
+            generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '1:1' } },
           }),
         }
       );
