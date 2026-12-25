@@ -10,6 +10,8 @@
 // - 테스트 번호(900~)·직원 번호(450~500)는 기본으로 안 뽑음 (체크로 켤 수 있음).
 
 import { useEffect, useRef, useState } from 'react';
+import VenuePicker from '../venue-picker';
+import { deviceVenue, loadVenueRanges, venueOfTicket, type VenueKey } from '@/lib/venue';
 import AdminGate from '../admin-gate';
 import { supabase } from '@/lib/supabaseClient';
 import type { Insect, Player } from '@/lib/types';
@@ -82,6 +84,12 @@ function AutoPrint() {
   const cardRef = useRef<HTMLDivElement>(null);
   /** 공유할 파일을 미리 만들어 둔다 — 버튼을 누른 뒤 기다리면 폰이 '누른 순간'을 잊어 공유 창이 막힌다 */
   const blobs = useRef(new Map<string, Blob>());
+  // 🛝 이 기기가 로라바운스면 로라바운스 아이 카드만, 행사 부스면 로라바운스 아이는 빼고 (12/24, lib/venue.ts)
+  const venueRef = useRef<VenueKey | null>(null);
+  useEffect(() => {
+    venueRef.current = deviceVenue();
+    void loadVenueRanges();
+  }, []);
   const withTestRef = useRef(withTest);
   withTestRef.current = withTest;
 
@@ -110,12 +118,14 @@ function AutoPrint() {
         const ids = Array.from(new Set(data.map((r: any) => r.player_id)));
         const { data: ps } = await supabase.from('players').select('id, ticket_code').in('id', ids);
         const tix = new Map((ps || []).map((p: any) => [p.id, p.ticket_code as string]));
+        const vRanges = await loadVenueRanges();
         const done = readDone();
         const fresh: Job[] = [];
         for (const r of data as any[]) {
           if (done.has(r.id)) continue;
           const ticket = tix.get(r.player_id) ?? null;
-          const skip = !withTestRef.current && (isTestTicket(ticket) || isStaffTicket(ticket));
+          const otherPlace = venueOfTicket(ticket, vRanges) !== venueRef.current;
+          const skip = otherPlace || (!withTestRef.current && (isTestTicket(ticket) || isStaffTicket(ticket)));
           fresh.push({ id: r.id, name: r.nickname || '이름없음', ticket, at: r.created_at, state: skip ? 'skip' : 'wait' });
           if (!skip) queueRef.current.push(r.id);
         }
@@ -328,6 +338,8 @@ function AutoPrint() {
         <p className="text-center text-sm text-slate-400">
           {running ? `🟢 켜짐 · ${POLL_MS / 1000}초마다 새 곤충을 확인하고 있어` : '⚪ 꺼짐'}
         </p>
+        <p className="text-sm font-bold text-slate-300">📍 이 기기는 어디? (그 장소 아이 카드만 뽑아)</p>
+        <VenuePicker compact onChange={(v) => (venueRef.current = v)} />
         <label className="flex items-center gap-2 text-sm text-slate-300">
           <input type="checkbox" checked={withTest} onChange={(e) => setWithTest(e.target.checked)} />
           🧪 테스트 번호(900~)·직원 번호(450~500)도 뽑기

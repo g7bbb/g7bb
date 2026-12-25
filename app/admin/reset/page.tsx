@@ -42,8 +42,8 @@ export default function ResetPage() {
     try {
       await deleteResetRow(r);
       setMsg(`🗑️ ${r.kid || displayTicket(r.ticket)} 지웠어요`);
-    } catch {
-      window.alert('지우지 못했어요. 다시 눌러주세요.');
+    } catch (e) {
+      window.alert(`지우지 못했어요. 다시 눌러주세요.\n${e instanceof Error ? e.message : ''}`);
     }
     setBusy(false);
     void load();

@@ -6,6 +6,7 @@
 // - 직원 번호(450~500)·T-ROOM(체험 모드 스위치) 은 건드리지 않는다. 토너먼트 표는 따로 비운다.
 import { supabase } from './supabaseClient';
 import { NO_PIN_TICKETS, isStaffTicket, isTestTicket } from './ticket';
+import { readAdminCode } from './ticket-pin-client';
 import { isRoomTicket, saveTournament, todayStartIso } from './tournament';
 
 export interface ResetRow {
@@ -57,15 +58,26 @@ export async function loadResetRows(): Promise<ResetRow[]> {
   return rows.sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
+/** 🔐 12/24 부터 화면(anon 키)은 못 지운다 → 직원 암호를 들고 서버(/api/admin-data)가 지운다 */
+async function serverDelete(action: 'delete-players' | 'delete-insects', ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 50) {
+    const res = await fetch('/api/admin-data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: readAdminCode(), action, ids: ids.slice(i, i + 50) }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!data?.ok) throw new Error(data?.error || `서버 오류 (${res.status})`);
+  }
+}
+
 export async function deleteResetRow(r: ResetRow): Promise<void> {
   if (r.whole) {
-    const { error } = await supabase.from('players').delete().eq('id', r.pid);
-    if (error) throw error;
+    await serverDelete('delete-players', [r.pid]);
     return;
   }
   if (r.insects.length) {
-    const { error } = await supabase.from('insects').delete().in('id', r.insects.map((i) => i.id));
-    if (error) throw error;
+    await serverDelete('delete-insects', r.insects.map((i) => i.id));
   }
   // 토너먼트 신호도 지우기 (예전 아이 줄은 남으니까)
   const { data } = await supabase.from('players').select('survey').eq('id', r.pid).maybeSingle();

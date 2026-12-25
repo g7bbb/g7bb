@@ -1,5 +1,6 @@
 'use client';
 
+import { LORA, cachedVenueRanges, loadVenueRanges, venueInfo, venueOfTicket } from '@/lib/venue';
 import { titlesOf } from '@/lib/duel-minigames';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
@@ -84,9 +85,11 @@ function PosterDesk() {
   useEffect(() => {
     try {
       const f = localStorage.getItem('g7bb-poster-folder');
-      if (f === 'all' || f === 'event' || f === '' || f === '1' || f === '2') setFolder(f as Folder);
+      if (f === 'all' || f === 'event' || f === 'lora' || f === '' || f === '1' || f === '2') setFolder(f as Folder);
     } catch {}
-    void loadRoomSettings()
+    void loadVenueRanges()
+      .catch(() => null)
+      .then(() => loadRoomSettings())
       .then((r) => setRanges(r.ranges))
       .catch(() => {});
   }, []);
@@ -668,6 +671,7 @@ function PosterDesk() {
           const tabs: { key: Folder; label: string }[] = [
             { key: 'all', label: `📂 전체 ${rows.length}` },
             { key: 'event', label: `🎪 행사용 ${counts.get('event') ?? 0}` },
+            ...(cachedVenueRanges().lora || counts.get('lora') ? [{ key: 'lora' as Folder, label: `${LORA.emoji} ${LORA.short} ${counts.get('lora') ?? 0}` }] : []),
             ...rooms.map((r) => ({ key: r as Folder, label: `${r ? ROOM_LABEL[r] : '🏫 체험(기본)'} ${counts.get(r) ?? 0}` })),
           ];
           return (
@@ -740,13 +744,15 @@ function PosterDesk() {
 }
 
 /** 📁 목록 폴더 — 'event' = 행사용(도서관 번호 밖), RoomKey = 그 도서관 반 번호 안 */
-type FolderKey = 'event' | RoomKey;
+type FolderKey = 'event' | 'lora' | RoomKey;
 type Folder = 'all' | FolderKey;
 function folderOf(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>): FolderKey {
+  // 🛝 로라바운스 번호 먼저 (12/24, lib/venue.ts)
+  if (venueOfTicket(ticket)) return 'lora';
   return roomForTicket(ticket, ranges) ?? 'event';
 }
-const FOLDER_NAME: Record<Folder, string> = { all: '전체', event: '행사용', '': '체험(기본)', '1': '박달도서관', '2': '양천도서관' };
-const FOLDER_SLUG: Record<Folder, string> = { all: 'all', event: 'event', '': 'class', '1': 'bakdal', '2': 'yangcheon' };
+const FOLDER_NAME: Record<Folder, string> = { all: '전체', event: '행사용', lora: '로라바운스', '': '체험(기본)', '1': '박달도서관', '2': '양천도서관' };
+const FOLDER_SLUG: Record<Folder, string> = { all: 'all', event: 'event', lora: 'lorabounce', '': 'class', '1': 'bakdal', '2': 'yangcheon' };
 function inFolder(folder: Folder, key: FolderKey): boolean {
   return folder === 'all' || folder === key;
 }
@@ -932,7 +938,7 @@ function Poster({ picked, src }: { picked: Picked; src: string | null }) {
         className="absolute flex justify-between items-center"
         style={{ left: '16mm', right: '16mm', bottom: '11mm', fontSize: '6.6mm', fontWeight: 700, color: '#94a3b8' }}
       >
-        <span>{posterTail(picked.insect.created_at)}</span>
+        <span>{posterTail(picked.insect.created_at, owner?.ticket_code)}</span>
         <span style={{ color: '#e2e8f0', fontWeight: 900, letterSpacing: '0.5mm' }}>{displayTicket(owner?.ticket_code)}</span>
       </div>
     </div>
@@ -967,7 +973,7 @@ function ImageOnly({ picked, src }: { picked: Picked; src: string | null }) {
         className="absolute flex justify-between items-center"
         style={{ left: '16mm', right: '16mm', bottom: '11mm', fontSize: '6.6mm', fontWeight: 700, color: '#94a3b8' }}
       >
-        <span>{posterTail(picked.insect.created_at)}</span>
+        <span>{posterTail(picked.insect.created_at, owner?.ticket_code)}</span>
         <span style={{ color: '#e2e8f0', fontWeight: 900, letterSpacing: '0.5mm' }}>{displayTicket(owner?.ticket_code)}</span>
       </div>
     </div>
@@ -975,7 +981,9 @@ function ImageOnly({ picked, src }: { picked: Picked; src: string | null }) {
 }
 
 /** 포스터 꼬리 — 그 곤충을 만든 행사 이름 (대전: "2026 대전 곤충박람회 G7BB 배틀 시즌1", 인천: "2026 인천 G7BB 배틀 시즌1") */
-function posterTail(createdAt: string | null | undefined): string {
-  const n = eventFor(createdAt).name;
+function posterTail(createdAt: string | null | undefined, ticket?: string | null): string {
+  // 🛝 로라바운스 번호 아이는 장소 이름 (12/24, lib/venue.ts)
+  const v = venueOfTicket(ticket);
+  const n = v ? venueInfo(v).name : eventFor(createdAt).name;
   return `${n}${n.includes('G7BB') ? '' : ' G7BB 배틀'} 시즌1`;
 }

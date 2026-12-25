@@ -45,29 +45,38 @@ export const BUSAN_EVENT: EventInfo = {
   to: '2026-12-06T09:00:00Z', // 12/6 18시 (한국)
 };
 
-/** 지난 행사 — 순위표 옆 "지난 ○○ 행사 TOP 10" 에 쓴다 (송도부터 = 부산) */
-export const PAST_EVENT: EventInfo = BUSAN_EVENT;
+/** 🦖 인천 송도컨벤시아 1홀 (12/12~13) — 이름 "2026 제4회 공룡·파충류 박람회 in 송도" (12/10 Jin 확정). 끝 = 그때 최종 랭킹 기준 시각(12/13 18시 한국) 그대로. */
+export const SONGDO_EVENT: EventInfo = {
+  name: '2026 제4회 공룡·파충류 박람회 in 송도',
+  short: '송도',
+  venue: '인천 송도컨벤시아',
+  from: '2026-12-11T15:00:00Z', // 12/12 0시 (한국)
+  to: '2026-12-13T09:00:00Z', // 12/13 18시 (한국)
+};
+
+/** 지난 행사 — 순위표 옆 "지난 ○○ 행사 TOP 10" 에 쓴다 (일산부터 = 송도) */
+export const PAST_EVENT: EventInfo = SONGDO_EVENT;
 
 /**
- * 이번 행사 = 🦖 인천 송도컨벤시아 1홀 (12/12~13) — 이름 "2026 제4회 공룡·파충류 박람회 in 송도" (12/10 Jin 확정).
- * Vercel 환경변수 `NEXT_PUBLIC_EVENT_NAME` · `NEXT_PUBLIC_SEASON_FROM` 이 있으면 그게 이긴다.
- * 시작 시각은 행사 첫날(12/12) 0시 — 그 전 기록(대전·인천·부산·리허설)은 이번 랭킹·배틀 상대·N번째 손님에 안 들어간다.
+ * 이번 행사 = 🦖 일산 킨텍스 공룡 파충류 박람회 (12/24 Jin 이름). Vercel 환경변수 `NEXT_PUBLIC_EVENT_NAME` · `NEXT_PUBLIC_SEASON_FROM` 이 있으면 그게 이긴다.
+ * ⚠️ 날짜는 Jin 에게 아직 못 받음 → "이번 주말(12/26~27)" 로 어림. 시작은 넉넉히 12/25 0시(한국)로 잡았다 —
+ *    늦게 잡으면 첫날 기록이 송도 랭킹으로 들어가고, 일찍 잡는 건 손해가 없다(그 사이 진짜 아이 기록이 없으니까).
  * 다음 행사 때: 지금 것을 위처럼 따로 빼서(to 넣고) PAST_EVENT·EVENTS 에 넣고, 여기 이름·날짜만 바꾸면 된다.
  */
 export const CURRENT_EVENT: EventInfo = {
-  name: process.env.NEXT_PUBLIC_EVENT_NAME || '2026 제4회 공룡·파충류 박람회 in 송도',
-  short: '송도',
-  venue: '인천 송도컨벤시아',
-  from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-11T15:00:00Z', // 12/12 0시 (한국)
+  name: process.env.NEXT_PUBLIC_EVENT_NAME || '일산 킨텍스 공룡 파충류 박람회',
+  short: '일산',
+  venue: '일산 킨텍스',
+  from: process.env.NEXT_PUBLIC_SEASON_FROM || '2026-12-24T15:00:00Z', // 12/25 0시 (한국)
 };
 
 /**
  * 🏁 이번 행사가 끝나는 시각 (12/5 Jin: "행사가 끝나면 카드·미니포스터 QR 로 들어온 사람에게 최종 랭킹을").
  * 이 시각부터 종이·카드·엽서·포스터 QR(/start?t=…)로 오면 먼저 🏆 최종 랭킹 TOP 20(/final)을 보여준다 ("내 곤충으로 들어가기" 버튼은 남김).
  * 최종 랭킹은 이 시각 **전** 기록만 센다 → 행사 뒤에 누가 더 배틀해도 순위가 안 바뀐다.
- * Vercel 환경변수 `NEXT_PUBLIC_EVENT_END` 가 있으면 그게 이긴다. (지금: 송도 12/13 18시 한국 = 09:00Z)
+ * Vercel 환경변수 `NEXT_PUBLIC_EVENT_END` 가 있으면 그게 이긴다. (지금: 일산 12/27 18시 한국 = 09:00Z, 어림)
  */
-export const EVENT_END = process.env.NEXT_PUBLIC_EVENT_END || '2026-12-13T09:00:00Z'; // 송도 12/13(일) 18시 (한국) — 끝나는 시각 Jin 확인 필요
+export const EVENT_END = process.env.NEXT_PUBLIC_EVENT_END || '2026-12-27T09:00:00Z'; // 일산 12/27(일) 18시 (한국) — ⚠️ 어림, 끝나는 날·시각 Jin 확인 필요
 /** QR → 최종 랭킹으로 보내는 기간 (끝난 뒤 1주일, 12/5 Jin) — 그 뒤엔 /final 도 닫히고 QR 은 평소처럼 */
 export const FINAL_REDIRECT_DAYS = 7;
 /** 최종 랭킹을 볼 수 있는 마지막 시각 */
@@ -82,7 +91,7 @@ export function finalRankingOpen(now = Date.now()): boolean {
 }
 
 /** 시작 순서대로 — 곤충을 만든 시각이 어느 행사인지 찾을 때 (그 행사 시작 ~ 다음 행사 시작 전) */
-export const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT];
+export const EVENTS: EventInfo[] = [DAEJEON_EVENT, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, CURRENT_EVENT];
 
 /** 이번 행사 기록만 쓰는 기준 시각 (supabase `.gte('created_at', SEASON_FROM)`) */
 export const SEASON_FROM = CURRENT_EVENT.from;

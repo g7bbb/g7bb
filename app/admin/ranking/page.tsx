@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminGate from '../admin-gate';
 import { supabase } from '@/lib/supabaseClient';
 import { CURRENT_EVENT, EVENTS, type EventInfo } from '@/lib/event-config';
+import { LORA } from '@/lib/venue';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { displayTicket } from '@/lib/ticket';
@@ -49,8 +50,14 @@ async function loadInChunks<T>(table: string, cols: string, ids: string[]): Prom
   return out;
 }
 
+// 🛝 로라바운스 천호점 (12/24) — 행사 탭처럼 보이지만 기간은 장소 시작부터 끝없이, 아이는 로라바운스 번호만
+const LORA_TAB: EventInfo = { name: LORA.name, short: `${LORA.emoji} ${LORA.short}`, from: LORA.from };
+
 function RankingInner() {
   const [ev, setEv] = useState<EventInfo>(CURRENT_EVENT);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('venue') === 'lora') setEv(LORA_TAB);
+  }, []);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -64,7 +71,7 @@ function RankingInner() {
       const [battles, testIds] = await Promise.all([loadBattles(target), loadTestPlayerIds()]);
       const best = new Map<string, { score: number; insect_id: string }>();
       battles.forEach((b) => {
-        if (testIds.has(b.player_id)) return;
+        if (target === LORA_TAB ? testIds.get(b.player_id) !== 'lora' : testIds.has(b.player_id)) return;
         const cur = best.get(b.player_id);
         if (!cur || b.score > cur.score) best.set(b.player_id, { score: b.score, insect_id: b.insect_id });
       });
@@ -144,7 +151,7 @@ function RankingInner() {
           </button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {[...EVENTS].reverse().map((e) => (
+          {[LORA_TAB, ...[...EVENTS].reverse()].map((e) => (
             <button
               key={e.short}
               onClick={() => setEv(e)}

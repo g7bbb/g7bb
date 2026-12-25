@@ -1,7 +1,7 @@
 // 🏆 대회별 결과 (12/13 Jin: "첫 대전 대회부터 각 대회 20위까지 + 내 QR 로 내 순위 + 각 대회 선물 링크 — 참가자들에게 링크로 보내서 순위대로 선물")
 // 화면: /results. 순위 기준은 /final 과 같다 — 그 대회 기간 기록(rankingWindow) · 아이별 최고 점수 · 같은 점수 같은 등수 · 테스트 번호(900~) 빠짐.
 import { supabase } from '@/lib/supabaseClient';
-import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, CURRENT_EVENT, type EventInfo } from '@/lib/event-config';
+import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 
@@ -14,7 +14,7 @@ export const RESULT_EVENTS: { ev: EventInfo; key: string; emoji: string; label: 
   { ev: DAEJEON_EVENT, key: 'daejeon', emoji: '🐞', label: '대전', place: '대전 곤충박람회', dates: '10월 3~4일' },
   { ev: INCHEON_EVENT, key: 'incheon', emoji: '🏙️', label: '인천', place: '인천 G7BB 배틀', dates: '11월 21~22일' },
   { ev: BUSAN_EVENT, key: 'busan', emoji: '🌊', label: '부산', place: '부산 벡스코', dates: '12월 5~6일' },
-  { ev: CURRENT_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
+  { ev: SONGDO_EVENT, key: 'songdo', emoji: '🦖', label: '송도', place: '인천 송도컨벤시아', dates: '12월 12~13일' },
 ].filter((x) => EVENTS.includes(x.ev));
 
 /**
@@ -28,14 +28,22 @@ export const PRIZE_LINKS: Record<string, string> = {
   songdo: '',
 };
 
-/** 📢 첫 화면 안내 (12/14 Jin) — ⚠️ 문구는 Claude 초안, Jin 확인. 왕중왕전 날짜·시간은 12/15 Jin 확정 (28~31일 매일 저녁 7시) */
+/**
+ * 👑 왕중왕전 날짜·시간 — 여기 한 곳만 고치면 /results · /home-game · /champion-prizes 가 다 바뀐다.
+ * 12/15 Jin 28~31일 → 12/25 Jin 30·31일 이틀(토너먼트). 시간은 저녁 7시 그대로(8시로 바뀌면 CHAMPION_TIME 만).
+ */
+export const CHAMPION_DATE_FULL = '2026년 12월 30일 · 31일';
+export const CHAMPION_DATE = '12월 30일 · 31일';
+export const CHAMPION_TIME = '저녁 7시';
+
+/** 📢 첫 화면 안내 (12/14 Jin) — ⚠️ 문구는 Claude 초안, Jin 확인. 날짜·시간은 위 CHAMPION_* */
 export const RESULT_NOTICES: { emoji: string; title: string; lines: string[]; link?: { label: string; url: string } }[] = [
   {
     emoji: '👑',
-    title: '왕중왕전 — 2026년 12월 28일 ~ 31일',
+    title: `왕중왕전 — ${CHAMPION_DATE_FULL}`,
     lines: [
       '대전 · 인천 · 부산 · 송도 대회에 참가한 친구라면 누구나!',
-      '이 기간에 매일 저녁 7시에 왕중왕전 토너먼트가 열려요.',
+      `이틀 동안 매일 ${CHAMPION_TIME}에 왕중왕전 토너먼트가 열려요.`,
       '이 기간에 한 번 더 접속해서 내 곤충으로 왕중왕에 도전할 수 있어요.',
       '참여 방법은 카카오톡 채널에서 안내해 드려요.',
     ],

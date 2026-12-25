@@ -36,6 +36,8 @@ import {
 import { AgeStageKey, BodyPart, EnvironmentKey } from '@/lib/types';
 import HowTo from './how-to';
 import StatRadar from './stat-radar';
+import StatTypePicker from './stat-type-picker';
+import { STAT_TYPES, StatTypeKey, USE_STAT_TYPES, statTypeOf } from '@/lib/stat-types';
 import { BrandMark } from '@/app/brand-logo';
 import { fetchCreateSetting, useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
@@ -48,7 +50,7 @@ import { isTestTicket } from '@/lib/ticket';
  * 2) 이미지 생성은 호출마다 돈이 나갑니다. 300명 × 무제한이면 예상이 안 됩니다.
  * 부스에서 여유가 있으면 이 숫자만 올리면 됩니다. (사진을 다시 고르면 횟수도 새로 시작합니다.)
  */
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 2; // 12/25 Jin: 처음 1번 + 다시 1번 (전엔 3 = 다시 2번, 비용)
 
 /** 만들어진 곤충 이미지 한 장. 여러 번 만들면 전부 남겨두고 아이가 고르게 합니다. */
 /**
@@ -57,6 +59,8 @@ const MAX_ATTEMPTS = 3;
  * 다시 보이려면 true 로.
  */
 const SHOW_MUTATIONS = false;
+/** 👨‍👩‍👧 친구·가족 번호 칸 — 12/24 Jin 빼기로 (일산). 다시 켜려면 true */
+const SHOW_FRIEND_INPUT = false;
 
 interface Attempt {
   image: string;
@@ -75,6 +79,8 @@ interface UploadDraft {
   origin: EnvironmentKey;
   ageStage: AgeStageKey;
   bodyParts: ReturnType<typeof defaultBodyParts>;
+  /** ⚔️🛡️🧠🍀 고른 타입 (12/25) */
+  statType?: StatTypeKey | null;
   insectName: string;
   color: string;
   mood: string;
@@ -105,6 +111,8 @@ export default function UploadPage() {
   const [origin, setOrigin] = useState<EnvironmentKey>('lowland');
   const [ageStage, setAgeStage] = useState<AgeStageKey>('yearling');
   const [bodyParts, setBodyParts] = useState(defaultBodyParts());
+  // ⚔️🛡️🧠🍀 12/25: 숫자 고르기 대신 타입 하나 (lib/stat-types.ts). 고르면 부위 점수가 그 타입 묶음으로 바뀐다.
+  const [statType, setStatType] = useState<StatTypeKey | null>(null);
   // 이 아이가 이미 만들어둔 곤충 개수. 지금 만드는 것이 `이 값 + 1` 번째 = 카드 등급.
   const [savedCount, setSavedCount] = useState(0);
 
@@ -168,6 +176,10 @@ export default function UploadPage() {
         if (d.origin) setOrigin(d.origin);
         if (d.ageStage) setAgeStage(d.ageStage);
         if (d.bodyParts) setBodyParts(d.bodyParts);
+        if (USE_STAT_TYPES && statTypeOf(d.statType)) {
+          setStatType(d.statType!);
+          setBodyParts({ ...statTypeOf(d.statType)!.parts });
+        }
         if (typeof d.color === 'string') setColor(d.color);
         if (typeof d.mood === 'string') setMood(d.mood);
         if (typeof d.friendInput === 'string') setFriendInput(d.friendInput);
@@ -200,10 +212,10 @@ export default function UploadPage() {
   useEffect(() => {
     if (!draftReady || !player) return;
     const draft: UploadDraft = {
-      species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput,
+      species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, statType, insectName, color, mood, friendInput,
     };
     saveDraft(`upload:${player.ticket_code}`, draft);
-  }, [draftReady, player, species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, insectName, color, mood, friendInput]);
+  }, [draftReady, player, species, mutations, customSpecies, theme, customLook, customScene, origin, ageStage, bodyParts, statType, insectName, color, mood, friendInput]);
   useEffect(() => {
     if (!draftReady || !player || !attempts.length) return;
     // 그림 3장이면 1.5MB 남짓 — 저장 공간이 모자라면 조용히 건너뛴다
@@ -219,6 +231,8 @@ export default function UploadPage() {
   const stats = calculateStats(bodyParts, ageStage, mutations, species, origin);
   // 🕸️ 밸런스 도형의 "보통 곤충" 점선 — 전부 3점 · 1년충 · 진화 없음 · 상성 없는 운석충돌 (같은 종류)
   const radarBase = calculateStats(defaultBodyParts(), 'yearling', defaultMutations(species), species, 'meteor');
+  // ⚔️🛡️🧠🍀 타입 화면의 점선·글자색 기준 = 같은 출신지·나이의 '전부 3점' (타입마다 어디가 센지가 보이게)
+  const typeBase = calculateStats(defaultBodyParts(), ageStage, defaultMutations(species), species, origin);
   const normals = normalCountsFor(species);
 
   // 기타 곤충이고 이름을 적었으면 그 이름을 종류로 저장합니다 ("물방개").
@@ -279,6 +293,14 @@ export default function UploadPage() {
     setMutations(defaultMutations(''));
   }
 
+  function pickStatType(key: StatTypeKey) {
+    const t = STAT_TYPES.find((x) => x.key === key);
+    if (!t) return;
+    setStatType(key);
+    setBodyParts({ ...t.parts });
+    setError('');
+  }
+
   function updatePart(part: BodyPart, value: number) {
     setBodyParts((prev) => ({ ...prev, [part]: value }));
   }
@@ -307,6 +329,10 @@ export default function UploadPage() {
     }
     if (!species.trim()) {
       setError(`${creature} 종류를 골라줘!`);
+      return;
+    }
+    if (USE_STAT_TYPES && !statType) {
+      setError('🔀 타입을 하나 골라줘! (공격형 · 방어형 · 지능형 · 럭키가이형)');
       return;
     }
     if (hasBadWord(insectName) || (species === 'other' && hasBadWord(customSpecies))) {
@@ -400,7 +426,13 @@ export default function UploadPage() {
         image_base64: result.image,
         mime_type: result.mime,
         // ✍️ 아이가 쓴 프롬프트도 같이 남긴다 (11/25 체험용 "오늘 곤충 다같이 보기"에서 큰 화면에 보여줌). stats 는 jsonb 라 구조 변경 없음.
-        stats: { ...stats, prompt: { look: customLook.trim(), scene: customScene.trim() }, ...(boosted ? { alloc: quizBoost } : {}) },
+        stats: {
+          ...stats,
+          prompt: { look: customLook.trim(), scene: customScene.trim() },
+          ...(boosted ? { alloc: quizBoost } : {}),
+          // ⚔️🛡️🧠🍀 타입 (12/25) — 배틀 상성은 이걸 본다
+          ...(USE_STAT_TYPES && statType ? { type: statType } : {}),
+        },
         // 🆙 시작 퀴즈를 맞췄으면 그만큼 레벨을 올린 채로 태어난다 (12/4 Jin "퀴즈를 맞추면 레벨 +1")
         level: 1 + quizLevels,
         xp: quizLevels * 100,
@@ -479,7 +511,10 @@ export default function UploadPage() {
           {/* 📄 종이 찍어서 자동 입력(OMR) 버튼은 뺐다 (2026-10-02 Jin: "자동으로 안 되는 것 같아").
               읽는 코드(lib/sheet-read.ts, app/api/read-sheet)는 남겨뒀다 — 다시 켜려면 git 기록에서 이 자리를 되살리면 된다. */}
           {/* ✂️ 곤충 이름 칸은 뺐다 (12/4 Jin "내 닉네임만") — 곤충 이름 = 아이 닉네임 */}
-          {/* 친구·가족 버프 (2026-10-01 Jin) — 친구 번호를 알면 적는다. 같이 시작 안 했어도 된다. */}
+          {/* 친구·가족 버프 (2026-10-01 Jin) — 친구 번호를 알면 적는다. 같이 시작 안 했어도 된다.
+              ✂️ 12/24 Jin (일산 준비) "만들 때 친구나 가족번호 넣는 거 없애줘" → SHOW_FRIEND_INPUT = false 로 숨김.
+              이미 친구를 적어둔 아이의 +10% 버프(배틀·다시 왔을 때)는 그대로. 다시 켜려면 true 한 줄. */}
+          {SHOW_FRIEND_INPUT && (
           <div className="bg-pink-500/10 border-2 border-pink-400/40 rounded-2xl p-3" style={{ wordBreak: 'keep-all' }}>
             {/* 11/20 Jin: 한 줄로 */}
             <p className="text-sm font-bold text-pink-200">👨‍👩‍👧 친구·가족 번호 적으면 둘 다 <b className="text-pink-300">경험치 +10%</b>! <span className="font-normal text-slate-400">(안 적어도 돼)</span></p>
@@ -535,6 +570,7 @@ export default function UploadPage() {
               <p className={`mt-2 text-xs font-bold ${friendMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{friendMsg.text}</p>
             )}
           </div>
+          )}
 
           <div>
             {/* 자유 입력이면 AI가 어떤 종인지 몰라 생김새를 틀리게 그립니다.
@@ -775,6 +811,9 @@ export default function UploadPage() {
           </div>
           )}
 
+          {USE_STAT_TYPES ? (
+            <StatTypePicker theme={theme} value={statType} onPick={pickStatType} stats={stats} base={typeBase} />
+          ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-slate-400">신체 부위 강화 (1~5점)</p>
             {/* 🕸️ 누를 때마다 모양이 바뀌는 밸런스 도형 (10/2 Jin). 점수를 고르는 동안 화면 위에 붙어 있다. */}
@@ -804,6 +843,7 @@ export default function UploadPage() {
               </div>
             ))}
           </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <p className="text-sm text-slate-400">{creature} 그림 사진</p>

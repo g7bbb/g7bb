@@ -169,3 +169,53 @@ create table if not exists booth_photos (
 );
 alter table booth_photos enable row level security;
 create index if not exists booth_photos_ticket on booth_photos (ticket_code, created_at desc);
+
+-- =====================================================================
+-- 🔐 기록 지우기·배틀 점수 고치기 막기 (2026-12-24, 일산·로라바운스 행사 전)
+-- 지금까지 RLS 가 꺼져 있어, 화면에 든 공개 키(anon)만으로 누구나 기록을 지우거나 고칠 수 있었다.
+-- 이 블록 = RLS 를 켜고 앱이 실제로 쓰는 것만 허락한다:
+--   아이·곤충: 읽기·새로 쓰기·고치기 O / 지우기 X
+--   배틀 기록: 읽기·새로 쓰기 O / 고치기·지우기 X
+--   하트: 읽기·누르기·취소 O
+-- 직원 🧹 오늘 기록 지우기는 서버(app/api/admin-data, service_role 키)가 지운다 → service_role 은 RLS 를 안 탄다.
+-- SQL Editor 에서 실행. 여러 번 실행해도 안전.
+-- =====================================================================
+alter table players enable row level security;
+alter table insects enable row level security;
+alter table battles enable row level security;
+alter table hearts  enable row level security;
+
+drop policy if exists "g7bb_players_select" on players;
+drop policy if exists "g7bb_players_insert" on players;
+drop policy if exists "g7bb_players_update" on players;
+create policy "g7bb_players_select" on players for select using (true);
+create policy "g7bb_players_insert" on players for insert with check (true);
+create policy "g7bb_players_update" on players for update using (true) with check (true);
+
+drop policy if exists "g7bb_insects_select" on insects;
+drop policy if exists "g7bb_insects_insert" on insects;
+drop policy if exists "g7bb_insects_update" on insects;
+create policy "g7bb_insects_select" on insects for select using (true);
+create policy "g7bb_insects_insert" on insects for insert with check (true);
+create policy "g7bb_insects_update" on insects for update using (true) with check (true);
+
+drop policy if exists "g7bb_battles_select" on battles;
+drop policy if exists "g7bb_battles_insert" on battles;
+create policy "g7bb_battles_select" on battles for select using (true);
+create policy "g7bb_battles_insert" on battles for insert with check (true);
+
+drop policy if exists "g7bb_hearts_select" on hearts;
+drop policy if exists "g7bb_hearts_insert" on hearts;
+drop policy if exists "g7bb_hearts_delete" on hearts;
+create policy "g7bb_hearts_select" on hearts for select using (true);
+create policy "g7bb_hearts_insert" on hearts for insert with check (true);
+create policy "g7bb_hearts_delete" on hearts for delete using (true);
+
+-- 표 통째로 비우기(truncate)도 화면 키로는 못 하게 (원래도 화면에서 낼 길은 없지만 한 겹 더)
+revoke truncate on players, insects, battles, hearts from anon, authenticated;
+
+-- 🚨 행사 중에 저장이 막히는 등 문제가 생기면, 아래 4줄만 실행하면 바로 예전(오늘 전) 상태로 돌아간다:
+-- alter table players disable row level security;
+-- alter table insects disable row level security;
+-- alter table battles disable row level security;
+-- alter table hearts  disable row level security;

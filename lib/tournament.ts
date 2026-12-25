@@ -17,6 +17,7 @@ import { THEME } from './theme';
 import { Insect, Player } from './types';
 import { statsForInsect } from './insect-stats';
 import { BattleResult, BattleSide, resolveBattle, rollBattle } from './battle-engine';
+import { readStatType } from './stat-types';
 import { baseMoveFor, movesFor, TIMING_TIERS } from './special-moves';
 import { ENVIRONMENTS } from './environments';
 import { ORIGIN_EFFECTS } from './origins';
@@ -209,8 +210,8 @@ export function duelVerdict(a: Insect, b: Insect, seed: number, tiersA: (string 
   const random = seeded(seed);
   const statsA = statsForInsect(a);
   const statsB = statsForInsect(b);
-  const sideA: BattleSide = { stats: statsA, level: a.level, origin: a.origin ?? null };
-  const sideB: BattleSide = { stats: statsB, level: b.level, origin: b.origin ?? null };
+  const sideA: BattleSide = { stats: statsA, level: a.level, origin: a.origin ?? null, type: readStatType(a.stats) };
+  const sideB: BattleSide = { stats: statsB, level: b.level, origin: b.origin ?? null, type: readStatType(b.stats) };
   const rolls = rollBattle(sideA, sideB, random);
   const pressedA = tiersA.some((k) => k && k !== 'miss');
   const pressedB = tiersB.some((k) => k && k !== 'miss');
@@ -648,6 +649,11 @@ export function saveRoomMode(on: boolean): Promise<void> {
 /** 🐞 장소(방)마다 만들기 주제 (12/13 Jin) — 그 방 줄의 survey.createTheme ('' = 🎪 행사장) */
 export function saveCreateTheme(theme: 'insect' | 'dino' | null, room: RoomKey = ''): Promise<void> {
   return queue(() => patchRoom(room, { createTheme: theme }));
+}
+
+/** 🛝 상설 장소 번호 범위 (12/24 로라바운스 천호점) — 기본 T-ROOM 줄의 survey.venueRanges (lib/venue.ts 가 읽는다) */
+export function saveVenueRanges(v: Record<string, ClassRange | null>): Promise<void> {
+  return queue(() => patchRoom('', { venueRanges: v }));
 }
 
 /** 체험 모드인지 (T-ROOM survey.mode === 'class') */

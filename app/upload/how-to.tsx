@@ -4,6 +4,7 @@ import { THEME, creatureEmojiOf, creatureOf, type Theme } from '@/lib/theme';
 import { useState } from 'react';
 import { bodyPartsFor } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
+import { STAT_TYPES, USE_STAT_TYPES } from '@/lib/stat-types';
 
 interface Slide {
   emoji: string;
@@ -34,7 +35,24 @@ function slidesFor(theme: Theme): Slide[] {
       </div>
     ),
   },
-  {
+  // ⚔️🛡️🧠🍀 12/25: 숫자 고르기 대신 타입 4개 (lib/stat-types.ts) — USE_STAT_TYPES 가 false 면 예전 장
+  USE_STAT_TYPES
+    ? {
+        emoji: '🔀',
+        title: '타입을 하나 골라!',
+        description: '공격형 · 방어형 · 지능형 · 럭키가이형!\n타입끼리 서로 이기고 지는 상성이 있어!',
+        note: '⚔️ → 🧠 → 🍀 → 🛡️ → ⚔️ (화살표 쪽이 이겨!)',
+        visual: (
+          <div className="grid grid-cols-2 gap-2 w-full">
+            {STAT_TYPES.map((t) => (
+              <div key={t.key} className="bg-slate-800 rounded-xl py-2 text-sm font-bold">
+                {t.emoji} {t.label}
+              </div>
+            ))}
+          </div>
+        ),
+      }
+    : {
     emoji: '💪',
     title: '몸의 힘: 1~5점!',
     description: '점수가 높을수록 크고 멋지게 그려져!',

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { SEASON_FROM } from '@/lib/event-config';
-import { isTestPlayer, loadTestPlayerIds, sameWorld } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, worldSeasonFrom, type World } from '@/lib/test-world';
+import { venueFromUrlOrDevice, venueInfo, type VenueKey } from '@/lib/venue';
 import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
 import { useWakeLock } from '@/lib/wake-lock';
@@ -80,10 +80,13 @@ export default function LivePage() {
   const rowsRef = useRef<Row[]>([]);
   const imagesRef = useRef<Map<string, string>>(new Map());
   const rowsAt = useRef(0);
+  // 🛝 어느 순위판인가 — 주소 ?venue=lora 또는 직원 메뉴에서 이 기기를 로라바운스로 (lib/venue.ts). undefined = 아직 모름
+  const [venue, setVenue] = useState<VenueKey | null | undefined>(undefined);
+  useEffect(() => setVenue(venueFromUrlOrDevice()), []);
   rowsRef.current = rows;
   imagesRef.current = images;
   // 부스 모니터라 화면이 꺼지지 않게 (lib/wake-lock.ts)
-  useWakeLock(EVENT_LIVE);
+  useWakeLock(EVENT_LIVE || !!venue);
   // 🪄 변신 쇼 — 1분마다 SHOW_COUNT 마리 (lib/transform-show.ts). 그림은 고정 파일이라 데이터를 안 쓴다.
   const [showing, setShowing] = useState(false);
   useEffect(() => {
@@ -93,19 +96,21 @@ export default function LivePage() {
   }, [showing]);
 
   const load = useCallback(async () => {
+    if (venue === undefined) return;
+    const world: World = venue ?? '';
     try {
       const [{ data }, testIds] = await Promise.all([
         supabase
           .from('battles')
           .select('player_id, insect_id, score, insects!battles_insect_id_fkey(nickname, species, level)')
-          .gte('created_at', SEASON_FROM) // 🏙️ 이번 행사 기록만 (lib/event-config.ts)
+          .gte('created_at', worldSeasonFrom(world)) // 🏙️ 이번 행사 기록만 (lib/event-config.ts) · 🛝 로라바운스는 장소 시작부터
           .order('score', { ascending: false })
           .limit(1000),
         loadTestPlayerIds(),
       ]);
       const best = new Map<string, Row>();
       (data || []).forEach((r: any) => {
-        if (!sameWorld(r.player_id, testIds, isTestPlayer(null))) return;
+        if (!sameWorld(r.player_id, testIds, world)) return;
         const cur = best.get(r.player_id);
         if (!cur || r.score > cur.score) {
           best.set(r.player_id, {
@@ -149,19 +154,20 @@ export default function LivePage() {
     } catch {
       // 한 번 실패해도 다음 새로고침 때 다시 받는다 (화면은 그대로 둔다)
     }
-  }, []);
+  }, [venue]);
 
   useEffect(() => {
+    if (venue === undefined) return;
     load();
-    // 행사가 아니면 열 때 한 번만 받는다 (10/5 Jin: 데이터 계속 나가는 것 끄기)
-    if (!EVENT_LIVE) return;
+    // 행사가 아니면 열 때 한 번만 받는다 (10/5 Jin: 데이터 계속 나가는 것 끄기) · 🛝 로라바운스는 매일 하는 곳이라 늘 새로고침
+    if (!EVENT_LIVE && !venue) return;
     const id = window.setInterval(load, REFRESH_MS);
     const reload = window.setTimeout(() => window.location.reload(), RELOAD_MS);
     return () => {
       window.clearInterval(id);
       window.clearTimeout(reload);
     };
-  }, [load]);
+  }, [load, venue]);
 
   // 줄이 칸보다 길면 **랭킹 칸만** 천천히 흘려 보여준다 (위 제목 띠는 고정 — 10/3 밤 Jin)
   // 한 바퀴 시작(맨 위)마다 먼저 3위 → 2위 → 1위 카드를 0.8초씩 띄우고, 그동안은 멈춰 있는다 (10/4 Jin)
@@ -241,7 +247,7 @@ export default function LivePage() {
               <p className="text-[2rem] leading-tight font-black tracking-tight">
                 <span className="text-amber-300">G7BB 배틀</span> 실시간 랭킹
               </p>
-              <p className="text-sm text-slate-300 font-bold">{GAME_TITLE} · {CURRENT_EVENT.name}</p>
+              <p className="text-sm text-slate-300 font-bold">{GAME_TITLE} · {venue ? `${venueInfo(venue).emoji} ${venueInfo(venue).name}` : venue === null ? CURRENT_EVENT.name : ''}</p>
             </div>
           </div>
           <p className="mt-1.5 text-xs text-slate-500">

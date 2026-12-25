@@ -6,7 +6,9 @@ import { forgetAdmin } from '@/lib/ticket-pin-client';
 import { signOut } from '@/lib/session';
 import { useEffect, useState } from 'react';
 import { fetchRoomSettings, setClassRange, setCreateTheme, setExperienceMode } from '@/lib/experience';
-import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, setDeviceRoom, themeForRoom } from '@/lib/tournament';
+import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, saveVenueRanges, setDeviceRoom, themeForRoom } from '@/lib/tournament';
+import { LORA, loadVenueRanges, type TicketRange } from '@/lib/venue';
+import VenuePicker from './venue-picker';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
@@ -30,6 +32,12 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   { href: '/arena', emoji: '📲', title: '이 기기를 배틀 태블릿으로', desc: '(체험용) 배틀용 태블릿 2대에서 한 번씩 누르기 · 이 기기에서만 배틀이 돼요 (아이 폰은 응원만)' },
   // 12/14 Jin "집에서 게임 — QR 찍으면 대기중, 직원 화면에 카드 · 집에서 게임하기 버튼 → 10게임"
   { href: '/admin/home-game', emoji: '🏠', title: '집에서 게임 (입금 확인)', desc: '집에서 QR 찍고 기다리는 아이 카드 · 입금 확인 → 🏠 10게임 열어주기 · 켜 두면 띵 알림' },
+  // 12/24 Jin "직원 4명에게 설명 영상 링크 + 직원 QR 991~995"
+  { href: '/staff-guide', emoji: '🎬', title: '직원 설명 영상 (폰용)', desc: '2분 · 저절로 넘어감 · 끝나면 직원 번호 QR · 나눠줄 QR 종이 = /staff-guide/sheet' },
+  // 12/24 Jin "로라바운스에서 곤충낚시 처음 — 사람 추가하고 시작 누르면 5분, 최대 10명"
+  { href: '/admin/fishing', emoji: '🎣', title: '곤충낚시 타이머', desc: '사람 추가(최대 10명) → ▶️ 시작 = 5분 → 끝나면 띵! → ⏹ 종료 · 이 기기에만 저장' },
+  // 12/24 Jin "해킹하고 기록 지우는 사람이 많다는데" → 기록을 파일로 받아 두기 (그림 빼고, 읽기만)
+  { href: '/admin/backup', emoji: '📦', title: '전체 기록 백업 받기', desc: '아이·곤충 레벨·배틀 점수를 파일 하나로 · 행사 날 아침·점심·끝에 한 번씩' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
   // 12/6 Jin "직원화면에서 전체순위만 스크롤해서 볼 수 있는 화면"
@@ -150,6 +158,7 @@ export default function AdminHome() {
       <main className={`admin-menu pc-${pc} max-w-md mx-auto min-h-screen flex flex-col gap-3 px-5 py-8 content-start`} style={{ wordBreak: 'keep-all' }}>
         <h1 className="text-2xl font-black text-center mb-2">🧑‍🏫 직원 메뉴</h1>
         <LocationPanel />
+        <VenuePanel />
         <ModeSwitch />
         <BoothDeviceSwitch />
         {MENU.map((m) => (
@@ -180,6 +189,17 @@ export default function AdminHome() {
         >
           🔒 직원 로그아웃 (이 기기에서 암호 지우기)
         </button>
+        {/* 12/24 Jin "이 영상 재생은 직원 화면 맨 밑에 재생 버튼" — 로라바운스 큰 화면용 체험 소개 영상 */}
+        <Link
+          href="/lora-promo"
+          className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 py-5 font-black text-white"
+        >
+          <span className="text-3xl">▶️</span>
+          <span className="text-left leading-tight">
+            <span className="block text-lg">로라바운스 체험 소개 영상 틀기</span>
+            <span className="block text-xs font-bold text-white/80">약 48초 반복 · 화면 누르면 전체 화면 · 인터넷 끊겨도 계속</span>
+          </span>
+        </Link>
         </div>
       </main>
     </AdminGate>
@@ -393,6 +413,80 @@ function ClassRangeBox({ room, range, onSaved }: { room: RoomKey; range: ClassRa
             지우기
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 🛝 로라바운스 천호점 (12/24 Jin "키즈카페에서 카드뽑기 · 매일 · 랭킹판 새로 · 게임 시간은 원래대로") — lib/venue.ts
+ * 이 번호 범위 종이로 들어온 아이 = 로라바운스끼리 랭킹·배틀 · 배틀 연출은 줄이기 전 속도 · 카드에 '로라바운스 천호점'.
+ */
+function VenuePanel() {
+  const [range, setRange] = useState<TicketRange | null>(null);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void loadVenueRanges().then((r) => {
+      setRange(r.lora);
+      setFrom(r.lora ? String(r.lora.from) : '');
+      setTo(r.lora ? String(r.lora.to) : '');
+    });
+  }, []);
+  async function save(next: TicketRange | null) {
+    setBusy(true);
+    try {
+      const cur = await loadVenueRanges();
+      await saveVenueRanges({ ...cur, lora: next });
+      await loadVenueRanges(); // 이 기기 기억도 새로
+      setRange(next);
+    } catch {
+      window.alert('저장하지 못했어요. 인터넷을 확인하고 다시 눌러주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit() {
+    const a = Number(from.replace(/\D/g, ''));
+    const b = Number(to.replace(/\D/g, ''));
+    if (!a || !b || a > b || b > 999) {
+      window.alert('번호를 확인해 주세요. 예: 601 ~ 800');
+      return;
+    }
+    if (b >= 900 || (a <= 500 && b >= 450)) {
+      if (!window.confirm('900번대(테스트)나 450~500번(직원 번호)이 들어 있어요. 그래도 저장할까요?')) return;
+    }
+    void save({ from: a, to: b });
+  }
+  const pad = (n: number) => String(n).padStart(3, '0');
+  return (
+    <div className="admin-item rounded-2xl px-4 py-3 border-2 border-pink-400/70 bg-pink-500/10" style={{ wordBreak: 'keep-all' }}>
+      <p className="admin-title text-lg font-black">
+        {LORA.emoji} {LORA.name} {range && <span className="text-pink-300">✓ {pad(range.from)} ~ {pad(range.to)}번</span>}
+      </p>
+      <p className="admin-desc mt-1 text-xs text-slate-300">
+        이 번호 종이 아이들은 <b>로라바운스끼리</b> 랭킹·배틀 (일산 순위엔 안 나와) · 배틀은 원래 속도 · 카드에 &lsquo;{LORA.name}&rsquo;. ⚠️ 다른 행사에서 쓴 적 없는 번호로!
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="처음" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <span className="font-black">~</span>
+        <input inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} placeholder="끝" className="w-[4.5rem] rounded-lg bg-slate-900 border border-slate-600 px-2 py-2 text-center text-lg font-black" />
+        <button onClick={submit} disabled={busy} className="rounded-lg bg-pink-400 text-slate-900 font-black px-3 py-2 disabled:opacity-60">저장</button>
+        {range && (
+          <button onClick={() => window.confirm('로라바운스 번호를 지울까요? (그 번호 아이들은 일산 행사 쪽으로 섞여요)') && void save(null)} disabled={busy} className="rounded-lg bg-slate-700 font-bold px-3 py-2 disabled:opacity-60">
+            지우기
+          </button>
+        )}
+      </div>
+      <p className="admin-title mt-3 text-base font-black">📺 이 기기 순위판·카드 인쇄는 어디 거?</p>
+      <div className="mt-2">
+        <VenuePicker compact />
+      </div>
+      <p className="admin-desc mt-1 text-xs text-slate-400">로라바운스로 해두면 이 기기의 📺 실시간 랭킹·홍보 영상·🔔 새 카드 바로 인쇄가 로라바운스 아이들만 보여줘.</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Link href="/live?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📺 로라바운스 순위판</Link>
+        <Link href="/admin/ranking?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📋 로라바운스 전체 순위</Link>
       </div>
     </div>
   );

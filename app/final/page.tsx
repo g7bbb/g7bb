@@ -16,7 +16,7 @@ import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { CURRENT_EVENT, EVENT_END, finalRankingCloseAt, type EventInfo } from '@/lib/event-config';
 import { lastEventForPlayer, rankingWindow } from '@/lib/final-ranking';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
-import { loadTestPlayerIds } from '@/lib/test-world';
+import { loadTestPlayerIds, sameWorld, type World } from '@/lib/test-world';
 import { loadKidNames } from '@/lib/kid-names';
 import { BrandMark } from '@/app/brand-logo';
 
@@ -84,7 +84,7 @@ function FinalInner() {
     if (Date.now() >= finalRankingCloseAt().getTime()) return;
     (async () => {
       try {
-        const viewerIsTest = ticket ? isTestTicket(ticket) : false;
+        const viewerIsTest: World = ticket && isTestTicket(ticket) ? 'test' : '';
         const me = ticket
           ? ((await supabase.from('players').select('id, display_name').eq('ticket_code', ticket).maybeSingle()).data as { id: string; display_name: string } | null)
           : null;
@@ -93,7 +93,7 @@ function FinalInner() {
         const [battles, testIds] = await Promise.all([loadFinalBattles(myEvent), loadTestPlayerIds()]);
         const best = new Map<string, { score: number; insect_id: string }>();
         battles.forEach((b) => {
-          if (testIds.has(b.player_id) !== viewerIsTest) return;
+          if (!sameWorld(b.player_id, testIds, viewerIsTest)) return;
           const cur = best.get(b.player_id);
           if (!cur || b.score > cur.score) best.set(b.player_id, { score: b.score, insect_id: b.insect_id });
         });
