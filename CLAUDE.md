@@ -237,7 +237,7 @@
   ⚠️ 알림은 **그 직원 화면을 켜 둔 기기에서만** 울린다(카톡·문자 알림 아님). `playStatus` W = homeAllow 로 셈 · 30분 대기 없음 · `shouldShowFinal` 이 집에서 게임 남은 아이는 /final 대신 게임으로 · 이 기기로 들어온 아이는 3분 무입력 로그아웃 안 함(`g7bb-home-player`).
   🐢 **배틀 속도 = 12/12 줄이기 전**: 참가권 `slow` → `<html data-pace="slow">`(`lib/pace.ts`) → `battlePace()` 2 · 결과 뒤 고정 대기 ÷0.85(`waitMs`) · 효과 글씨 CSS 원래 길이(globals.css 끝) · 수액 준비 1.4초. 미니게임 판정 시간은 그대로. 배틀 화면 나가면 표시 지움.
   ✅ 가짜 DB 390px: 링크 버튼 → /home-game · 넘침 0 · QR(t,k) → 대기 화면·homePending true → 직원 카드 → 버튼 → tier W·homeAllow 11(앞서 1게임) → 아이 화면 저절로 /start go=1 "집에서 10게임 · 남은 게임 10" · 종이 QR /start 도 /final 안 감 · 다시 오면 바로 · 배틀 pace slow / 다른 아이 없음 · 계좌 복사 · 에러 0.
-- 🙈 **12/25 `/results` 첫 화면 '🏠 집에서 게임 접속하기' 버튼 숨김** (Jin "잠깐 없애줘"): `SHOW_HOME_GAME = false` (`app/results/page.tsx`) — `/home-game` 화면·직원 입금 확인은 그대로, 다시 보이려면 true. `/final` 노란 띠의 '🏠 집에서 접속할 수 있어!!' 안내는 그대로 둠.
+- 🙈 **12/25 `/results` 첫 화면 '🏠 집에서 게임 접속하기' 버튼 숨김** (Jin "잠깐 없애줘"): `SHOW_HOME_GAME = false` (`app/results/page.tsx`) — `/home-game` 화면·직원 입금 확인은 그대로, 다시 보이려면 true. 같은 날 Jin "그것도 빼줘" → `/final` 노란 띠의 '🏠 집에서 접속할 수 있어!! · 1만원 10게임 · 카톡' 안내도 숨김(`SHOW_HOME_NOTICE = false`, `app/final/page.tsx`).
 - 🏦 **12/15 은행 이름 = 하나은행** (12/14 Jin "하나은행임" — 그 직후 앱개발 세션이 주간 한도로 멈춰서, Claude Duet 'g7bb-앱개발' 채널에서 대신 반영·main 배포). `lib/home-play.ts` `HOME_BANK.bank`. 화면: 하나은행 / 881-910035-42107 / 예금주 작은것들 차진호, 복사 = "하나은행 881-910035-42107".
 - 📱 **12/15 집에서 게임 화면: 왕중왕전 안내 위치·크기** (Jin 사진 "빨간 부분을 계좌번호 아래로, 더 크게, 모바일 최적화"): `/home-game` 의 🏆 "퀴즈를 많이 풀고… 연말 왕중왕전에 레벨이 유지돼! 우승하자!!!" 상자를
   ① 계좌 칸과 ② 내 QR 찍기 칸 **사이**로 옮김 · 글씨 키움(본문 lg · 왕중왕전 2xl · 우승하자 3xl · 괄호 줄 base) · 금색 테두리 · 가운데 정렬 · 줄을 일부러 나눠 360px 에서도 단어가 안 끊기게(`<br />`). 문구·다른 칸은 그대로.
