@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BrandMark } from '@/app/brand-logo';
+import { USE_STAT_TYPES } from '@/lib/stat-types';
 
 // 🎬 (체험용) 게임 설명 — 큰 화면에서 직원이 한 장씩 넘기며 설명 (11/26 Jin)
 // "게임 설명을 끝까지 한번 해주는 버튼. 긴 영상 아니어도 되고, 멈춘 화면이 있으면 직원이 설명하면 돼"
@@ -97,7 +98,7 @@ const SLIDES: Slide[] = [
           <img src="/show/ai-1.jpg" alt="" className="w-[26vmin] h-[26vmin] object-cover rounded-[2vmin] border-4 border-amber-300" />
         </div>
         <div className="flex flex-col gap-[1.2vmin] w-[min(86vw,110vmin)]">
-          <Step n="1">곤충 종류 · 출신지 · 몸의 힘(1~5점) 고르기</Step>
+          <Step n="1">곤충 종류 · 출신지 · {USE_STAT_TYPES ? "타입(공격·방어·지능·럭키)" : "몸의 힘(1~5점)"} 고르기</Step>
           <Step n="2" hot>✏️ 누구? (생김새·효과) / 📍 어디서 무엇을? — 자세히 쓸수록 멋져!</Step>
           <Step n="3">📷 그림 사진 찍기 → 변신! (오늘은 딱 한 번만 만들어!)</Step>
         </div>

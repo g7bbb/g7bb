@@ -16,6 +16,7 @@ import { displayTicket, normalizeTicket, skipsPin } from '@/lib/ticket';
 import { rememberTicketPin, verifyTicketPin } from '@/lib/ticket-pin-client';
 import { findPlayerByTicket, rememberPlayer } from '@/lib/session';
 import { HOME_GAMES, homeReady, isPending, requestHomePlay } from '@/lib/game-state';
+import { CHAMPION_DATE, CHAMPION_TIME } from '@/lib/event-results';
 import { HOME_BANK, HOME_PRICE, homeBankCopyText, homeBankReady, markHomeDevice } from '@/lib/home-play';
 import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
@@ -245,11 +246,11 @@ function HomeGameInner() {
           레벨이 유지돼!
         </p>
         <p className="mt-2 rounded-xl bg-amber-300/15 px-2 py-2 text-xl font-black text-white">
-          📅 28일~31일까지
+          📅 {CHAMPION_DATE} 이틀 동안
           <br />
           왕중왕전 토너먼트가
           <br />
-          매일 저녁 7시에 있어!
+          매일 {CHAMPION_TIME}에 있어!
         </p>
         <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
         <ChampionPrizeButton from="home" />

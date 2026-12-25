@@ -4,6 +4,7 @@ import { GAME_NAME, GAME_TITLE } from '@/lib/brand';
 import BgmPlayer from './bgm-player';
 import SessionGuard from './session-guard';
 import ExperienceGuard from './experience-guard';
+import ScrollHint from './scroll-hint';
 import { CARD_FONT_VARS } from './fonts';
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <BgmPlayer />
         <SessionGuard />
         <ExperienceGuard />
+        <ScrollHint />
       </body>
     </html>
   );

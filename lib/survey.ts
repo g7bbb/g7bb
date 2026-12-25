@@ -124,6 +124,8 @@ export const OTHER_INSECT_KEY = '기타';
 // 답도 거기에 맞췄습니다. '이미 해봤어'는 "같이 갈래?"의 대답이 안 되기 때문입니다.
 // 🔁 11/20 Jin: 짧게 + 아래에 카톡 채널 안내 한 줄 (COLLECTING_NOTE). 4번(게임 나오면 해볼래?)은 뺐다.
 export const COLLECTING_QUESTION = '곤충채집 같이 갈래? 🌙';
+// 12/25 Jin: 질문이 하나만 남을 때 문구
+export const COLLECTING_QUESTION_SHORT = '사슴벌레, 장수풍뎅이 채집하러 갈래? 🪲';
 export const COLLECTING_NOTE = '체험 공지를 위해 꼭 카카오톡 채널을 추가해줘 !!';
 export const COLLECTING_OPTIONS: string[] = ['응, 같이 갈래!', '생각해볼게', '아니'];
 

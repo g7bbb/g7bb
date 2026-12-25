@@ -17,6 +17,7 @@ import { THEME } from './theme';
 import { Insect, Player } from './types';
 import { statsForInsect } from './insect-stats';
 import { BattleResult, BattleSide, resolveBattle, rollBattle } from './battle-engine';
+import { readStatType } from './stat-types';
 import { baseMoveFor, movesFor, TIMING_TIERS } from './special-moves';
 import { ENVIRONMENTS } from './environments';
 import { ORIGIN_EFFECTS } from './origins';
@@ -209,8 +210,8 @@ export function duelVerdict(a: Insect, b: Insect, seed: number, tiersA: (string 
   const random = seeded(seed);
   const statsA = statsForInsect(a);
   const statsB = statsForInsect(b);
-  const sideA: BattleSide = { stats: statsA, level: a.level, origin: a.origin ?? null };
-  const sideB: BattleSide = { stats: statsB, level: b.level, origin: b.origin ?? null };
+  const sideA: BattleSide = { stats: statsA, level: a.level, origin: a.origin ?? null, type: readStatType(a.stats) };
+  const sideB: BattleSide = { stats: statsB, level: b.level, origin: b.origin ?? null, type: readStatType(b.stats) };
   const rolls = rollBattle(sideA, sideB, random);
   const pressedA = tiersA.some((k) => k && k !== 'miss');
   const pressedB = tiersB.some((k) => k && k !== 'miss');
