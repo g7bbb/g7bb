@@ -19,6 +19,8 @@ import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
 import ChampionPrizeButton from '@/app/champion-prizes/button';
 
+// 🏠 12/25 Jin "집에서 게임하기 버튼은 잠깐 없애줘" — 다시 보이려면 true (화면 /home-game 은 그대로 살아 있음)
+const SHOW_HOME_GAME = false;
 const SHOW = 20;
 const MEDALS = ['🥇', '🥈', '🥉'];
 const ME_KEY = 'g7bb-results-me';
@@ -223,6 +225,7 @@ function ResultsInner() {
           💬 카카오톡 채널 추가하기
         </a>
         {/* 🏠 집에서 게임 (12/14 Jin) */}
+        {SHOW_HOME_GAME && (
         <Link
           href="/home-game"
           className="flex flex-col items-center justify-center rounded-2xl bg-emerald-400 border-2 border-emerald-200 py-3 text-slate-900 active:scale-95 transition"
@@ -230,6 +233,7 @@ function ResultsInner() {
           <span className="text-lg font-black">🏠 집에서 게임 접속하기</span>
           <span className="text-xs font-bold">만원에 10게임 · 연말 왕중왕전까지 레벨 쑥쑥!</span>
         </Link>
+        )}
 
         <section className="mt-1">
           <p className="text-center text-xl font-black">📋 대회별 순위 보기</p>
