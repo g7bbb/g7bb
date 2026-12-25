@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { BrandMark } from '@/app/brand-logo';
 import { KAKAO_CHANNEL_URL } from '@/lib/site';
-import { CHAMPION_PRIZES, CHAMPION_PRIZE_COMMON, CHAMPION_PRIZE_REST, CHAMPION_PRIZE_TITLE } from '@/lib/event-results';
+import { CHAMPION_DATE, CHAMPION_PRIZES, CHAMPION_PRIZE_COMMON, CHAMPION_PRIZE_REST, CHAMPION_PRIZE_TITLE, CHAMPION_TIME } from '@/lib/event-results';
 
 const TOP_STYLE = [
   'border-yellow-300 bg-gradient-to-r from-yellow-400/30 to-amber-500/20 shadow-[0_0_18px_rgba(250,204,21,0.45)]',
@@ -27,7 +27,7 @@ export default function ChampionPrizesPage({ searchParams }: { searchParams: { f
               👑 <span className="text-amber-300">{CHAMPION_PRIZE_TITLE}</span>
             </h1>
           </div>
-          <p className="mt-1 text-sm font-bold text-slate-300">12월 28일 ~ 31일 · 매일 저녁 7시 왕중왕전 토너먼트</p>
+          <p className="mt-1 text-sm font-bold text-slate-300">{CHAMPION_DATE} · 매일 {CHAMPION_TIME} 왕중왕전 토너먼트</p>
         </div>
       </header>
 
