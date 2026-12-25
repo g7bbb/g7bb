@@ -252,14 +252,16 @@ const SAMPLE_CARDS: WallCard[] = [
 ];
 const WALL_MAX = 18;
 
-/** 최근 곤충 카드 그림 (테스트 번호 빼고). 그림은 기기에 저장(lib/image-cache) → 한 번 받으면 인터넷이 끊겨도 나온다. */
+/** 최근 곤충 카드 그림 — 🛝 로라바운스 아이 것만 (12/25 Jin "여기 로라바운스만"). 그림은 기기에 저장(lib/image-cache) → 한 번 받으면 인터넷이 끊겨도 나온다. */
 async function loadWallCards(): Promise<WallCard[]> {
   try {
-    const [{ data }, worlds] = await Promise.all([
-      supabase.from('insects').select('id, player_id, nickname').order('created_at', { ascending: false }).limit(60),
-      loadWorldMap(),
-    ]);
-    const pick = (data || []).filter((r: any) => worlds.get(r.player_id) !== 'test').slice(0, WALL_MAX);
+    const worlds = await loadWorldMap();
+    // 쿼리에서 로라바운스 번호 아이만 (번호 범위를 아직 안 넣었으면 0장 → 예시 카드)
+    const { data, error } = await filterWorldQuery(supabase.from('insects').select('id, player_id, nickname'), worlds, 'lora')
+      .order('created_at', { ascending: false })
+      .limit(WALL_MAX);
+    if (error) throw error;
+    const pick = data || [];
     const imgs = await loadInsectImages(pick.map((r: any) => r.id));
     return pick.filter((r: any) => imgs.has(r.id)).map((r: any) => ({ id: r.id, name: r.nickname || '곤충', src: imgs.get(r.id) as string }));
   } catch {
