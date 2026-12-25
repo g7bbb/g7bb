@@ -19,7 +19,7 @@ import SelphyCard from '@/app/card/selphy-card';
 import PhotoPostcard from './photo-postcard';
 import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
-import { eventFor, SEASON_FROM } from '@/lib/event-config';
+import { eventFor, EVENTS } from '@/lib/event-config';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { ClassRange, loadRoomSettings, ROOM_LABEL, roomForTicket, RoomKey } from '@/lib/tournament';
 
@@ -178,7 +178,14 @@ function PosterDesk() {
   // 인쇄할 때만 그걸 쓴다. **DB 에는 저장하지 않는다** (용량 16배 + 아이 화면엔 필요 없음).
   const [hiRes, setHiRes] = useState<{ url: string; size: number } | null>(null);
 
-  const search = useCallback(async (raw: string) => {
+  // 📅 12/25 Jin "예전에 만든 카드 원본을 달라는 경우 — 과거 카드 검색": 빈 검색 목록의 기간.
+  // 숫자 = EVENTS 순서(그 행사 시작 ~ 다음 행사 시작 전, 사이에 한 도서관 체험도 앞 행사에 들어감 = eventFor 와 같은 기준) · 'all' = 처음부터 전부.
+  // 번호·이름으로 찾을 때는 원래도 기간 상관없이 전부 찾는다.
+  const [period, setPeriod] = useState<number | 'all'>(EVENTS.length - 1);
+  const periodRef = useRef<number | 'all'>(EVENTS.length - 1);
+  periodRef.current = period;
+
+  const search = useCallback(async (raw: string, per: number | 'all' = periodRef.current) => {
     setSearching(true);
     setError('');
     try {
@@ -191,13 +198,13 @@ function PosterDesk() {
       if (!q) {
         // 🔁 12/12 송도 Jin "30개 넘으니 안 보여": 전엔 최근 30마리만 → **이번 행사(SEASON_FROM 부터) 곤충 전부**.
         // 그림 없이 글자만이라 300마리여도 가볍다. supabase 는 한 번에 1000줄까지라 1000씩 끊어 받는다.
+        // 📅 기간 고르기 (12/25) — 기본은 이번 행사
+        const win = periodWindow(per);
         for (let from = 0; ; from += 1000) {
-          const { data, error: e } = await supabase
-            .from('insects')
-            .select(cols)
-            .gte('created_at', SEASON_FROM)
-            .order('created_at', { ascending: false })
-            .range(from, from + 999);
+          let qy = supabase.from('insects').select(cols);
+          if (win.from) qy = qy.gte('created_at', win.from);
+          if (win.to) qy = qy.lt('created_at', win.to);
+          const { data, error: e } = await qy.order('created_at', { ascending: false }).range(from, from + 999);
           if (e) throw e;
           found.push(...((data || []) as ListRow[]));
           if (!data || data.length < 1000) break;
@@ -280,6 +287,8 @@ function PosterDesk() {
           .limit(20);
         if (!alive || !data?.length) return;
         seenRef.current = (data[0] as any).created_at;
+        // 📅 지난 행사 목록을 보는 중이면 그 목록에 새 곤충을 끼우지 않는다 (이번 행사로 돌아오면 다시 불러옴)
+        if (periodRef.current !== EVENTS.length - 1) return;
         const got = data as ListRow[];
         const ids = Array.from(new Set(got.map((r) => r.player_id)));
         const { data: ps } = await supabase.from('players').select('id, display_name, ticket_code, survey').in('id', ids);
@@ -503,6 +512,32 @@ function PosterDesk() {
             {searching ? '...' : '찾기'}
           </button>
         </form>
+        {/* 📅 과거 카드 찾기 (12/25 Jin) — 빈 검색일 때 어느 행사 곤충을 보여줄지 */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[...EVENTS.map((ev, i) => ({ key: i as number | 'all', label: i === EVENTS.length - 1 ? `🆕 이번(${ev.short})` : `📅 ${ev.short}` })).reverse(), { key: 'all' as number | 'all', label: '🗂️ 처음부터 전부' }].map((t) => (
+              <button
+                key={String(t.key)}
+                type="button"
+                onClick={() => {
+                  setPeriod(t.key);
+                  setQuery('');
+                  setPicked(null);
+                  void search('', t.key);
+                }}
+                disabled={searching}
+                className={`rounded-lg px-3 py-1.5 text-sm font-black border-2 ${
+                  period === t.key && !query.trim() ? 'bg-sky-400 text-slate-900 border-sky-200' : 'bg-slate-800 text-slate-200 border-slate-600'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-400">
+            📅 예전 행사 곤충은 위에서 행사를 고르거나, 번호·이름으로 찾으면 기간 상관없이 다 나와 (예전 카드 원본 달라고 할 때).
+          </p>
+        </div>
         {error && <p className="text-center text-sm text-red-400">{error}</p>}
         {mode === 'photo' && (
           <button
@@ -730,7 +765,9 @@ function PosterDesk() {
                 </p>
               </div>
               <span className="text-xs text-slate-500 shrink-0">
-                {opening === row.id ? '여는 중...' : new Date(row.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {opening === row.id
+                  ? '여는 중...'
+                  : `${eventFor(row.created_at).short} · ${new Date(row.created_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
               </span>
             </button>
           );
@@ -741,6 +778,13 @@ function PosterDesk() {
       </div>
     </main>
   );
+}
+
+/** 📅 목록 기간 — EVENTS[i].from ~ EVENTS[i+1].from (eventFor 와 같은 기준), 'all' = 제한 없음 */
+function periodWindow(per: number | 'all'): { from?: string; to?: string } {
+  if (per === 'all') return {};
+  const i = Math.max(0, Math.min(EVENTS.length - 1, per));
+  return { from: i === 0 ? undefined : EVENTS[i].from, to: EVENTS[i + 1]?.from };
 }
 
 /** 📁 목록 폴더 — 'event' = 행사용(도서관 번호 밖), RoomKey = 그 도서관 반 번호 안 */
