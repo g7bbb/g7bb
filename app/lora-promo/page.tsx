@@ -10,7 +10,7 @@ import { loadInsectImages } from '@/lib/image-cache';
 import { BRAND } from '@/lib/brand';
 import { useWakeLock } from '@/lib/wake-lock';
 
-// 🛝 로라바운스 천호점 체험 소개 영상 (12/24 Jin "로라바운스에 틀 영상 — 곤충낚시 · 애벌레집 만들기 · 신기한 곤충 전시 ·
+// 🛝 로라바운스 천호점 체험 소개 영상 (12/24 Jin "로라바운스에 틀 영상 — 곤충낚시 · (랜덤) 애벌레집 만들기 · 신기한 곤충 전시 ·
 // 곤충 만지기 · 곤충 AI 배틀 · 27일까지 10위 안에 들면 선물, 반복 재생 / 일단 실시간으로 틀고 나중에 USB 로 받아서")
 //
 // - 인터넷 그림·DB 를 안 쓴다 → 한 번 열리면 인터넷이 끊겨도 계속 돈다. 그림은 우리 public/ 파일뿐.
@@ -39,7 +39,7 @@ type Scene = {
 const SCENES: Scene[] = [
   { key: 'intro', ms: 5500, emoji: '🐞', title: '곤충본부 곤충 체험', bg: ['#0f3d2e', '#071a14'] },
   { key: 'fishing', ms: 6500, emoji: '🎣', title: '곤충낚시', line: '낚싯대로 곤충을 낚아 올려라!', sub: '5분 동안 몇 마리 낚을 수 있을까?', bg: ['#0b4a7a', '#06223d'] },
-  { key: 'house', ms: 6500, emoji: '🏠', title: '애벌레집 만들기', line: '애벌레가 살 집을 내 손으로 직접!', sub: '어떤 애벌레가 살게 될까?', bg: ['#5a3a12', '#2a1a06'] },
+  { key: 'house', ms: 6500, emoji: '🏠', title: '랜덤 애벌레집 만들기', line: '(왕사슴벌레, 장수풍뎅이, 넓적사슴벌레 등)', sub: '어떤 애벌레가 나올까? 두근두근!', bg: ['#5a3a12', '#2a1a06'] },
   { key: 'exhibit', ms: 6500, emoji: '🔍', title: '신기한 곤충 전시', line: '세상에 이런 곤충이?!', sub: '크기도 색깔도 모양도 다 달라!', bg: ['#4b1f6e', '#1f0b33'] },
   { key: 'touch', ms: 6500, emoji: '🖐️', title: '곤충 만지기', line: '살아있는 곤충을 손 위에 올려봐!', sub: '살살~ 부드럽게 만져 주자', bg: ['#7a2e3e', '#33101a'] },
   { key: 'battle', ms: 9000, emoji: '⚔️', title: '곤충 AI 배틀', line: '내가 그린 곤충이 AI 카드로 변신!', sub: '친구들이 만든 곤충 카드들이야!', bg: ['#1a2a6c', '#0a0f2e'] },
