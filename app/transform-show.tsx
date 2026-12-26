@@ -11,6 +11,7 @@ import {
   SHOW_EDU_TAGLINE,
   SHOW_FLASH_MS,
   SHOW_PROMPT_IMAGE,
+  SHOW_PROMPT_CHECKS,
   SHOW_PROMPT_MS,
   SHOW_PROMPT_WHERE,
   SHOW_PROMPT_WHO,
@@ -117,7 +118,7 @@ export default function TransformShow({
         <div className="relative z-10 w-full">
           <BattleScene a={card(pairs[0], 0)} b={card(pairs[1], 1)} speed={SHOW_SPEED} />
         </div>
-        <p className="relative z-10 mt-[16vmin] text-[3vmin] font-bold text-slate-300">📷 종이에 그리고 QR 을 찍으면 너도 변신!</p>
+        <p className="relative z-10 mt-[16vmin] text-[3vmin] font-bold text-slate-300">📷 종이에 그리고 QR을 찍으면 너도 변신!</p>
       </div>
     );
   }
@@ -194,22 +195,27 @@ export default function TransformShow({
       </div>
 
       {/* 대기화면 안에서는 아래 "화면을 눌러서 시작!" 버튼이 같은 말을 해서 뺀다 */}
-      {!embedded && <p className="relative z-10 mt-[4vmin] text-[3vmin] font-bold text-slate-300">📷 종이에 그리고 QR 을 찍으면 너도 변신!</p>}
+      {!embedded && <p className="relative z-10 mt-[4vmin] text-[3vmin] font-bold text-slate-300">📷 종이에 그리고 QR을 찍으면 너도 변신!</p>}
     </div>
   );
 }
 
 /**
- * ✍️ "곤충 생성하는 과정에서 AI 프롬프트 쓰는 연습을 해볼 수 있어요!" (8초, 11/21 Jin 문구)
+ * ✍️ "곤충을 만들면서 ✅ 체크하고 ✍️ 적어서 AI 프롬프트 완성!" (8초, 11/21 Jin 문구 → 12/26 Jin "체크하고 적어서 프롬프트 완성")
  * 앱과 같은 두 칸: ① 누구?(0.6~2.8초) → ② 어디서 무엇을?(3.0~4.6초) → ✨ 그 글로 만든 그림(5초~). (11/22 두 칸으로)
  */
 function PromptScene({ embedded }: { embedded?: boolean }) {
-  const who = useTyping(SHOW_PROMPT_WHO, 600, 2800);
-  const where = useTyping(SHOW_PROMPT_WHERE, 3000, 4600);
+  // 🔁 12/26: 앞에 ✅ 체크(0.3·0.65·1.0초) → ① 누구(1.3~3.3초) → ② 어디서(3.5~4.9초) → 그림(5.2초)
+  const who = useTyping(SHOW_PROMPT_WHO, 1300, 3300);
+  const where = useTyping(SHOW_PROMPT_WHERE, 3500, 4900);
   const [img, setImg] = useState(false);
+  const [checked, setChecked] = useState(0);
   useEffect(() => {
-    const t = window.setTimeout(() => setImg(true), 5000);
-    return () => window.clearTimeout(t);
+    const ts = [
+      ...SHOW_PROMPT_CHECKS.map((_, i) => window.setTimeout(() => setChecked(i + 1), 300 + i * 350)),
+      window.setTimeout(() => setImg(true), 5200),
+    ];
+    return () => ts.forEach((t) => window.clearTimeout(t));
   }, []);
   const whoDone = who.length >= Array.from(SHOW_PROMPT_WHO).length;
   const box = (label: string, sub: string, text: string, caret: boolean, tone: 'amber' | 'sky') => (
@@ -227,18 +233,36 @@ function PromptScene({ embedded }: { embedded?: boolean }) {
     <div className={`${wrapCls(embedded)} items-center justify-center overflow-hidden px-[4vw]`} style={{ wordBreak: 'keep-all' }}>
       {img && <div className="bonus-rays" />}
       <p className="relative z-10 text-center text-[5.2vmin] font-black text-amber-300 leading-snug drop-shadow animate-pop">
-        곤충 생성하는 과정에서
+        곤충을 만들면서
         <br />
-        <span className="text-white">AI 프롬프트 쓰는 연습</span>을 해볼 수 있어요!
+        <span className="text-white">✅ 체크하고 ✍️ 적어서 AI 프롬프트 완성!</span>
       </p>
-      <div className="relative z-10 mt-[4vmin] flex flex-row portrait:flex-col items-center gap-[3vmin]">
+      <div className="relative z-10 mt-[4vmin] portrait:mt-[2.5vmin] flex flex-row portrait:flex-col items-center gap-[3vmin] portrait:gap-[1.5vmin]">
         {/* 앱의 "🤖 AI 프롬프트 쓰기" 두 칸 모양 그대로 */}
         <div className="w-[min(48vw,84vh)] portrait:w-[86vw] rounded-[2vmin] border-[0.4vmin] border-amber-300/70 bg-amber-400/10 p-[2.2vmin] flex flex-col gap-[1.8vmin]">
-          {box('① ✏️ 누구?', '(생김새 · 효과)', who, !whoDone, 'amber')}
+          <div>
+            <p className="text-[3vmin] font-black text-emerald-300">
+              ✅ 체크 <span className="text-[2.4vmin]">(타입 · 색깔 · 느낌)</span>
+            </p>
+            <div className="mt-[0.8vmin] flex flex-wrap gap-[1.2vmin]">
+              {SHOW_PROMPT_CHECKS.map((c, i) => (
+                <span
+                  key={c}
+                  className={`rounded-full px-[1.8vmin] py-[0.7vmin] text-[2.8vmin] font-black border-[0.35vmin] transition-all duration-300 ${
+                    checked > i ? 'bg-emerald-400 text-slate-900 border-white scale-105' : 'bg-slate-900 text-slate-400 border-slate-600'
+                  }`}
+                >
+                  {checked > i ? '✓ ' : ''}
+                  {c}
+                </span>
+              ))}
+            </div>
+          </div>
+          {box('① ✏️ 누구?', '(생김새 · 효과)', who, checked >= SHOW_PROMPT_CHECKS.length && !whoDone, 'amber')}
           {box('② 📍 어디서 무엇을?', '(장면 · 배경)', where, whoDone && !img, 'sky')}
         </div>
         <p className={`text-[7vmin] leading-none portrait:rotate-90 transition-opacity ${img ? 'opacity-100' : 'opacity-30'}`}>➡️</p>
-        <div className="relative w-[min(30vw,40vh)] portrait:w-[60vw] aspect-[4/3]">
+        <div className="relative w-[min(30vw,40vh)] portrait:w-[44vw] aspect-[4/3]">
           <div className={`absolute inset-0 rounded-[2vmin] border-[0.5vmin] border-dashed border-slate-600 flex items-center justify-center transition-opacity ${img ? 'opacity-0' : 'opacity-100'}`}>
             <span className="text-[9vmin] text-slate-600 font-black">?</span>
           </div>
@@ -316,7 +340,7 @@ function useTyping(text: string, from: number, to: number) {
 }
 
 /**
- * 🆚 "어떻게 말하느냐에 따라 AI 그림이 달라져요" (9초, 보호자용 존댓말)
+ * 🆚 "어떻게 쓰느냐에 따라 AI 그림이 달라져요" (9초, 보호자용 존댓말 · 12/26 "말하느냐" → "쓰느냐": 말이 아니라 글로 씀)
  * 왼쪽(추상적) 글 0.5~1.3초 → 그림 1.8초 / 오른쪽(자세히) 글 2.6~5.4초 → 그림 5.9초 → 7초 맺음 문구.
  */
 function CompareScene({ embedded }: { embedded?: boolean }) {
@@ -379,7 +403,7 @@ function CompareScene({ embedded }: { embedded?: boolean }) {
     <div className={`${wrapCls(embedded)} items-center justify-center overflow-hidden px-[3vw]`} style={{ wordBreak: 'keep-all' }}>
       {step >= 2 && <div className="bonus-rays" />}
       <p className={`relative z-10 text-center ${embedded ? 'text-[4.2vmin]' : 'text-[5.2vmin] portrait:text-[4.6vmin]'} font-black text-white leading-snug drop-shadow animate-pop`}>
-        어떻게 말하느냐에 따라 <span className="text-amber-300">AI 그림이 달라져요!</span>
+        어떻게 쓰느냐에 따라 <span className="text-amber-300">AI 그림이 달라져요!</span>
       </p>
       <div className={`relative z-10 ${embedded ? 'mt-[1.6vmin] gap-[2.4vmin] portrait:gap-[1.6vmin]' : 'mt-[3vmin] gap-[4vmin] portrait:gap-[2.4vmin]'} flex flex-row portrait:flex-col items-start portrait:items-center justify-center`}>
         {col('vague', vagueText, vagueText.length < Array.from(vague.text).length, step >= 1, vague)}

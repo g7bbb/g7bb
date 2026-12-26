@@ -45,6 +45,8 @@ export const SHOW_PROMPT_MS = 8000; // 11/22 10초 → 8초 (쇼가 순위보다
 export const SHOW_PROMPT_WHO = '황금 사슴벌레! 빨간 눈, 등에는 번개 대포, 무지개 날개 ⚡🌈';
 export const SHOW_PROMPT_WHERE = '불타는 운석이 떨어지는 전쟁터를 달려오고 있어 ☄️';
 export const SHOW_PROMPT_IMAGE = '/show/ai-2.jpg';
+/** 🔁 12/26 프롬프트 장면 맨 위 '✅ 체크' 줄 — 앱에서 누르는 버튼(타입·색깔·느낌)을 체크하는 모습. 예시 그림(황금 사슴벌레)에 맞춤 */
+export const SHOW_PROMPT_CHECKS = ['⚔️ 공격형', '🟡 금색', '😎 멋있게'];
 /**
  * 🆚 9초 — 추상적인 프롬프트 vs 자세한 프롬프트 (11/21 Jin 이 그림 2장을 줌. 왼쪽은 일부러 밋밋한 그림).
  * 프롬프트 장면 다음, "AI 창작 교실" 앞. 그림 비율이 달라도 높이가 같게 그린다(ratio).
@@ -65,10 +67,11 @@ export const SHOW_COMPARE = {
 export const SHOW_EDU_MS = 8000;
 export const SHOW_EDU_STEPS = [
   { icon: '🖍️', title: '상상을 그림으로', desc: '종이에 나만의 곤충을 직접 그려요' },
-  { icon: '✍️', title: '생각을 말로 정확하게', desc: '누구(생김새·효과)와 어디서 무엇을(장면)을 글로 설명해요 (AI 프롬프트)' },
+  // 🔁 12/26 Jin "말로 프롬프트를 쓰는 걸로 돼 있대 — 체크하고 적어서 프롬프트 완성": 앱은 고르기(체크) + 글쓰기 칸이라 그대로 적음
+  { icon: '✅', title: '체크하고 적어서 프롬프트 완성', desc: '타입·색깔·느낌은 체크하고, 생김새·효과·장면은 글로 적어서 AI 프롬프트를 완성해요' },
   { icon: '🔁', title: '결과를 보고 다시 요청', desc: '마음에 안 들면 설명을 고쳐서 다시 만들어요' },
 ];
-export const SHOW_EDU_TAGLINE = 'AI에게 원하는 걸 정확히 말하는 힘, 놀이로 연습해요';
+export const SHOW_EDU_TAGLINE = 'AI에게 원하는 걸 정확히 전하는 힘, 놀이로 연습해요';
 /** 🤖 배틀 바로 뒤 6초 — 보호자용 메시지 (11/22 Jin 문구). 노는 장면 → "이게 AI 교육" 으로 넘어가는 다리 */
 export const SHOW_MUSTAI_MS = 6000;
 export const SHOW_MUSTAI_LINES = ['AI, 이제 아이들에게', '꼭 필요한 능력입니다.', '재미있게 놀면서 친해지면', '더 능숙하고 효율적으로 활용할 수 있습니다.'];
