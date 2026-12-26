@@ -346,6 +346,8 @@ function ResultsInner() {
           <p className="mt-2 rounded-xl border border-amber-300/60 bg-amber-300/10 px-3 py-2 text-center text-[0.95rem] font-black leading-snug text-amber-200" style={{ wordBreak: 'keep-all' }}>
             👑 왕중왕전 토너먼트 📅 {CHAMPION_DATE} · 매일 {CHAMPION_TIME}
           </p>
+          {/* 🏠 12/25 Jin 이 첫 화면 집에서 게임 버튼을 숨겨서 여기도 같이 숨김 (SHOW_HOME_GAME) */}
+          {SHOW_HOME_GAME && (
           <Link
             href="/home-game"
             className="mt-2.5 flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 border-2 border-emerald-200 py-2.5 text-slate-900 active:scale-95 transition"
@@ -353,6 +355,7 @@ function ResultsInner() {
             <span className="text-lg font-black">🏠 집에서 게임 접속하기</span>
             <span className="text-xs font-bold">만원에 10게임 · 참여 방법 보기</span>
           </Link>
+          )}
         </section>
       )}
 
