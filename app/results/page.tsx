@@ -6,7 +6,7 @@
 // - 내 순위: 📷 QR 또는 번호 + 비밀번호 4자리 → 20위 밖이어도 내 등수. 링크에 ?t=A-014&k=1234 가 있으면 바로.
 // - 순위 기준·데이터·문구는 lib/event-results.ts. 그림은 안 받는다(글자만). 음악·자동 로그아웃 없음.
 
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -14,7 +14,7 @@ import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { displayTicket, normalizeTicket, skipsPin } from '@/lib/ticket';
 import { verifyTicketPin } from '@/lib/ticket-pin-client';
 import { loadKidNames } from '@/lib/kid-names';
-import { CHAMPION_DATE, CHAMPION_TIME, EVENT_PRIZES, ONLINE_INTRO, PRIZE_LINKS, RESULT_EVENTS, RESULT_NOTICES, RankedEntry, loadEventRanking } from '@/lib/event-results';
+import { CHAMPION_DATE, CHAMPION_TIME, EVENT_PRIZES, ONLINE_FEE, ONLINE_INTRO, PRIZE_LINKS, RESULT_EVENTS, RESULT_NOTICES, RankedEntry, loadEventRanking } from '@/lib/event-results';
 import { BrandMark } from '@/app/brand-logo';
 import QrScanner from '@/app/start/qr-scanner';
 import ChampionPrizeButton from '@/app/champion-prizes/button';
@@ -336,10 +336,23 @@ function ResultsInner() {
           <p className="text-center text-lg font-black text-sky-200">🌐 온라인 배틀이 뭐예요?</p>
           <ul className="mt-2 flex flex-col gap-1.5">
             {ONLINE_INTRO.map((line, i) => (
-              <li key={i} className={`rounded-xl bg-slate-900/70 px-3 py-2 text-[0.95rem] leading-snug ${i === ONLINE_INTRO.length - 1 ? 'font-black text-yellow-200' : 'text-slate-100'}`}>
-                {i === ONLINE_INTRO.length - 1 ? '🏆 ' : '✅ '}
-                {line}
-              </li>
+              <Fragment key={i}>
+                <li className={`rounded-xl bg-slate-900/70 px-3 py-2 text-[0.95rem] leading-snug ${i === ONLINE_INTRO.length - 1 ? 'font-black text-yellow-200' : 'text-slate-100'}`}>
+                  {i === ONLINE_INTRO.length - 1 ? '🏆 ' : '✅ '}
+                  {line}
+                </li>
+                {/* 💰 참가비 (12/26 Jin): 5천 원 크게 + 옆에 작은 빨간 경고 */}
+                {i === 1 && (
+                  <li className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border-2 border-yellow-300/70 bg-slate-900/70 px-3 py-2" style={{ wordBreak: 'keep-all' }}>
+                    <span className="text-[0.95rem] font-bold text-slate-100">
+                      💰 참가비 <span className="text-[1.9rem] font-black leading-none text-yellow-300">{ONLINE_FEE.main}</span>
+                    </span>
+                    <span className="rounded-md border border-red-400/80 bg-red-500/15 px-2 py-0.5 text-[0.75rem] font-bold leading-snug text-red-400">
+                      ⚠️ {ONLINE_FEE.warn}
+                    </span>
+                  </li>
+                )}
+              </Fragment>
             ))}
           </ul>
           {/* 👑 왕중왕전 날짜·시간 (12/25, lib/event-results.ts CHAMPION_* 한 곳) */}

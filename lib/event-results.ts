@@ -31,9 +31,16 @@ export const ONLINE_SKIP: { from: string; to: string }[] = [{ from: CURRENT_EVEN
 /** 온라인 배틀 화면 설명 (12/15 Jin 말을 다듬음 · 마지막 줄은 Jin 문구 그대로) */
 export const ONLINE_INTRO: string[] = [
   '행사장에 못 왔던 친구도 집에서 참여할 수 있어요!',
-  '카카오톡 채널 · 인스타그램 친구 누구나 참가비 1만원으로 함께해요.',
+  '카카오톡 채널 · 인스타그램 친구 누구나 함께해요.',
   '다른 지역 대회에서 순위권에 들었어도 여기서 한 번 더 1등할 수 있어!',
 ];
+
+/** 🌐 온라인 배틀 참가비 (12/26 Jin "오천 원 크게, 옆에 작게 빨간 경고식으로 카톡 채널 추가 안 한 가족은 만 원")
+ *  ONLINE_INTRO 2번째 줄 바로 아래에 크게 나온다. */
+export const ONLINE_FEE = {
+  main: '5천 원',
+  warn: '카톡 채널 추가 안 한 가족은 1만 원',
+};
 
 export const RESULT_EVENTS: ResultEvent[] = (
   [
