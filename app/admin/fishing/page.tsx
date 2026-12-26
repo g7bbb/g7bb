@@ -76,6 +76,30 @@ function loadCounts(): Counts {
     return emptyCounts();
   }
 }
+// 12/25 Jin "안에 들어간 곤충도 카운팅 — 지금 몇 마리가 들어가 있는지": 낚시터 안에 지금 있는 곤충 (종류별).
+// 곤충은 밤새 그대로 있으니 날짜가 바뀌어도 0 으로 안 돌림. 가져간 곤충을 +1 하면 안에서 1 빠짐(➖ 로 되돌리면 다시 들어감).
+const INSIDE_LS = 'g7bb-fishing-inside';
+type Inside = Record<CatchKey, number>;
+function emptyInside(): Inside {
+  return { wang: 0, neolp: 0, jang: 0 };
+}
+function loadInside(): Inside {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(INSIDE_LS) || 'null');
+    const c = emptyInside();
+    for (const k of CATCH) c[k.key] = Math.max(0, Number(v?.[k.key]) || 0);
+    return c;
+  } catch {
+    return emptyInside();
+  }
+}
+function saveInside(c: Inside) {
+  try {
+    window.localStorage.setItem(INSIDE_LS, JSON.stringify(c));
+  } catch {
+    // 못 적어도 화면은 그대로
+  }
+}
 function saveCounts(c: Counts) {
   try {
     window.localStorage.setItem(COUNT_LS, JSON.stringify(c));
@@ -146,11 +170,27 @@ function FishingTimer() {
   const [now, setNow] = useState(Date.now());
   const [min, setMin] = useState(DEFAULT_MIN);
   const [counts, setCounts] = useState<Counts>(emptyCounts);
+  const [inside, setInside] = useState<Inside>(emptyInside);
 
   useEffect(() => {
     setList(load());
     setCounts(loadCounts());
+    setInside(loadInside());
   }, []);
+  function bumpInside(k: CatchKey, d: number) {
+    setInside((prev) => {
+      const next = { ...prev, [k]: Math.max(0, prev[k] + d) };
+      saveInside(next);
+      return next;
+    });
+  }
+  function setInsideTo(k: CatchKey, label: string) {
+    const v = window.prompt(`지금 안에 ${label} 몇 마리 있어? (숫자만)`, String(inside[k]));
+    if (v === null) return;
+    const n = Math.floor(Number(v.replace(/[^0-9]/g, '')));
+    if (!Number.isFinite(n) || n < 0) return;
+    bumpInside(k, n - inside[k]);
+  }
   // 자정이 지나면 오늘 숫자 0 부터
   useEffect(() => {
     if (counts.day !== today()) changeCounts(() => emptyCounts());
@@ -165,7 +205,10 @@ function FishingTimer() {
     });
   }
   function bumpCatch(k: CatchKey, d: number) {
+    // 가져가면 안에서 빠지고, 잘못 눌러 ➖ 하면 다시 안으로 (안 숫자는 0 밑으로 안 감)
+    if (d < 0 && counts.catch[k] <= 0) return;
     changeCounts((c) => ({ ...c, catch: { ...c.catch, [k]: Math.max(0, c.catch[k] + d) } }));
+    bumpInside(k, -d);
   }
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 250);
@@ -322,6 +365,48 @@ function FishingTimer() {
         </div>
       </div>
 
+      {/* 🪣 지금 낚시터 안에 있는 곤충 — 넣을 때 ➕, 숫자를 누르면 직접 고치기. 가져간 곤충을 누르면 저절로 빠짐 */}
+      <div className="w-full max-w-xl md:max-w-[1800px] mx-auto grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
+        {CATCH.map((k) => (
+          <div key={k.key} className="rounded-2xl bg-cyan-900/40 border-2 border-cyan-400/60 px-3 py-2 md:py-3 flex flex-col items-center justify-center text-center">
+            <span className="text-sm md:text-lg font-bold text-cyan-200">
+              🪣 안에 있는 {k.label}
+            </span>
+            <button
+              onClick={() => setInsideTo(k.key, k.full)}
+              aria-label={`안에 있는 ${k.full} 숫자 고치기`}
+              className="text-4xl md:text-6xl font-black tabular-nums leading-tight"
+            >
+              {inside[k.key]}
+              <span className="text-lg md:text-2xl ml-1">마리</span>
+            </button>
+            <div className="mt-1 flex gap-1.5">
+              <button
+                onClick={() => bumpInside(k.key, 1)}
+                className="rounded-lg bg-cyan-500 text-slate-900 px-3 py-1 md:px-4 md:py-1.5 text-sm md:text-base font-black active:scale-95"
+              >
+                ➕ 넣기
+              </button>
+              <button
+                onClick={() => bumpInside(k.key, -1)}
+                aria-label={`안에 있는 ${k.full} 1 빼기`}
+                className="rounded-lg bg-slate-900/80 border border-slate-600 px-3 py-1 md:py-1.5 text-sm md:text-base font-black"
+              >
+                ➖
+              </button>
+            </div>
+          </div>
+        ))}
+        <div className="col-span-2 md:col-span-1 rounded-2xl bg-cyan-700/40 border-2 border-cyan-300/80 px-3 py-2 md:py-3 flex flex-col items-center justify-center text-center">
+          <span className="text-sm md:text-lg font-bold text-cyan-100">🪣 지금 안에 있는 곤충</span>
+          <span className="text-4xl md:text-6xl font-black tabular-nums leading-tight">
+            {CATCH.reduce((n, k) => n + inside[k.key], 0)}
+            <span className="text-lg md:text-2xl ml-1">마리</span>
+          </span>
+          <span className="text-xs md:text-sm font-bold text-cyan-200/80">숫자를 누르면 직접 고칠 수 있어</span>
+        </div>
+      </div>
+
       {list.length === 0 && <p className="text-center text-slate-400 py-8">➕ 추가를 눌러 낚시하는 친구를 넣어줘</p>}
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -379,7 +464,7 @@ function FishingTimer() {
         </button>
       )}
       <p className="text-center text-xs text-slate-500">
-        시간·숫자는 이 기기에만 저장돼 (새로고침해도 이어서). 숫자는 날짜가 바뀌면 0 부터. 끝나면 띵 소리·진동 — 처음 한 번 화면을 눌러야 소리가 나.
+        시간·숫자는 이 기기에만 저장돼 (새로고침해도 이어서). 숫자는 날짜가 바뀌면 0 부터(🪣 안에 있는 곤충은 그대로). 끝나면 띵 소리·진동 — 처음 한 번 화면을 눌러야 소리가 나.
       </p>
       <button
         onClick={() => window.confirm('오늘 숫자(낚시 마친 친구·가져간 곤충)를 전부 0 으로 할까?') && changeCounts(() => emptyCounts())}

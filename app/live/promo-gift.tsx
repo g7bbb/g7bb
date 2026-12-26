@@ -32,7 +32,7 @@ export default function PromoGift({ items }: { items: PromoItem[] }) {
           </div>
         ))}
       </div>
-      <p className="relative mt-[2vh] px-[3vw] text-center font-black leading-snug text-amber-100 text-[min(4.4vw,4.2vh)] drop-shadow-[0_0_10px_rgba(0,0,0,0.9)]">촬영부스에서 내 곤충이랑 찍어봐! 👉</p>
+      <p className="relative mt-[2vh] px-[3vw] text-center font-black leading-snug text-amber-100 text-[min(4.4vw,4.2vh)] drop-shadow-[0_0_10px_rgba(0,0,0,0.9)]">내 곤충이랑 사진 찍고 액자로 받아가! 👉</p>
     </div>
   );
 }

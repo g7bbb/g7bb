@@ -10,6 +10,7 @@ import { tierForVisit } from '@/lib/card';
 import { CURRENT_EVENT } from '@/lib/event-config';
 import { venueInfo } from '@/lib/venue';
 import { useVenueOfTicket } from '@/lib/use-venue';
+import { isDinoSpecies } from '@/lib/species';
 import type { InsectCardData } from './insect-card';
 import { TitleBadges } from './title-badge';
 
@@ -45,6 +46,8 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
   const tier = tierForVisit(data.visit, data.level);
   // 🛝 로라바운스 번호 아이 카드는 왼쪽 위가 '로라바운스 천호점' (12/24, lib/venue.ts)
   const venueKey = useVenueOfTicket(data.ticketCode);
+  const wide = isDinoSpecies(data.species);
+  const src = data.imageSrc ?? `data:${data.mime};base64,${data.image}`;
   const move = baseMoveFor(data.species);
   const move2 = secondMoveFor(data.species, data.level);
   const locked = move2 ? null : secondMoveFor(data.species, SECOND_MOVE_LEVEL);
@@ -101,12 +104,29 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
     >
       {/* ── 그림 (정사각형 통째로) ── */}
       <div style={{ position: 'absolute', left: 0, top: 0, width: SELPHY_W, height: IMG_H, overflow: 'hidden' }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={data.imageSrc ?? `data:${data.mime};base64,${data.image}`}
-          alt={data.nickname}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: `scale(${IMG_ZOOM})` }}
-        />
+        {wide ? (
+          <>
+            {/* 12/25 Jin 일산 "출력하면 가운데로 안 오고 잘려" — 공룡은 몸이 가로로 길어 AI 그림 양끝까지 꽉 찬다.
+                곤충처럼 양옆을 잘라 키우면 머리·꼬리가 잘리니, 공룡은 그림 폭 그대로(정사각형) 위에 놓고
+                아래 남는 띠는 같은 그림을 흐리게 깔아 채운다. 곤충은 그대로 (12/6 크게). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt=""
+              aria-hidden
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.8)', transform: 'scale(1.15)' }}
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={data.nickname} style={{ position: 'relative', width: SELPHY_W, height: SELPHY_W, objectFit: 'contain', display: 'block' }} />
+          </>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={data.nickname}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: `scale(${IMG_ZOOM})` }}
+          />
+        )}
         <div
           style={{
             position: 'absolute',

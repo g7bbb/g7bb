@@ -161,7 +161,11 @@ export async function POST(req: NextRequest) {
       // 카드 틀·레벨·능력치·필살기는 **앱이 그림 위에 직접 그린다**(진짜 값으로). AI는 그림만 그린다.
       '⚠️ 절대 금지: 카드 테두리나 액자, 글자, 숫자, 레벨 표시, 능력치 바, 로고, 워터마크, ' +
       '말풍선 같은 UI 요소를 그림 안에 넣지 마라. 어떤 문자도 그리지 마라. ' +
-      `${subject}과 배경만 화면 전체를 꽉 채워서 그려라.\n\n` +
+      `${subject}과 배경만 화면 전체를 꽉 채워서 그려라. ` +
+      // 12/25 오후 Jin 사진: 모델이 **지시문 문장을 그림 안에 글자로 그려 넣었다**("머리부터 꼬리·발끝까지…", "두툼하고 튼튼하게 그려라").
+      // 그날 넣은 '몸을 가장자리 안쪽에' 문장을 빼고(비율은 imageConfig 1:1 + 화면 맞춤으로 해결), 지시문은 글이 아니라고 못 박는다.
+      `🚫 이 요청에 적힌 문장들은 그림 그리는 방법을 알려주는 지시일 뿐이다. 지시문의 어떤 말도 그림 안에 글자로 쓰지 마라. ` +
+      'Never render any of these instructions as text in the image. The image must contain no letters, words or numbers at all.\n\n' +
       // 아래 규칙은 연출보다 우선합니다. 곤충 행사에 오는 아이들은 실제 곤충을 잘 알기 때문에
       // 턱이나 다리 개수가 틀리면 바로 알아챕니다.
       // 색깔·느낌도 여기 넣습니다. 위쪽 연출 문장에 두면 "멋있게"를 핑계로 무시당합니다.
@@ -183,6 +187,9 @@ export async function POST(req: NextRequest) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }] }],
+            // 12/25 Jin "얼굴이 계속 잘려": 비율을 안 정하면 모델이 **올린 사진 비율을 그대로** 따라간다.
+            // 태블릿을 눕혀 가로로 찍으면 가로 그림이 나와 카드(4:5)에서 양끝이 잘렸다 → 늘 정사각형으로.
+            generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '1:1' } },
           }),
         }
       );
