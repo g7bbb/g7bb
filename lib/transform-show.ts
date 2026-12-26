@@ -74,7 +74,7 @@ export const SHOW_EDU_STEPS = [
 export const SHOW_EDU_TAGLINE = 'AI에게 원하는 걸 정확히 전하는 힘, 놀이로 연습해요';
 /** 🤖 배틀 바로 뒤 6초 — 보호자용 메시지 (11/22 Jin 문구). 노는 장면 → "이게 AI 교육" 으로 넘어가는 다리 */
 export const SHOW_MUSTAI_MS = 6000;
-export const SHOW_MUSTAI_LINES = ['AI, 이제 아이들에게', '꼭 필요한 능력입니다.', '재미있게 놀면서 친해지면', '더 능숙하고 효율적으로 활용할 수 있습니다.'];
+export const SHOW_MUSTAI_LINES = ['AI 활용, 이제 아이들에게', '꼭 필요한 능력입니다.', '재미있게 놀면서 친해지면', '더 능숙하고 효율적으로 활용할 수 있습니다.'];
 /** 🚀 맨 끝 6초 — 출시 예고 (11/22 Jin: 내년 상반기. 첫 화면 COMING_SOON 도 "27년 상반기") */
 export const SHOW_RELEASE_MS = 4000; // 11/22 6초 → 4초
 export const SHOW_RELEASE_TITLE = '곤충진화 AI 앱';

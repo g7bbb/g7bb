@@ -114,7 +114,7 @@ export default function TransformShow({
     return (
       <div key={`b-${n}`} className="fixed inset-0 z-[90] bg-slate-950 flex flex-col items-center justify-center overflow-hidden" style={{ wordBreak: 'keep-all' }}>
         <div className="attract-rays" />
-        <p className="relative z-10 mb-[4vmin] text-[6vmin] font-black text-amber-300 drop-shadow">⚔️ 바뀐 이미지로 배틀!!</p>
+        <p className="relative z-10 mb-[4vmin] text-[6vmin] font-black text-amber-300 drop-shadow">⚔️ 변신한 곤충으로 배틀!!</p>
         <div className="relative z-10 w-full">
           <BattleScene a={card(pairs[0], 0)} b={card(pairs[1], 1)} speed={SHOW_SPEED} />
         </div>
@@ -421,7 +421,7 @@ function CompareScene({ embedded }: { embedded?: boolean }) {
 }
 
 /**
- * 🤖 "AI, 이제 아이들에게 꼭 필요한 능력입니다." (6초, 11/22 Jin 문구, 보호자용)
+ * 🤖 "AI 활용, 이제 아이들에게 꼭 필요한 능력입니다." (6초, 11/22 Jin 문구, 보호자용)
  * 배틀(노는 장면) 바로 뒤 → 뒤에 오는 프롬프트·비교·3단계가 이 말의 근거가 된다.
  */
 function MustAiScene({ embedded }: { embedded?: boolean }) {
