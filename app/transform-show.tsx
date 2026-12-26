@@ -138,13 +138,20 @@ export default function TransformShow({
 
   return (
     <div className={`${wrapCls(embedded)} items-center justify-center overflow-hidden`} style={{ wordBreak: 'keep-all' }}>
-      {step === 'ai' && <div className="bonus-rays" />}
+      {/* 큰 화면(TV)은 햇살을 늘 깔고 밝기만 바꾼다 — 짝이 바뀔 때 햇살이 뚝 꺼지면 화면 전체가 깜빡여 보여서 (12/26) */}
+      {embedded ? (
+        <div className={`absolute inset-0 transition-opacity duration-700 ${step === 'ai' ? 'opacity-100' : 'opacity-30'}`}>
+          <div className="bonus-rays" />
+        </div>
+      ) : (
+        step === 'ai' && <div className="bonus-rays" />
+      )}
       <p className={`relative z-10 ${embedded ? 'mb-[2vmin] text-[4.6vmin]' : 'mb-[3vmin] text-[5.5vmin]'} font-black text-amber-300 drop-shadow text-center px-4`}>🖍️ 내가 그린 그림이 멋지게 변합니다!</p>
 
       <div className="relative z-10 flex flex-row portrait:flex-col items-center justify-center gap-[3vmin]" style={{ ['--r' as any]: ratio }}>
         {/* 왼쪽: 스케치 (흰 종이) */}
         <div className="flex flex-col items-center gap-[1.2vmin]">
-          <div key={`s-${n}`} className={`${boxCls} rounded-[2vmin] bg-white p-[1.2vmin] shadow-2xl rotate-[-1.5deg] animate-pop`} style={box}>
+          <div key={`s-${n}`} className={`${boxCls} rounded-[2vmin] bg-white p-[1.2vmin] shadow-2xl rotate-[-1.5deg] ${embedded ? 'show-swap' : 'animate-pop'}`} style={box}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pair.sketch} alt="아이가 그린 그림" className="w-full h-full object-contain show-sketch-wobble" />
           </div>
@@ -162,12 +169,16 @@ export default function TransformShow({
             </div>
             <div
               key={`a-${n}`}
-              className={`absolute inset-0 rounded-[2vmin] overflow-hidden transition-all duration-700 ${step === 'ai' ? 'opacity-100 scale-100 aura-gold' : 'opacity-0 scale-75'}`}
+              // 🔁 12/26 Jin "변환 그림이 반짝거려": 번쩍(흰 빛)이 0.8초짜리인데 0.53초에 뚝 끊기고, 그 순간 그림이 0 부터 다시 떠서
+              // 밝음 → 어둠 → 그림 으로 깜빡였다. → 번쩍이 시작될 때부터 그림이 그 밑에서 떠오르고(번쩍이 끝나면 이미 그림),
+              // 큰 화면(embedded = TV 영상)에서는 숨쉬는 금빛 대신 가만히 있는 금빛 테두리.
+              className={`absolute inset-0 rounded-[2vmin] overflow-hidden transition-all duration-500 ${step !== 'sketch' ? `opacity-100 scale-100 ${embedded ? 'show-ai-glow' : step === 'ai' ? 'aura-gold' : ''}` : 'opacity-0 scale-75'}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={pair.ai} alt="AI 가 만든 곤충" className="w-full h-full object-cover" />
             </div>
-            {step === 'flash' && <div className="absolute -inset-[20vmin] show-flash rounded-full" />}
+            {/* 번쩍은 'ai' 로 넘어가도 끝까지(0.8초) 사라지게 — 중간에 뚝 끊기면 깜빡임 */}
+            {step !== 'sketch' && <div key={`f-${n}`} className="absolute -inset-[20vmin] show-flash rounded-full" />}
             {step === 'flash' &&
               ['6%,10%', '84%,6%', '90%,72%', '8%,82%', '48%,-8%', '46%,98%'].map((xy, k) => {
                 const [x, y] = xy.split(',');

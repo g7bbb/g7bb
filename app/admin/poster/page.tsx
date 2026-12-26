@@ -19,7 +19,7 @@ import SelphyCard from '@/app/card/selphy-card';
 import PhotoPostcard from './photo-postcard';
 import { SITE_URL } from '@/lib/site';
 import { fetchTicketPins } from '@/lib/ticket-pin-client';
-import { eventFor, EVENTS } from '@/lib/event-config';
+import { eventFor, EVENTS, EVENT_END } from '@/lib/event-config';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { ClassRange, loadRoomSettings, ROOM_LABEL, roomForTicket, RoomKey } from '@/lib/tournament';
 
@@ -85,7 +85,7 @@ function PosterDesk() {
   useEffect(() => {
     try {
       const f = localStorage.getItem('g7bb-poster-folder');
-      if (f === 'all' || f === 'event' || f === 'lora' || f === '' || f === '1' || f === '2') setFolder(f as Folder);
+      if (f === 'all' || f === 'event' || f === 'none' || f === 'lora' || f === '' || f === '1' || f === '2') setFolder(f as Folder);
     } catch {}
     void loadVenueRanges()
       .catch(() => null)
@@ -305,7 +305,7 @@ function PosterDesk() {
           navigator.vibrate?.([200, 100, 200]);
         } catch {}
         // 📁 지금 보는 폴더의 아이만 자동으로 연다 (부스 촬영 중에 도서관 아이가 열리지 않게)
-        if (!inFolder(folderRef.current, folderOf(owner?.ticket_code, rangesRef.current))) return;
+        if (!inFolder(folderRef.current, folderOf(owner?.ticket_code, rangesRef.current, newest.created_at))) return;
         if (!pickedRef.current) void open(newest, owner);
         else setNextUp({ ...newest, owner });
       } catch {
@@ -699,13 +699,15 @@ function PosterDesk() {
         {(() => {
           const counts = new Map<FolderKey, number>();
           rows.forEach((r) => {
-            const k = folderOf(owners.get(r.player_id)?.ticket_code, ranges);
+            const k = folderOf(owners.get(r.player_id)?.ticket_code, ranges, r.created_at);
             counts.set(k, (counts.get(k) ?? 0) + 1);
           });
           const rooms = (['1', '2', ''] as RoomKey[]).filter((r) => ranges[r] || counts.get(r));
           const tabs: { key: Folder; label: string }[] = [
             { key: 'all', label: `📂 전체 ${rows.length}` },
             { key: 'event', label: `🎪 행사용 ${counts.get('event') ?? 0}` },
+            // ❔ 12/26 Jin "11/27 아동센터처럼 분류 안 된 곳 → 분류 없음 버튼"
+            { key: 'none', label: `❔ 분류 없음 ${counts.get('none') ?? 0}` },
             ...(cachedVenueRanges().lora || counts.get('lora') ? [{ key: 'lora' as Folder, label: `${LORA.emoji} ${LORA.short} ${counts.get('lora') ?? 0}` }] : []),
             ...rooms.map((r) => ({ key: r as Folder, label: `${r ? ROOM_LABEL[r] : '🏫 체험(기본)'} ${counts.get(r) ?? 0}` })),
           ];
@@ -726,7 +728,7 @@ function PosterDesk() {
           );
         })()}
         {(() => {
-          const shown = query.trim() ? rows : rows.filter((r) => inFolder(folder, folderOf(owners.get(r.player_id)?.ticket_code, ranges)));
+          const shown = query.trim() ? rows : rows.filter((r) => inFolder(folder, folderOf(owners.get(r.player_id)?.ticket_code, ranges, r.created_at)));
           return (
             <>
         <p className="text-xs text-slate-400">{shown.length ? `곤충 ${shown.length}마리` : searching ? '' : '찾은 곤충이 없어요.'}</p>
@@ -787,16 +789,31 @@ function periodWindow(per: number | 'all'): { from?: string; to?: string } {
   return { from: i === 0 ? undefined : EVENTS[i].from, to: EVENTS[i + 1]?.from };
 }
 
-/** 📁 목록 폴더 — 'event' = 행사용(도서관 번호 밖), RoomKey = 그 도서관 반 번호 안 */
-type FolderKey = 'event' | 'lora' | RoomKey;
+/**
+ * 📁 목록 폴더 — RoomKey = 그 도서관 반 번호 안 · 'lora' = 로라바운스 번호 ·
+ * 'event' = 번호 범위 밖이고 **행사 기간(부스) 안에** 만든 곤충 · 'none' = 번호 범위 밖이고 행사 기간 밖
+ * (12/26 Jin: 11/27 아동센터처럼 어디서 했는지 적어두지 않은 체험 → ❔ 분류 없음).
+ */
+type FolderKey = 'event' | 'none' | 'lora' | RoomKey;
 type Folder = 'all' | FolderKey;
-function folderOf(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>): FolderKey {
+function folderOf(ticket: string | null | undefined, ranges: Record<RoomKey, ClassRange | null>, createdAt?: string | null): FolderKey {
   // 🛝 로라바운스 번호 먼저 (12/24, lib/venue.ts)
   if (venueOfTicket(ticket)) return 'lora';
-  return roomForTicket(ticket, ranges) ?? 'event';
+  const room = roomForTicket(ticket, ranges);
+  if (room !== null && room !== undefined) return room;
+  return inEventWindow(createdAt) ? 'event' : 'none';
 }
-const FOLDER_NAME: Record<Folder, string> = { all: '전체', event: '행사용', lora: '로라바운스', '': '체험(기본)', '1': '박달도서관', '2': '양천도서관' };
-const FOLDER_SLUG: Record<Folder, string> = { all: 'all', event: 'event', lora: 'lorabounce', '': 'class', '1': 'bakdal', '2': 'yangcheon' };
+/** 행사(부스) 기간 안인가 — 각 행사 from ~ to (이번 행사는 to 대신 EVENT_END). 시각을 모르면 행사용으로 둔다. */
+function inEventWindow(createdAt?: string | null): boolean {
+  const t = createdAt ? Date.parse(createdAt) : NaN;
+  if (!Number.isFinite(t)) return true;
+  return EVENTS.some((ev) => {
+    const to = ev.to ?? EVENT_END;
+    return t >= Date.parse(ev.from) && t < Date.parse(to);
+  });
+}
+const FOLDER_NAME: Record<Folder, string> = { all: '전체', event: '행사용', none: '분류 없음', lora: '로라바운스', '': '체험(기본)', '1': '박달도서관', '2': '양천도서관' };
+const FOLDER_SLUG: Record<Folder, string> = { all: 'all', event: 'event', none: 'unsorted', lora: 'lorabounce', '': 'class', '1': 'bakdal', '2': 'yangcheon' };
 function inFolder(folder: Folder, key: FolderKey): boolean {
   return folder === 'all' || folder === key;
 }
