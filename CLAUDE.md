@@ -91,7 +91,7 @@
   적용한 곳: /live · /ranking · /final · /my-rank · /tips · /results(`loadEventRanking`) · 직원 /admin/ranking · 배틀 상대 순위(`app/battle`) · 대기 영상 TOP3. 안 한 곳: /lora-promo 순위·지난 행사 TOP10(`lib/past-ranking.ts`).
   묶음 목록은 1분 기억, 못 받으면 제한 없이 예전처럼. ✅ tsc · next build · `capRankGroups` 시험(6장 묶음 → 센 4장만 · 다른 아이 그대로 · 번호 묶음 · 빈 값 그대로). ⚠️ 진짜 DB 로는 못 돌려봄(PostgREST `stats->>rankGroup` 필터).
 
-- 🏷️ **12/27 곤충 이름으로 묶기** (Jin "태블릿 안 건드리고 우리 쪽에서 묶자" · 직원 카톡 캡처 이름): `RANK_LIMIT_NAMES` (`lib/rank-limit.ts`) = 골드헤라클래스 · 골드기가노 · 레인보우 스테고 · 메가스피노 · 디노레인저 · 메가파워똥를가져가(·똥을) →
+- 🏷️ **12/27 곤충 이름으로 묶기** (Jin "태블릿 안 건드리고 우리 쪽에서 묶자" · 직원 카톡 캡처 이름): `RANK_LIMIT_NAMES` (`lib/rank-limit.ts`) = 골드헤라클래스 · 골드기가노 · 레인보우 스테고 · 메가스피노 · 디노레인저 · 메가파워똥를가져가(·똥을) · 매거썬더모사(·메가) →
   이번 행사 기간(SEASON_FROM~EVENT_END)에 그 이름(띄어쓰기만 무시)으로 만든 카드의 **종이 번호 전부를 한 아이로** 보고 센 순 최대 4장만 순위에. 목록 비우면 끔.
   ⚠️ 곤충 이름 = 아이 닉네임이라 같은 이름을 다른 아이가 지었으면 같이 묶임 → 직원 전체 순위에 **🔒 묶음** 표시로 확인. DB 는 안 고침. ✅ tsc · next build. ⚠️ 진짜 DB 로는 못 돌려봄.
 
