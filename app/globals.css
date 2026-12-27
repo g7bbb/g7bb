@@ -1175,6 +1175,11 @@ html, body { overflow-x: clip; }
 [data-pace='slow'] .animate-damage-float { animation-duration: 1.8s; }
 [data-pace='slow'] .animate-special-name { animation-duration: 3s; }
 [data-pace='slow'] .animate-judge-pop { animation-duration: 2s; }
+/* 🐌 무제한 이용권(12/27 Jin "20% 느리게"): <html data-pace="up"> = 지금 길이 × 1.2 */
+[data-pace='up'] .animate-impact-pop { animation-duration: 0.96s; }
+[data-pace='up'] .animate-damage-float { animation-duration: 1.73s; }
+[data-pace='up'] .animate-special-name { animation-duration: 2.88s; }
+[data-pace='up'] .animate-judge-pop { animation-duration: 1.92s; }
 
 /* ⬇️ 아래로 내려봐 화살표 (12/25 Jin) — 반짝 + 살짝 통통 */
 .scroll-hint {

@@ -6,10 +6,25 @@
 export const PACE_FAST = 1.6;
 export const PACE_SLOW = 2;
 
-export function setSlowPace(on: boolean) {
+// 🐌 12/27 Jin "무제한 이용권은 게임 속도를 지금보다 20% 느리게 — 다회를 최대한 못 하게": <html data-pace="up"> = 지금 속도 × 1.2
+export const PACE_UP_RATE = 1.2;
+
+export type PaceMode = 'slow' | 'up' | null;
+
+export function setPace(mode: PaceMode) {
   if (typeof document === 'undefined') return;
-  if (on) document.documentElement.dataset.pace = 'slow';
+  if (mode) document.documentElement.dataset.pace = mode;
   else delete document.documentElement.dataset.pace;
+}
+
+export function setSlowPace(on: boolean) {
+  setPace(on ? 'slow' : null);
+}
+
+function paceMode(): PaceMode {
+  if (typeof document === 'undefined') return null;
+  const p = document.documentElement.dataset.pace;
+  return p === 'slow' || p === 'up' ? p : null;
 }
 
 export function isSlowPace(): boolean {
@@ -18,10 +33,18 @@ export function isSlowPace(): boolean {
 
 /** 연출 멈춤 배수 (BATTLE_PACE) */
 export function battlePace(): number {
-  return isSlowPace() ? PACE_SLOW : PACE_FAST;
+  const m = paceMode();
+  return m === 'slow' ? PACE_SLOW : m === 'up' ? PACE_FAST * PACE_UP_RATE : PACE_FAST;
 }
 
 /** 결과 뒤 고정 대기(업적 정리·퀴즈·보스 등장) — 줄이기 전엔 ×1/0.85 */
 export function waitMs(fastMs: number): number {
-  return isSlowPace() ? Math.round(fastMs / 0.85) : fastMs;
+  const m = paceMode();
+  return m === 'slow' ? Math.round(fastMs / 0.85) : m === 'up' ? Math.round(fastMs * PACE_UP_RATE) : fastMs;
+}
+
+/** 수액·알 연타 준비(읽는) 시간 — 누르는 4초는 그대로 */
+export function sapReadyMs(fastMs: number): number {
+  const m = paceMode();
+  return m === 'slow' ? 1400 : m === 'up' ? Math.round(fastMs * PACE_UP_RATE) : fastMs;
 }

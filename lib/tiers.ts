@@ -57,6 +57,8 @@ export interface Tier {
    * `app/battle/page.tsx` 가 이 표시를 보고 BATTLE_PACE 2 · 고정 대기 원래대로 · 효과 글씨 CSS 원래 길이(`lib/pace.ts`).
    */
   slow?: boolean;
+  /** 🐌 배틀 연출을 지금보다 20% 느리게 (12/27 Jin "무제한 이용권은 게임이 좀 길어져야 다회를 최대한 못 하게", `lib/pace.ts` 'up') */
+  paceUp?: boolean;
 }
 
 // 🔁 2026-10-02 밤 Jin (카톡 채널 안내 글과 맞춤): 3만원 2 → **3게임**, 5만원 2일간 5 → **첫날 하루 6게임**.
@@ -118,6 +120,7 @@ export const TIERS = {
     levelUpOnce: true,
     continuous: true,
     bonusAlways: true,
+    paceUp: true,
     card: 'gold',
     perks: ['게임 무제한', '매회 보너스게임', '기다림 없이 연달아', '첫 카드부터 금장식 카드', '내 곤충 카드 제작'],
   },
@@ -132,6 +135,7 @@ export const TIERS = {
     levelUpOnce: true,
     continuous: true,
     bonusAlways: true,
+    paceUp: true,
     card: 'diamond',
     perks: [
       '게임 무제한',
