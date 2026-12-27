@@ -13,6 +13,7 @@
  */
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeTicket } from '@/lib/ticket';
+import { EVENT_END, SEASON_FROM } from '@/lib/event-config';
 
 /** 제한 전체 스위치 — false 면 표시가 있어도 순위를 예전처럼 센다 */
 export const RANK_LIMIT_ON = true;
@@ -23,6 +24,16 @@ export const RANK_LIMIT_ON = true;
  * 예: [{ group: 'dev-1227-ab12', tickets: ['A-123', 'A-124'] }]
  */
 export const RANK_LIMIT_TICKETS: { group?: string; tickets: string[] }[] = [];
+
+/**
+ * 곤충 이름으로 묶기 (12/27 Jin — 메가스피노 아이, 직원 카톡 캡처의 이름들. 비우면 끔).
+ * 이번 행사 기간(SEASON_FROM ~ EVENT_END)에 만든 카드 중 이름이 이 목록과 같은 것(띄어쓰기만 무시)을 찾아
+ * 그 카드들의 **종이 번호 전부를 한 아이로** 보고, 그 번호들 카드 중 센 순 최대 4장만 순위에 올린다.
+ * ⚠️ 같은 이름을 다른 아이가 지었으면 그 아이도 같이 묶인다 → 직원 전체 순위(/admin/ranking)에 🔒 표시로 확인.
+ */
+export const RANK_LIMIT_NAMES: { group?: string; names: string[] }[] = [
+  { group: 'names-1227', names: ['골드헤라클래스', '골드기가노', '레인보우 스테고', '메가스피노', '디노레인저'] },
+];
 
 const KEY = 'g7bb-rank-limit';
 
@@ -119,11 +130,34 @@ async function loadGroups() {
         if (hit) players.set(p.id, hit.group);
       });
     }
+    // 곤충 이름으로 묶기 → 그 카드 주인(종이 번호)들을 한 묶음으로
+    const squash = (v: string) => v.replace(/\s+/g, '');
+    const nameGroups = RANK_LIMIT_NAMES.flatMap((n, i) => n.names.filter((x) => squash(x)).map((x) => ({ name: x.trim(), key: squash(x), group: n.group || `names-${i}` })));
+    if (nameGroups.length) {
+      // 띄어쓰기가 다를 수 있어서 붙인 이름·띄운 이름 둘 다로 찾는다
+      const variants = Array.from(new Set(nameGroups.flatMap((n) => [n.name, n.key])));
+      const { data } = await supabase
+        .from('insects')
+        .select('player_id, nickname')
+        .in('nickname', variants)
+        .gte('created_at', SEASON_FROM)
+        .lte('created_at', EVENT_END);
+      (data || []).forEach((r: any) => {
+        const hit = nameGroups.find((n) => n.key === squash(String(r.nickname || '')));
+        if (hit && r.player_id && !players.has(r.player_id)) players.set(r.player_id, hit.group);
+      });
+    }
   } catch {
     // 못 받으면 제한 없이
   }
   cache = { at: Date.now(), insects, players };
   return cache;
+}
+
+/** 직원 화면용: 묶인 아이 id → 묶음 이름 (🔒 표시) */
+export async function rankLimitedPlayers(): Promise<Map<string, string>> {
+  if (!RANK_LIMIT_ON) return new Map();
+  return (await loadGroups()).players;
 }
 
 /** 순위 화면용: 받은 배틀 기록에서 묶음당 최대 4장만 남긴다 */
