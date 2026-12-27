@@ -49,7 +49,7 @@ async function loadSeasonBattles(from: string = SEASON_FROM): Promise<{ player_i
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
   }
-  return applyRankLimit(out); // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts)
+  return applyRankLimit(out); // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts)
 }
 
 async function lookUp(ticket: string): Promise<Result | 'none'> {

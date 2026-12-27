@@ -433,7 +433,7 @@ export default function UploadPage() {
           ...(boosted ? { alloc: quizBoost } : {}),
           // ⚔️🛡️🧠🍀 타입 (12/25) — 배틀 상성은 이걸 본다
           ...(USE_STAT_TYPES && statType ? { type: statType } : {}),
-          // 🔒 직원이 이 기기 순위 제한을 켰으면 표시 (12/27, lib/rank-limit.ts) — 순위에서 묶음당 1장만 센다
+          // 🔒 직원이 이 기기 순위 제한을 켰으면 표시 (12/27, lib/rank-limit.ts) — 순위에서 묶음당 최대 4장만 센다
           ...(deviceRankGroup() ? { rankGroup: deviceRankGroup() } : {}),
         },
         // 🆙 시작 퀴즈를 맞췄으면 그만큼 레벨을 올린 채로 태어난다 (12/4 Jin "퀴즈를 맞추면 레벨 +1")

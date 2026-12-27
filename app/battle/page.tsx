@@ -464,7 +464,7 @@ export default function BattlePage() {
 
     const best = new Map<string, number>();
     const bestByPlayer = new Map<string, number>();
-    // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts) — 랭킹 화면과 같은 순위가 되게
+    // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts) — 랭킹 화면과 같은 순위가 되게
     (await applyRankLimit((scores || []) as any[])).forEach((row: any) => {
       const current = best.get(row.insect_id) ?? 0;
       if (row.score > current) best.set(row.insect_id, row.score);

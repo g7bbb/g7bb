@@ -4,9 +4,9 @@
  * - 직원이 그 태블릿에서 직원 메뉴 "🔒 이 기기 순위 제한" 을 켠다 → 그 기기 localStorage 에 묶음 이름(group)을 적는다.
  * - 켜진 기기에서 **그 뒤에** 만든 곤충은 `insects.stats.rankGroup = group` 표시를 달고 저장된다 (app/upload/page.tsx).
  * - 순위를 매기는 화면은 배틀 기록을 받은 뒤 `applyRankLimit()` 을 거친다 →
- *   같은 묶음 곤충들 중 **점수가 제일 높은 1장만** 남기고 나머지 곤충의 기록은 순위에서 뺀다.
+ *   같은 묶음 곤충들 중 **점수가 높은 순으로 최대 4장(RANK_LIMIT_MAX)만** 남기고 나머지 곤충의 기록은 순위에서 뺀다.
  *   능력치·배틀·카드는 그대로라 아이 화면에서는 티가 안 난다. 다른 아이 기록은 안 건드린다.
- * - 끄기: 그 기기에서 다시 누르면 새 곤충에 표시를 안 단다. 이미 표시된 곤충은 계속 1장만 센다.
+ * - 끄기: 그 기기에서 다시 누르면 새 곤충에 표시를 안 단다. 이미 표시된 곤충은 계속 최대 4장만 센다.
  *   제한을 통째로 없애려면 아래 RANK_LIMIT_ON = false 한 줄.
  * - 서버에 기기 정보가 없어서(부스 표시도 localStorage 뿐) 켜기 전에 만든 카드는 표시가 없다 →
  *   그 아이 번호를 알면 RANK_LIMIT_TICKETS 에 넣으면 그 번호들의 기존 카드도 같은 묶음으로 센다 (기본은 비어 있음 = 끔).
@@ -19,7 +19,7 @@ export const RANK_LIMIT_ON = true;
 
 /**
  * 켜기 전에 만든 카드까지 묶을 종이 번호 (기본 비어 있음 = 끔).
- * group 에 기기 화면에 보이는 묶음 이름을 넣으면 그 기기에서 만든 카드와 합쳐서 1장만, 비우면 번호끼리만 1장.
+ * group 에 기기 화면에 보이는 묶음 이름을 넣으면 그 기기에서 만든 카드와 합쳐서 최대 4장, 비우면 번호끼리만 최대 4장.
  * 예: [{ group: 'dev-1227-ab12', tickets: ['A-123', 'A-124'] }]
  */
 export const RANK_LIMIT_TICKETS: { group?: string; tickets: string[] }[] = [];
@@ -57,24 +57,38 @@ export function setDeviceRankLimit(on: boolean): string | null {
 
 type Row = { player_id: string; insect_id: string; score: number };
 
+/** 한 묶음에서 순위에 오를 수 있는 카드 수 (12/27 Jin "최대 4개 정도 — 나중에 한 애들이 순위를 바꿀 수 있으니까") */
+export const RANK_LIMIT_MAX = 4;
+
 /**
- * 같은 묶음 곤충 중 점수가 제일 높은 곤충 1장의 기록만 남긴다 (순수 함수 — 시험하기 쉽게).
+ * 같은 묶음 곤충 중 점수가 높은 순으로 max 장의 기록만 남긴다 (순수 함수 — 시험하기 쉽게).
  * insectGroup: 곤충 id → 묶음 · playerGroup: 아이 id → 묶음 (번호로 묶은 기존 카드)
  */
-export function capRankGroups<T extends Row>(rows: T[], insectGroup: Map<string, string>, playerGroup: Map<string, string> = new Map()): T[] {
+export function capRankGroups<T extends Row>(
+  rows: T[],
+  insectGroup: Map<string, string>,
+  playerGroup: Map<string, string> = new Map(),
+  max: number = RANK_LIMIT_MAX,
+): T[] {
   if (!insectGroup.size && !playerGroup.size) return rows;
   const groupOf = (r: Row) => insectGroup.get(r.insect_id) ?? playerGroup.get(r.player_id);
-  const keep = new Map<string, { insect_id: string; score: number }>();
+  // 묶음마다 곤충별 최고 점수
+  const best = new Map<string, Map<string, number>>();
   for (const r of rows) {
     const g = groupOf(r);
     if (!g) continue;
-    const cur = keep.get(g);
-    if (!cur || r.score > cur.score) keep.set(g, { insect_id: r.insect_id, score: r.score });
+    const m = best.get(g) ?? new Map<string, number>();
+    if (r.score > (m.get(r.insect_id) ?? -Infinity)) m.set(r.insect_id, r.score);
+    best.set(g, m);
   }
-  return rows.filter((r) => {
-    const g = groupOf(r);
-    return !g || keep.get(g)?.insect_id === r.insect_id;
+  const keep = new Set<string>();
+  best.forEach((m) => {
+    Array.from(m.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, Math.max(1, max))
+      .forEach(([id]) => keep.add(id));
   });
+  return rows.filter((r) => !groupOf(r) || keep.has(r.insect_id));
 }
 
 let cache: { at: number; insects: Map<string, string>; players: Map<string, string> } | null = null;
@@ -112,7 +126,7 @@ async function loadGroups() {
   return cache;
 }
 
-/** 순위 화면용: 받은 배틀 기록에서 묶음당 1장만 남긴다 */
+/** 순위 화면용: 받은 배틀 기록에서 묶음당 최대 4장만 남긴다 */
 export async function applyRankLimit<T extends Row>(rows: T[]): Promise<T[]> {
   if (!RANK_LIMIT_ON || !rows.length) return rows;
   const g = await loadGroups();

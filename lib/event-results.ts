@@ -153,7 +153,7 @@ export async function loadEventRanking(ev: EventInfo): Promise<RankedEntry[]> {
   }
   const testIds = await loadTestPlayerIds().catch(() => new Set<string>());
   const best = new Map<string, { score: number; insect_id: string }>();
-  // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts)
+  // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts)
   (await applyRankLimit(rows)).forEach((b) => {
     if (testIds.has(b.player_id)) return;
     if (ev === ONLINE_EVENT && b.created_at) {

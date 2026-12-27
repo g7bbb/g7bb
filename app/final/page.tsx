@@ -66,7 +66,7 @@ async function loadFinalBattles(ev: EventInfo) {
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
   }
-  return applyRankLimit(out); // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts)
+  return applyRankLimit(out); // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts)
 }
 
 function FinalInner() {
