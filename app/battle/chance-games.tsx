@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { TimingTier } from '@/lib/special-moves';
 import { playTap } from '@/lib/sfx';
-import { isSlowPace } from '@/lib/pace';
+import { sapReadyMs } from '@/lib/pace';
 import {
   RHYTHM_FALL_MS,
   RHYTHM_GOOD_MS,
@@ -191,7 +191,7 @@ export function SapGame({ attack, onDone, look = SAP_LOOK }: { attack: boolean; 
 
   useEffect(() => {
     // 🐢 집에서 게임은 줄이기 전처럼 읽을 시간 1.4초 (lib/pace.ts) — 누르는 4초는 그대로
-    const sapReady = isSlowPace() ? 1400 : SAP_READY_MS;
+    const sapReady = sapReadyMs(SAP_READY_MS); // 🐌 무제한 ×1.2 (12/27)
     const t1 = window.setTimeout(() => {
       void afterPaint().then(() => {
         goRef.current = true;

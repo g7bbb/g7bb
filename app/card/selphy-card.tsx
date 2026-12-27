@@ -30,6 +30,12 @@ const SAFE = 36; // 가장자리 안전 여백 (3.6mm)
 // 그림은 정사각형이라 칸을 채우면서 양옆이 조금 잘리고, IMG_ZOOM 만큼 한 번 더 당겨 곤충이 더 크게 보인다.
 const IMG_H = 582;
 const IMG_ZOOM = 1.07;
+// 🦖 12/27 Jin 일산 "메가스피노 얼굴을 왼쪽 위 '일산 킨텍스'가 가려 — 5~8% 줄여서 얼굴 보이게, 다른 것도 다".
+// 공룡 그림을 7% 줄이고 위를 띄워(행사장 이름 띠 아래로) 놓는다. 남는 자리는 흐린 같은 그림.
+const DINO_SCALE = 0.93;
+const DINO_TOP = 54;
+const FEATHER_X = 'linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)';
+const FEATHER_Y = 'linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent)';
 const BOTTOM_SAFE = 26; // 아래 여백 (2.6mm — 셀피가 1~2mm 먹어도 글자는 안 잘림)
 const NAME_MAX = 53; // 곤충 이름 최대 크기 (전 46 → +15%), 한 줄에 안 들어가면 들어갈 때까지 줄임
 
@@ -117,7 +123,24 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.8)', transform: 'scale(1.15)' }}
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={data.nickname} style={{ position: 'relative', width: SELPHY_W, height: SELPHY_W, objectFit: 'contain', display: 'block' }} />
+            <img
+              src={src}
+              alt={data.nickname}
+              style={{
+                position: 'absolute',
+                top: DINO_TOP,
+                left: (SELPHY_W - SELPHY_W * DINO_SCALE) / 2,
+                width: SELPHY_W * DINO_SCALE,
+                height: SELPHY_W * DINO_SCALE,
+                objectFit: 'contain',
+                display: 'block',
+                // 줄인 그림 테두리가 선처럼 보이지 않게 가장자리 5% 를 흐린 바탕에 스며들게
+                WebkitMaskImage: `${FEATHER_X}, ${FEATHER_Y}`,
+                WebkitMaskComposite: 'source-in',
+                maskImage: `${FEATHER_X}, ${FEATHER_Y}`,
+                maskComposite: 'intersect',
+              }}
+            />
           </>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
