@@ -15,6 +15,7 @@ import { IMPACT_ART, MOVE_ART, TIMING_ART } from '@/lib/fx-art';
 import { BrandLogo, BrandMark } from '@/app/brand-logo';
 import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 // 📺 대기 화면 홍보 영상 (2026-10-03 밤 Jin: "대기하는 태블릿·노트북에서 영상이 계속 나오다가 누르면 멈추고 게임 시작.
 //    콰쾅 하는 거, 필살기 쓰는 거, 지금까지 만든 카드들이 확대됐다가 슉슉 지나가게")
@@ -100,7 +101,7 @@ async function loadTop3(): Promise<TopCard[]> {
       loadTestPlayerIds(),
     ]);
     const best = new Map<string, { insect_id: string; score: number }>();
-    (data || []).forEach((r: any) => {
+    (await applyRankLimit((data || []) as any[])).forEach((r: any) => {
       if (!sameWorld(r.player_id, testIds, world)) return;
       const cur = best.get(r.player_id);
       if (!cur || r.score > cur.score) best.set(r.player_id, { insect_id: r.insect_id, score: r.score });

@@ -13,6 +13,7 @@ import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { displayTicket } from '@/lib/ticket';
 import { speciesLabel } from '@/lib/species';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 interface Row {
   rank: number;
@@ -38,7 +39,7 @@ async function loadBattles(ev: EventInfo) {
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
   }
-  return out;
+  return applyRankLimit(out); // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts)
 }
 
 async function loadInChunks<T>(table: string, cols: string, ids: string[]): Promise<T[]> {

@@ -10,6 +10,7 @@ import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, saveVenueRanges
 import { LORA, loadVenueRanges, type TicketRange } from '@/lib/venue';
 import VenuePicker from './venue-picker';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
+import { RANK_LIMIT_ON, deviceRankGroup, setDeviceRankLimit } from '@/lib/rank-limit';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
 // 직원 화면 주소를 한곳에 모았다. 각 직원 화면 왼쪽 위 "← 직원 메뉴" 로 여기로 돌아온다.
@@ -163,6 +164,7 @@ export default function AdminHome() {
         <VenuePanel />
         <ModeSwitch />
         <BoothDeviceSwitch />
+        <RankLimitSwitch />
         {MENU.map((m) => (
           <Link key={m.href} href={m.href} className="admin-item bg-slate-800 hover:bg-slate-700 rounded-2xl px-5 py-4 flex items-center gap-4">
             <span className="admin-emoji text-3xl">{m.emoji}</span>
@@ -491,6 +493,34 @@ function VenuePanel() {
         <Link href="/admin/ranking?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📋 로라바운스 전체 순위</Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * 🔒 이 기기 순위 제한 (12/27 Jin, 일산) — 한 아이가 이 기기로 카드를 여러 장 만들어 순위를 줄 세우려 할 때.
+ * 켜면 이 기기에서 그 뒤에 만든 곤충은 순위에서 묶음당 제일 높은 1장만 센다. 다른 아이 기록·이미 만든 카드는 그대로 (lib/rank-limit.ts).
+ */
+function RankLimitSwitch() {
+  const [group, setGroup] = useState<string | null | undefined>(undefined);
+  useEffect(() => setGroup(deviceRankGroup()), []);
+  if (group === undefined) return null;
+  const on = !!group;
+  return (
+    <button
+      onClick={() => {
+        if (!on && !window.confirm('이 기기에서 지금부터 만드는 카드는 순위에서 제일 높은 1장만 세요. 켤까요?')) return;
+        setGroup(setDeviceRankLimit(!on));
+      }}
+      className={`admin-item rounded-2xl px-5 py-4 text-left border-2 ${on ? 'bg-rose-500/15 border-rose-400' : 'bg-slate-800 border-slate-600'}`}
+    >
+      <span className="admin-title block text-lg font-black">{on ? '🔒 이 기기 순위 제한 켜짐 ✅' : '🔒 이 기기 순위 제한'}</span>
+      <span className="admin-desc block text-sm text-slate-300">
+        {on
+          ? `이 기기에서 만드는 카드는 순위에서 제일 높은 1장만 세요. 누르면 꺼져요 (이미 만든 건 계속 1장만). 묶음 이름 ${group}`
+          : '한 아이가 이 기기로 카드를 여러 장 만들 때 누르기 → 지금부터 만드는 카드는 순위에서 1장만 세요. 다른 아이 기록은 그대로.'}
+        {!RANK_LIMIT_ON && <span className="block text-amber-300">⚠️ 지금은 전체 스위치가 꺼져 있어 순위에 반영 안 돼요.</span>}
+      </span>
+    </button>
   );
 }
 

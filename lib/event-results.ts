@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, CURRENT_EVENT, EVENT_END, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 /** 대회 버튼 (왼쪽부터 오래된 대회) */
 /**
@@ -152,7 +153,8 @@ export async function loadEventRanking(ev: EventInfo): Promise<RankedEntry[]> {
   }
   const testIds = await loadTestPlayerIds().catch(() => new Set<string>());
   const best = new Map<string, { score: number; insect_id: string }>();
-  rows.forEach((b) => {
+  // 🔒 순위 제한 묶음은 1장만 (lib/rank-limit.ts)
+  (await applyRankLimit(rows)).forEach((b) => {
     if (testIds.has(b.player_id)) return;
     if (ev === ONLINE_EVENT && b.created_at) {
       const t = new Date(b.created_at).getTime();

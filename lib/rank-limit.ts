@@ -1,0 +1,120 @@
+/**
+ * 🔒 이 기기 순위 제한 (12/27 Jin, 일산 킨텍스 — 한 아이가 한 태블릿으로 카드를 20장 넘게 만들어 10위까지 줄 세우려 함)
+ *
+ * - 직원이 그 태블릿에서 직원 메뉴 "🔒 이 기기 순위 제한" 을 켠다 → 그 기기 localStorage 에 묶음 이름(group)을 적는다.
+ * - 켜진 기기에서 **그 뒤에** 만든 곤충은 `insects.stats.rankGroup = group` 표시를 달고 저장된다 (app/upload/page.tsx).
+ * - 순위를 매기는 화면은 배틀 기록을 받은 뒤 `applyRankLimit()` 을 거친다 →
+ *   같은 묶음 곤충들 중 **점수가 제일 높은 1장만** 남기고 나머지 곤충의 기록은 순위에서 뺀다.
+ *   능력치·배틀·카드는 그대로라 아이 화면에서는 티가 안 난다. 다른 아이 기록은 안 건드린다.
+ * - 끄기: 그 기기에서 다시 누르면 새 곤충에 표시를 안 단다. 이미 표시된 곤충은 계속 1장만 센다.
+ *   제한을 통째로 없애려면 아래 RANK_LIMIT_ON = false 한 줄.
+ * - 서버에 기기 정보가 없어서(부스 표시도 localStorage 뿐) 켜기 전에 만든 카드는 표시가 없다 →
+ *   그 아이 번호를 알면 RANK_LIMIT_TICKETS 에 넣으면 그 번호들의 기존 카드도 같은 묶음으로 센다 (기본은 비어 있음 = 끔).
+ */
+import { supabase } from '@/lib/supabaseClient';
+import { normalizeTicket } from '@/lib/ticket';
+
+/** 제한 전체 스위치 — false 면 표시가 있어도 순위를 예전처럼 센다 */
+export const RANK_LIMIT_ON = true;
+
+/**
+ * 켜기 전에 만든 카드까지 묶을 종이 번호 (기본 비어 있음 = 끔).
+ * group 에 기기 화면에 보이는 묶음 이름을 넣으면 그 기기에서 만든 카드와 합쳐서 1장만, 비우면 번호끼리만 1장.
+ * 예: [{ group: 'dev-1227-ab12', tickets: ['A-123', 'A-124'] }]
+ */
+export const RANK_LIMIT_TICKETS: { group?: string; tickets: string[] }[] = [];
+
+const KEY = 'g7bb-rank-limit';
+
+/** 이 기기에 켜진 묶음 이름 (꺼져 있으면 null) */
+export function deviceRankGroup(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const v = window.localStorage.getItem(KEY);
+    return v && /^[a-z0-9-]{4,40}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 켜기(새 묶음 이름) / 끄기 */
+export function setDeviceRankLimit(on: boolean): string | null {
+  try {
+    if (!on) {
+      window.localStorage.removeItem(KEY);
+      return null;
+    }
+    const now = new Date(Date.now() + 9 * 3600_000); // 한국 날짜
+    const md = `${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`;
+    const rand = Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+    const group = `dev-${md}-${rand}`;
+    window.localStorage.setItem(KEY, group);
+    return group;
+  } catch {
+    return null;
+  }
+}
+
+type Row = { player_id: string; insect_id: string; score: number };
+
+/**
+ * 같은 묶음 곤충 중 점수가 제일 높은 곤충 1장의 기록만 남긴다 (순수 함수 — 시험하기 쉽게).
+ * insectGroup: 곤충 id → 묶음 · playerGroup: 아이 id → 묶음 (번호로 묶은 기존 카드)
+ */
+export function capRankGroups<T extends Row>(rows: T[], insectGroup: Map<string, string>, playerGroup: Map<string, string> = new Map()): T[] {
+  if (!insectGroup.size && !playerGroup.size) return rows;
+  const groupOf = (r: Row) => insectGroup.get(r.insect_id) ?? playerGroup.get(r.player_id);
+  const keep = new Map<string, { insect_id: string; score: number }>();
+  for (const r of rows) {
+    const g = groupOf(r);
+    if (!g) continue;
+    const cur = keep.get(g);
+    if (!cur || r.score > cur.score) keep.set(g, { insect_id: r.insect_id, score: r.score });
+  }
+  return rows.filter((r) => {
+    const g = groupOf(r);
+    return !g || keep.get(g)?.insect_id === r.insect_id;
+  });
+}
+
+let cache: { at: number; insects: Map<string, string>; players: Map<string, string> } | null = null;
+const CACHE_MS = 60_000;
+
+/** 표시 붙은 곤충·번호를 받아온다 (1분 기억). 실패하면 빈 값 → 순위는 예전처럼 그대로 뜬다. */
+async function loadGroups() {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache;
+  const insects = new Map<string, string>();
+  const players = new Map<string, string>();
+  try {
+    for (let page = 0; page < 5; page++) {
+      const { data, error } = await supabase
+        .from('insects')
+        .select('id, g:stats->>rankGroup')
+        .not('stats->>rankGroup', 'is', null)
+        .range(page * 1000, page * 1000 + 999);
+      if (error) break;
+      (data || []).forEach((r: any) => r.g && insects.set(r.id, String(r.g)));
+      if (!data || data.length < 1000) break;
+    }
+    const all = RANK_LIMIT_TICKETS.flatMap((t, i) => t.tickets.map((k) => ({ ticket: normalizeTicket(k), group: t.group || `tickets-${i}` })));
+    const valid = all.filter((t) => !!t.ticket);
+    if (valid.length) {
+      const { data } = await supabase.from('players').select('id, ticket_code').in('ticket_code', valid.map((t) => t.ticket as string));
+      (data || []).forEach((p: any) => {
+        const hit = valid.find((t) => t.ticket === p.ticket_code);
+        if (hit) players.set(p.id, hit.group);
+      });
+    }
+  } catch {
+    // 못 받으면 제한 없이
+  }
+  cache = { at: Date.now(), insects, players };
+  return cache;
+}
+
+/** 순위 화면용: 받은 배틀 기록에서 묶음당 1장만 남긴다 */
+export async function applyRankLimit<T extends Row>(rows: T[]): Promise<T[]> {
+  if (!RANK_LIMIT_ON || !rows.length) return rows;
+  const g = await loadGroups();
+  return capRankGroups(rows, g.insects, g.players);
+}
