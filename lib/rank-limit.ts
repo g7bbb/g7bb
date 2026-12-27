@@ -32,7 +32,7 @@ export const RANK_LIMIT_TICKETS: { group?: string; tickets: string[] }[] = [];
  * ⚠️ 같은 이름을 다른 아이가 지었으면 그 아이도 같이 묶인다 → 직원 전체 순위(/admin/ranking)에 🔒 표시로 확인.
  */
 export const RANK_LIMIT_NAMES: { group?: string; names: string[] }[] = [
-  { group: 'names-1227', names: ['골드헤라클래스', '골드기가노', '레인보우 스테고', '메가스피노', '디노레인저'] },
+  { group: 'names-1227', names: ['골드헤라클래스', '골드기가노', '레인보우 스테고', '메가스피노', '디노레인저', '메가파워똥를가져가', '메가파워똥을가져가'] },
 ];
 
 const KEY = 'g7bb-rank-limit';
