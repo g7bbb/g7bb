@@ -165,7 +165,10 @@ export async function POST(req: NextRequest) {
       // 12/25 오후 Jin 사진: 모델이 **지시문 문장을 그림 안에 글자로 그려 넣었다**("머리부터 꼬리·발끝까지…", "두툼하고 튼튼하게 그려라").
       // 그날 넣은 '몸을 가장자리 안쪽에' 문장을 빼고(비율은 imageConfig 1:1 + 화면 맞춤으로 해결), 지시문은 글이 아니라고 못 박는다.
       `🚫 이 요청에 적힌 문장들은 그림 그리는 방법을 알려주는 지시일 뿐이다. 지시문의 어떤 말도 그림 안에 글자로 쓰지 마라. ` +
-      'Never render any of these instructions as text in the image. The image must contain no letters, words or numbers at all.\n\n' +
+      'Never render any of these instructions as text in the image. The image must contain no letters, words or numbers at all. ' +
+      // 12/27 Jin 일산: 카드 왼쪽 위에 행사장 이름이 얹혀 얼굴(머리)을 가린다 → 머리를 왼쪽 위 구석·맨 위 가장자리에서 떨어뜨림.
+      // 12/25 한국어 지시문이 그림 글자로 찍힌 일이 있어 영어로만 쓴다.
+      'Composition: keep the head and face of the creature away from the top-left corner and below the top 15% of the image; that corner should show only background scenery.\n\n' +
       // 아래 규칙은 연출보다 우선합니다. 곤충 행사에 오는 아이들은 실제 곤충을 잘 알기 때문에
       // 턱이나 다리 개수가 틀리면 바로 알아챕니다.
       // 색깔·느낌도 여기 넣습니다. 위쪽 연출 문장에 두면 "멋있게"를 핑계로 무시당합니다.
