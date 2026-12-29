@@ -76,6 +76,7 @@
 - 👑 **왕중왕전 날짜 28~31일 → 12/30·31일 이틀** (12/25 Jin, 메인 채널 통해 "올릴 때 앱개발 채널에 바꿔주고" · 토너먼트 방식): 날짜·시간을 한 곳 `CHAMPION_DATE_FULL`·`CHAMPION_DATE`·`CHAMPION_TIME`(`lib/event-results.ts`)으로 모음 →
   `/results` 첫 화면 안내 · `/home-game` 왕중왕전 칸 · `/champion-prizes` 머리 줄이 따라감. 시간은 저녁 7시 그대로(8시로 바뀌면 `CHAMPION_TIME` 한 줄).
   참가비(카톡 채널 추가 5천 원 / 안 하면 1만 원) 문구는 앱에 없음 → 안 넣음(Jin 이 카톡 안내글 링크 주기로).
+  🔁 **12/29 왕중왕전 12/31 하루로** (Jin 통화 "모레 하루만", 메인 채널 통해): `CHAMPION_DATE` '12월 31일' · `_FULL` '2026년 12월 31일 (하루)' · /results 안내 '12월 31일 하루, 저녁 7시에…' · '이날 한 번 더 접속' · /home-game '📅 12월 31일 하루! / 왕중왕전 토너먼트가 / 저녁 7시에 있어!' · /results 온라인 배틀 줄·/champion-prizes 머리 줄 '매일' 뺌. (main 배포는 Jin 확인 대기)
 - 🌐 **12/25 온라인 배틀판 main 배포** (Jin "배틀판 먼저 올리기", 메인 채널 통해): 12/15 에 만들어 두고 카톡 링크 기다리던 브랜치 `claude/project-thread-vvmilt` 의 두 커밋(왕중왕 상품 노란 강조 + 🌐 온라인 배틀 칸)을 main 위로 cherry-pick.
   - **'왕중왕전 궁금해?' 버튼은 숨김**: `CHAMPION_INFO_URL = ''` (`lib/event-results.ts`) — 카톡 안내글 링크를 받으면 그 한 줄에만 넣으면 /results·/home-game 에 버튼이 나타남. 상품 이름 노란 굵은 글씨 강조는 같이 나감.
   - 온라인 배틀 설명 상자 아래에 "👑 왕중왕전 토너먼트 📅 {CHAMPION_DATE} · 매일 {CHAMPION_TIME}" 줄 (날짜·시간은 위 CHAMPION_* 를 따라감).

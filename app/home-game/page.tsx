@@ -246,11 +246,11 @@ function HomeGameInner() {
           레벨이 유지돼!
         </p>
         <p className="mt-2 rounded-xl bg-amber-300/15 px-2 py-2 text-xl font-black text-white">
-          📅 {CHAMPION_DATE} 이틀 동안
+          📅 {CHAMPION_DATE} 하루!
           <br />
           왕중왕전 토너먼트가
           <br />
-          매일 {CHAMPION_TIME}에 있어!
+          {CHAMPION_TIME}에 있어!
         </p>
         <p className="mt-2 text-3xl font-black text-yellow-300">우승하자!!! 🏆</p>
         <ChampionPrizeButton from="home" />
