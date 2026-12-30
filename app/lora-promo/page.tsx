@@ -9,6 +9,7 @@ import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
 import { BRAND } from '@/lib/brand';
 import { useWakeLock } from '@/lib/wake-lock';
+import { LORA_PRIZE_UNTIL } from '@/lib/venue';
 
 // 🛝 로라바운스 천호점 체험 소개 영상 (12/24 Jin "로라바운스에 틀 영상 — 곤충낚시 · (랜덤) 애벌레집 만들기 · 신기한 곤충 전시 ·
 // 곤충 만지기 · 곤충 AI 배틀 · 27일까지 10위 안에 들면 선물, 반복 재생 / 일단 실시간으로 틀고 나중에 USB 로 받아서")
@@ -54,7 +55,7 @@ const SCENES: Scene[] = [
   { key: 'ranking', ms: 13000, emoji: '🏆', title: '', bg: ['#3b1d6e', '#120826'], part: 'prize' },
 ];
 const LOOP_MS = SCENES.reduce((s, x) => s + x.ms, 0);
-const PRIZE_UNTIL = '12월 27일까지';
+const PRIZE_UNTIL = `${LORA_PRIZE_UNTIL}까지`; // 12/30 Jin "1월 24일(일)까지 순위에 있는 친구에게 선물" (전엔 12월 27일까지, lib/venue.ts)
 const VENUE = '로라바운스 천호점';
 
 const ALL_TEXT = [

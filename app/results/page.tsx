@@ -1,7 +1,7 @@
 'use client';
 
 // 🏆 G7BB 대회 순위 안내 — 참가자에게 링크로 보내는 화면 (12/13~14 Jin)
-// 첫 화면(/results): 제목 "대회 순위 안내" → 📢 안내 왕중왕전(12/31 하루, 날짜는 lib/event-results.ts CHAMPION_*, 👑 대박 상품 버튼) · 야외 채집 (12/15 Jin: 1·2 숫자 뺌) → 대회별 버튼
+// 첫 화면(/results): 제목 "대회 순위 안내" → 📢 안내 왕중왕전(2027 1/1~3, 날짜는 lib/event-results.ts CHAMPION_*, 👑 대박 상품 버튼) · 야외 채집 (12/15 Jin: 1·2 숫자 뺌) → 대회별 버튼
 // 대회 화면(/results?ev=busan): 맨 위 🎁 순위별 상품(누르면 상품표 + "본인 순위 확인 뒤 카카오톡 채널 추가 후 상품 문의") → 🔎 내 순위 → TOP 20
 // - 내 순위: 📷 QR 또는 번호 + 비밀번호 4자리 → 20위 밖이어도 내 등수. 링크에 ?t=A-014&k=1234 가 있으면 바로.
 // - 순위 기준·데이터·문구는 lib/event-results.ts. 그림은 안 받는다(글자만). 음악·자동 로그아웃 없음.
@@ -357,7 +357,7 @@ function ResultsInner() {
           </ul>
           {/* 👑 왕중왕전 날짜·시간 (12/25, lib/event-results.ts CHAMPION_* 한 곳) */}
           <p className="mt-2 rounded-xl border border-amber-300/60 bg-amber-300/10 px-3 py-2 text-center text-[0.95rem] font-black leading-snug text-amber-200" style={{ wordBreak: 'keep-all' }}>
-            👑 왕중왕전 토너먼트 📅 {CHAMPION_DATE} {CHAMPION_TIME}
+            👑 왕중왕전 토너먼트 📅 {CHAMPION_DATE} · 매일 {CHAMPION_TIME}
           </p>
           {/* 🏠 12/25 Jin 이 첫 화면 집에서 게임 버튼을 숨겨서 여기도 같이 숨김 (SHOW_HOME_GAME) */}
           {SHOW_HOME_GAME && (

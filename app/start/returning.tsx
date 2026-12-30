@@ -18,6 +18,7 @@ import { tierForPlayer } from '@/lib/tiers';
 import FrameUpPopup from '@/app/card/frame-up';
 import { useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
+import LoraPrizeBox from '@/app/lora-prize-box';
 
 // ─────────────────────────────────────────────────────────────
 // 다시 온 아이 (카드·종이의 QR 을 찍고 들어온 경우) — 2026-10-01 Jin 설계
@@ -230,6 +231,9 @@ export default function Returning({ player: initial, onNotMe }: { player: Player
 
       {main}
       {error && <p className="text-sm text-red-400 text-center">{error}</p>}
+
+      {/* 🎁 로라바운스 아이만: 순위 선물 칸 (12/30 Jin, app/lora-prize-box.tsx) */}
+      <LoraPrizeBox ticket={player.ticket_code} />
 
       {exp === false && <>
       <a href="/tips" onClick={() => rememberPlayer(player.id)} className="text-center bg-sky-400 text-slate-900 font-black py-3 rounded-xl">

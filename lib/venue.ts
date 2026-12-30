@@ -27,6 +27,15 @@ export const LORA: VenueInfo = {
   from: '2026-12-24T15:00:00Z', // 12/25 0시 (한국)
 };
 export const VENUES: VenueInfo[] = [LORA];
+/**
+ * 🎁 로라바운스 순위 선물 (12/30 Jin "1월 24일(일)까지 순위에 있는 친구에게 선물을 줍니다 · 선물은 아직 안 정했거든").
+ * TV 영상(/lora-promo) 선물 장면 날짜 + 로라바운스 카드 QR 을 찍은 화면(/start 다시 온 화면)의 선물 칸이 여기를 따른다.
+ * 선물이 정해지면 LORA_PRIZES 에 한 줄씩 넣으면 "곧 공개" 대신 목록이 나온다.
+ */
+export const LORA_PRIZE_UNTIL = '1월 24일(일)';
+export const LORA_PRIZE_LINE = `${LORA_PRIZE_UNTIL}까지 순위에 있는 친구에게 선물을 줍니다`;
+export const LORA_PRIZES: { rank: string; text: string }[] = [];
+
 export function venueInfo(key: VenueKey): VenueInfo {
   return VENUES.find((v) => v.key === key) ?? LORA;
 }

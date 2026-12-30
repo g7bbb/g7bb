@@ -44,7 +44,7 @@ export default function ChampionPrizesPage({ searchParams }: { searchParams: { f
               👑 <span className="text-amber-300">{CHAMPION_PRIZE_TITLE}</span>
             </h1>
           </div>
-          <p className="mt-1 text-sm font-bold text-slate-300">{CHAMPION_DATE} {CHAMPION_TIME} 왕중왕전 토너먼트</p>
+          <p className="mt-1 text-sm font-bold text-slate-300">{CHAMPION_DATE} · 매일 {CHAMPION_TIME} 왕중왕전 토너먼트</p>
         </div>
       </header>
 
