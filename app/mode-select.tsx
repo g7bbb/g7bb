@@ -15,15 +15,15 @@ export function ModeSelect({ onPick, hello }: { onPick: (m: PlayMode) => void; h
           key={m.key}
           type="button"
           onClick={() => onPick(m.key)}
-          className={`flex-1 max-h-64 min-h-[9.5rem] rounded-3xl px-5 py-5 flex items-center gap-4 text-left active:scale-[0.98] transition ${
+          className={`flex-1 max-h-64 min-h-[9.5rem] rounded-3xl px-4 py-5 flex items-center gap-3 text-left active:scale-[0.98] transition ${
             m.key === 'kid' ? 'bg-amber-200 text-amber-950' : 'bg-emerald-400 text-emerald-950'
           }`}
         >
-          <span className="text-[4.5rem] leading-none">{m.emoji}</span>
+          <span className="text-[3.7rem] leading-none">{m.emoji}</span>
           <span className="flex flex-col gap-1">
             <span className="card-font-title text-[2rem] leading-tight">{m.label}</span>
             <span className="text-lg font-black">{m.age}</span>
-            <span className="text-[0.95rem] font-bold leading-snug">
+            <span className="text-[0.92rem] font-bold leading-snug tracking-tight">
               {m.lines[0]}
               <br />
               {m.lines[1]}

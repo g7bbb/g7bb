@@ -103,7 +103,7 @@
 ## 🐣 수원 공룡 파충류 박람회 (2027-01-09 토 ~ 10 일) — 어린이모드 · 놀이 3가지 (2026-12-31 Jin, **브랜치에만 · 배포 금지 — Jin "배포해줘" 때**)
 - 🏷️ 행사 설정 `lib/event-config.ts`: "수원 공룡 파충류 박람회", short `수원`, 시작 1/9 0시 · 끝 `EVENT_END` 1/10 **18시(어림, Jin 확인)** · venue 없음(건물 이름 못 받음 → 셀피 카드 왼쪽 위 '수원'). 일산은 `ILSAN_EVENT` 로 `EVENTS`·`PAST_EVENT` 에.
   같이 묶은 것: 곤충 이름 묶기(`RANK_LIMIT_NAMES`)는 일산 기간에 고정 · 지난 TOP10 에도 기기 제한 적용·로라/테스트 아이 뺌 · 온라인 배틀 순위는 일산·수원 기간 기록 뺌 · /results 일산 버튼은 아직 안 넣음.
-- 🐣🦖 **모드** `lib/play-mode.ts` · `app/mode-select.tsx` (`players.survey.playMode`, 마이그레이션 없음): 종이 확인 뒤 처음 온 아이에게 물음(📚 도서관 체험용은 안 물음 = 보통). 오른쪽 위 단추로 언제든 바꿈(고른 값은 그대로).
+- 🐣🦖 **모드** `lib/play-mode.ts` · `app/mode-select.tsx` (`players.survey.playMode`, 마이그레이션 없음): 종이 확인 뒤 처음 온 아이에게 물음(📚 도서관 체험용은 안 물음 = 보통). 오른쪽 위 단추로 언제든 바꿈(고른 값은 그대로). 보통모드 설명 = "내 마음대로 자세히 만들기 / (프롬프트로 캐릭터 생성)" (Jin, '지금까지 하던 그대로' 는 처음 온 사람이 모름).
   - 🐣 어린이모드(6세 이하): 이름 저절로(🎲) → 종류(누르면 바로 다음) → 색 → 사진 (`app/upload/kid-form.tsx`). 타입·출신지는 무작위 · 나이는 기본. 퀴즈 없음 → 첫 곤충 LV+1(`KID_START_LEVELS`) · 랭킹 점수 +10%(`KID_QUIZ_RIGHT` 2, 보통 아이 평균쯤).
     배틀 미니게임은 늘 마구 누르기(알·수액), 되받아치기 없음, 마지막 퀴즈 4판째 없음. **랭킹·선물은 보통모드와 똑같이** (Jin "우리 정체성").
 - 🎮 **놀이 3가지** `app/play-links.tsx` (카드 화면): ⚔️ 배틀 · 🎓 퀴즈모드 `/quiz-play` · 🎀 꾸미기모드 `/deco`. 규칙 `playAccess`·`startPlay`·`finishPlay` (`lib/game-state.ts`, `sessions[].play·playDone`).

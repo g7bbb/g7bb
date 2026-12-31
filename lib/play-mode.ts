@@ -10,7 +10,7 @@ export type PlayMode = 'kid' | 'normal';
 
 export const PLAY_MODES: { key: PlayMode; emoji: string; label: string; age: string; lines: [string, string] }[] = [
   { key: 'kid', emoji: '🐣', label: '어린이모드', age: '6세 이하', lines: ['고르기만 하면 끝!', '글쓰기는 거의 없어'] },
-  { key: 'normal', emoji: '🦖', label: '보통모드', age: '7세 이상', lines: ['지금까지 하던 그대로', '내 마음대로 자세히 만들기'] },
+  { key: 'normal', emoji: '🦖', label: '보통모드', age: '7세 이상', lines: ['내 마음대로 자세히 만들기', '(프롬프트로 캐릭터 생성)'] },
 ];
 
 /** Jin 문구 그대로 */
