@@ -287,29 +287,29 @@ export function pickQuiz(pool: QuizQuestion[], seen: string[], rand: () => numbe
 
 /**
  * 🎓 퀴즈모드에서만 더 나오는 쉬운 문제 (12/31 — 퀴즈모드 한 번이 10문제라 기본 20개로는 금방 겹침).
- * ⚠️ 문제·설명 모두 Claude 초안 → **Jin 검수 전에는 배포하지 말 것.** 배틀 퀴즈(레벨·순위에 영향)에는 안 나온다.
+ * Claude 가 쓰고 한 번 더 점검함 (1/1 Jin "너가 한번 더 체크해주면 될 거야"). 배틀 퀴즈(레벨·순위에 영향)에는 안 나온다.
  */
 export const QUIZ_MORE: QuizQuestion[] = [
   { id: 'm-spider-legs', question: '거미의 다리는 몇 개일까?', options: ['6개', '8개', '10개'], answer: 1, explain: '거미 다리는 8개! 다리가 6개인 곤충과는 다른 친구야.' },
-  { id: 'm-stag-jaw', question: '사슴벌레의 집게처럼 생긴 부분은 무엇일까?', options: ['큰턱', '뿔', '앞다리'], answer: 0, explain: '사슴벌레의 집게는 입에 있는 큰턱이야. 장수풍뎅이는 뿔이지!' },
-  { id: 'm-rhino-food', question: '장수풍뎅이 어른벌레가 좋아하는 먹이는?', options: ['물고기', '나무 수액', '돌멩이'], answer: 1, explain: '참나무에서 나오는 달콤한 수액을 핥아 먹어.' },
-  { id: 'm-larva-home', question: '장수풍뎅이 애벌레는 어디에서 살까?', options: ['바닷속', '꽃 위', '썩은 나뭇잎이 쌓인 흙 속'], answer: 2, explain: '부엽토라고 부르는 폭신한 흙 속에서 썩은 나뭇잎을 먹고 자라.' },
+  { id: 'm-night', question: '장수풍뎅이와 사슴벌레는 주로 언제 돌아다닐까?', options: ['깜깜한 밤', '햇볕 쨍쨍한 낮', '눈 오는 날'], answer: 0, explain: '주로 밤에 나무 수액을 먹으러 나와. 그래서 채집도 밤에 가는 거야!' },
+  { id: 'm-rhino-food', question: '장수풍뎅이 어른벌레가 좋아하는 먹이는?', options: ['작은 물고기', '나무 수액', '모래'], answer: 1, explain: '참나무에서 나오는 달콤한 수액을 핥아 먹어.' },
+  { id: 'm-larva-home', question: '장수풍뎅이 애벌레는 어디에서 살까?', options: ['연못 물속', '꽃봉오리 안', '썩은 나뭇잎 흙 속'], answer: 2, explain: '부엽토라고 부르는 폭신한 흙 속에서 썩은 나뭇잎을 먹고 자라.' },
   { id: 'm-mantis-arm', question: '사마귀의 앞다리는 무엇을 닮았을까?', options: ['낫', '숟가락', '부채'], answer: 0, explain: '낫처럼 생긴 앞다리로 먹이를 꽉 잡아!' },
-  { id: 'm-butterfly-mouth', question: '나비는 꿀을 어떻게 먹을까?', options: ['이빨로 씹어서', '돌돌 말린 긴 입으로 빨아서', '앞발로 떠서'], answer: 1, explain: '평소에는 돌돌 말아 두었다가 꿀을 먹을 때 빨대처럼 쭉 펴.' },
+  { id: 'm-butterfly-mouth', question: '나비는 꿀을 어떻게 먹을까?', options: ['작은 이빨로 씹어서', '돌돌 말린 입으로 빨아서', '앞발로 떠서 핥아서'], answer: 1, explain: '평소에는 돌돌 말아 두었다가 꿀을 먹을 때 빨대처럼 쭉 펴.' },
   { id: 'm-cricket-sound', question: '귀뚜라미는 어떻게 소리를 낼까?', options: ['날개를 서로 비벼서', '입으로 노래해서', '발로 땅을 쳐서'], answer: 0, explain: '수컷 귀뚜라미가 앞날개 두 장을 비벼서 소리를 내.' },
   { id: 'm-bee-home', question: '꿀벌 집의 방은 어떤 모양일까?', options: ['동그라미', '세모', '육각형'], answer: 2, explain: '육각형 방이 빈틈없이 딱 붙어 있어서 튼튼해!' },
   { id: 'm-ant-queen', question: '개미 나라에서 알을 낳는 개미는?', options: ['일개미', '여왕개미', '병정개미'], answer: 1, explain: '여왕개미가 알을 낳고, 일개미들이 먹이를 모으고 알을 돌봐.' },
-  { id: 'm-insect-body', question: '곤충의 몸은 몇 부분으로 나뉠까?', options: ['3부분', '1부분', '10부분'], answer: 0, explain: '머리 · 가슴 · 배, 이렇게 3부분이야.' },
+  { id: 'm-snail', question: '달팽이는 곤충일까?', options: ['아니, 곤충이 아니야', '응, 곤충이야', '작은 공룡이야'], answer: 0, explain: '곤충은 다리가 6개인데 달팽이는 다리가 없어. 조개나 문어랑 더 가까운 친구야.' },
   { id: 'm-grasshopper', question: '메뚜기가 높이 뛸 때 쓰는 다리는?', options: ['앞다리', '가운뎃다리', '뒷다리'], answer: 2, explain: '길고 튼튼한 뒷다리로 폴짝! 멀리 뛰어.' },
-  { id: 'm-mosquito', question: '사람의 피를 빨아 먹는 모기는?', options: ['수컷 모기', '암컷 모기', '아기 모기'], answer: 1, explain: '암컷 모기가 알을 만들 힘을 얻으려고 피를 먹어. 평소에는 꿀이나 과일즙을 먹지.' },
+  { id: 'm-mosquito', question: '사람의 피를 빨아 먹는 모기는?', options: ['수컷 모기', '암컷 모기', '아기 모기'], answer: 1, explain: '암컷 모기가 알을 만들 힘을 얻으려고 피를 먹어. 평소에는 꽃꿀이나 과일즙을 먹지.' },
   { id: 'm-trex-food', question: '티라노사우루스는 무엇을 먹었을까?', options: ['고기', '나뭇잎', '꽃'], answer: 0, explain: '크고 날카로운 이빨로 고기를 먹는 육식공룡이야.' },
   { id: 'm-trike-food', question: '트리케라톱스는 무엇을 먹었을까?', options: ['물고기', '다른 공룡', '풀과 나뭇잎'], answer: 2, explain: '무섭게 생겼지만 풀을 먹는 초식공룡이야!' },
-  { id: 'm-ankylo-tail', question: '안킬로사우루스의 꼬리 끝에는 무엇이 있었을까?', options: ['깃털', '단단한 뼈 뭉치', '손'], answer: 1, explain: '망치 같은 뼈 뭉치를 휘둘러 몸을 지켰어.' },
-  { id: 'm-spino-back', question: '스피노사우루스의 등에는 무엇이 있었을까?', options: ['커다란 돛', '날개', '집'], answer: 0, explain: '등에 배의 돛처럼 생긴 커다란 돛이 솟아 있었어.' },
-  { id: 'm-pachy-head', question: '파키케팔로사우루스의 머리는 어떻게 생겼을까?', options: ['아주 길쭉하다', '구멍이 뚫렸다', '아주 두껍고 단단하다'], answer: 2, explain: '머리뼈가 아주 두꺼워서 박치기 공룡이라고도 불러.' },
-  { id: 'm-dino-now', question: '티라노사우루스를 지금 동물원에서 볼 수 있을까?', options: ['있어', '아주 옛날에 사라져서 없어', '밤에만 볼 수 있어'], answer: 1, explain: '약 6600만 년 전에 사라졌어. 지금은 박물관에서 화석으로 만날 수 있지!' },
-  { id: 'm-para-crest', question: '파라사우롤로푸스의 머리 뒤에 있는 긴 것은?', options: ['속이 빈 볏', '모자', '꼬리'], answer: 0, explain: '속이 빈 볏으로 나팔 같은 소리를 냈을 거라고 과학자들은 생각해.' },
-  { id: 'm-raptor-claw', question: '벨로키랍토르의 발에는 무엇이 있었을까?', options: ['바퀴', '물갈퀴', '갈고리처럼 휜 큰 발톱'], answer: 2, explain: '뒷발에 낫처럼 휜 큰 발톱이 하나씩 있었어.' },
+  { id: 'm-ankylo-tail', question: '안킬로사우루스의 꼬리 끝에는 무엇이 있었을까?', options: ['기다란 깃털', '단단한 뼈 뭉치', '커다란 집게'], answer: 1, explain: '망치 같은 뼈 뭉치를 휘둘러 몸을 지켰어.' },
+  { id: 'm-spino-back', question: '스피노사우루스의 등에는 무엇이 있었을까?', options: ['커다란 돛', '커다란 날개', '뾰족한 뿔'], answer: 0, explain: '등에 배의 돛처럼 생긴 커다란 돛이 솟아 있었어.' },
+  { id: 'm-pachy-head', question: '파키케팔로사우루스의 머리는 어떻게 생겼을까?', options: ['뿔이 세 개였어', '아주 길쭉했어', '두껍고 단단했어'], answer: 2, explain: '머리뼈가 아주 두꺼워서 박치기 공룡이라고도 불러.' },
+  { id: 'm-dino-now', question: '티라노사우루스를 지금 동물원에서 볼 수 있을까?', options: ['응, 볼 수 있어', '아니, 옛날에 사라졌어', '밤에만 볼 수 있어'], answer: 1, explain: '약 6600만 년 전에 사라졌어. 지금은 박물관에서 화석으로 만날 수 있지!' },
+  { id: 'm-para-crest', question: '파라사우롤로푸스의 머리 뒤로 길게 뻗은 것은?', options: ['속이 빈 볏', '날카로운 뿔', '기다란 귀'], answer: 0, explain: '속이 빈 볏으로 나팔 같은 소리를 냈을 거라고 과학자들은 생각해.' },
+  { id: 'm-raptor-claw', question: '벨로키랍토르의 발에는 무엇이 있었을까?', options: ['둥근 발굽', '물갈퀴', '휘어진 큰 발톱'], answer: 2, explain: '뒷발에 낫처럼 휜 큰 발톱이 하나씩 있었어.' },
 ];
 
 export function findQuiz(id: string): QuizQuestion | undefined {
