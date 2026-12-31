@@ -13,6 +13,10 @@ import { findPlayerByTicket, getCurrentPlayer, signOut } from '@/lib/session';
 import { isArenaDevice } from '@/lib/arena';
 import { normalizeTicket } from '@/lib/ticket';
 import { Player } from '@/lib/types';
+import { decoOf } from '@/lib/deco';
+import { PlayPicker } from '@/app/play-links';
+import { ModeToggle } from '@/app/mode-select';
+import { playModeOf, savePlayMode, type PlayMode } from '@/lib/play-mode';
 import InsectCard, { InsectCardData } from './insect-card';
 import { BrandMark } from '@/app/brand-logo';
 import { visitorNumber } from '@/lib/badge-state';
@@ -48,6 +52,9 @@ function CardInner() {
   const [picked, setPicked] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // 🐣🦖 모드 바꾸기 — 로그인한 아이 자기 카드일 때만
+  const [me, setMe] = useState<Player | null>(null);
+  const [mode, setMode] = useState<{ id: string; mode: PlayMode } | null>(null);
   // 🎊 N번째 손님이면 축하 (lib/badges.ts VISITOR_MARKS) — 없어도 되는 장식이라 따로 받아온다
   const [visitorNo, setVisitorNo] = useState<number | null>(null);
 
@@ -69,6 +76,9 @@ function CardInner() {
         );
         return;
       }
+
+      setMe(player);
+      setMode(fromUrl ? null : { id: player.id, mode: playModeOf(player) });
 
       // 오래된 것부터 불러와야 "몇 번째 곤충"이 순서대로 매겨집니다.
       const { data } = await supabase
@@ -100,6 +110,7 @@ function CardInner() {
         visit: effectiveVisit(i + 1, tierForPlayer(player).card),
         // 🏅 토너먼트 미니게임 칭호 (12/13)
         titles: titlesOf(row.stats),
+        deco: decoOf(row.stats),
       }));
 
       setCards(built);
@@ -121,6 +132,18 @@ function CardInner() {
   return (
     <main className="max-w-md mx-auto min-h-screen flex flex-col gap-4 px-5 py-8">
       <h1 className="text-2xl font-bold text-center"><BrandMark size={32} className="mr-2 -mt-1" />내 카드</h1>
+
+      {exp === false && mode && !loading && (
+        <div className="-mt-1 flex justify-center">
+          <ModeToggle
+            mode={mode.mode}
+            onChange={(m) => {
+              setMode({ ...mode, mode: m });
+              void savePlayMode(mode.id, m);
+            }}
+          />
+        </div>
+      )}
 
       {loading ? (
         <p className="text-center text-slate-400 py-10">불러오는 중...</p>
@@ -194,12 +217,7 @@ function CardInner() {
           )}
           {/* 여기서 할 일은 배틀 — 크게. 랭킹·뱃지는 아래 작게 */}
           {exp === false && <>
-          <Link
-            href="/battle"
-            className="block text-center bg-sky-500 text-slate-900 font-black text-xl py-4 rounded-2xl"
-          >
-            ⚔️ 배틀하러 가기!
-          </Link>
+          <PlayPicker player={me} cards={cards.length} />
           <div className="flex gap-2">
             <Link
               href="/ranking"

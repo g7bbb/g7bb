@@ -1,5 +1,5 @@
 // 🔒 끝난 행사의 게임 막기 (12/31 Jin). 화면(client)에서만 쓴다 — lib/final-ranking.ts 는 서버 화면(/champion-prizes)도 불러서 따로 뺐다.
-import { CURRENT_EVENT, EVENTS, type EventInfo } from '@/lib/event-config';
+import { EVENTS, eventFor, type EventInfo } from '@/lib/event-config';
 import { lastEventForPlayer, rankingWindow } from '@/lib/final-ranking';
 import { isBoothDevice } from '@/lib/booth-device';
 import { fetchExperienceMode } from '@/lib/experience';
@@ -31,7 +31,7 @@ export async function isGameClosed(rawTicket: string | null | undefined, now = D
   if (venueOfTicket(ticket, await loadVenueRanges())) return false;
   const player = await findPlayerByTicket(ticket);
   if (player && homeReady(player, now)) return false;
-  if (!player || isPending(player)) return ended(CURRENT_EVENT); // 안 쓴 종이 → 이번 행사 종이로 본다
+  if (!player || isPending(player)) return ended(eventFor(new Date(now).toISOString())); // 안 쓴 종이 → 지금 때의 행사로 본다 (수원 시작 전 = 일산이라 막힘)
   return ended(await lastEventForPlayer(player.id));
 }
 

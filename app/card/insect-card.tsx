@@ -11,6 +11,8 @@ import { auraClass, frameShines, tierForVisit } from '@/lib/card';
 import { isDinoSpecies } from '@/lib/species';
 import { TitleCounts } from '@/lib/duel-minigames';
 import { TitleBadges } from './title-badge';
+import DecoLayer from './deco-layer';
+import type { Deco } from '@/lib/deco';
 
 // 아이에게 보여주고 출력해 줄 곤충 카드 한 장입니다.
 //
@@ -56,6 +58,8 @@ export interface InsectCardData {
   hideLabel?: boolean;
   /** 🏅 미니게임 칭호 (insects.stats.titles) — 있으면 그림 오른쪽에 메달 */
   titles?: TitleCounts;
+  /** 🎀 꾸미기모드에서 붙인 스티커·테두리 (insects.stats.deco) */
+  deco?: Deco | null;
 }
 
 export default function InsectCard({ data }: { data: InsectCardData }) {
@@ -63,7 +67,7 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
   // 12/25 Jin "생성될 때 계속 얼굴이 잘려": 공룡은 몸이 가로로 길고, 그림이 가로로 길게 나오면(가로로 찍은 사진)
   // 4:5 칸에 꽉 채우면서 양끝(머리·꼬리)이 잘렸다 → 공룡·가로 그림은 통째로(contain) 놓고 남는 곳은 같은 그림을 흐리게.
   const [landscape, setLandscape] = useState(false);
-  const fitWhole = landscape || isDinoSpecies(data.species);
+  const fitWhole = landscape || isDinoSpecies(data.species) || !!data.deco; // 🎀 꾸민 카드는 스티커가 안 잘리게 통째로
   const tier = tierForVisit(data.visit, data.level);
   // 필살기는 **곤충 종류**로 정해집니다 (2026-09-29 Jin 재설계).
   // 전에는 가장 높은 능력치로 정했는데, 이제 사슴벌레는 큰턱공격처럼 그 곤충다운 기술이 나옵니다.
@@ -115,6 +119,13 @@ export default function InsectCard({ data }: { data: InsectCardData }) {
                 setLandscape(im.naturalWidth > im.naturalHeight * 1.05);
               }}
             />
+
+            {/* 🎀 꾸민 것 — 그림과 같은 정사각형 자리에 */}
+            {data.deco && (
+              <div className="absolute inset-x-0 top-1/2 aspect-square -translate-y-1/2">
+                <DecoLayer deco={data.deco} />
+              </div>
+            )}
 
             {/* 닉네임이 밝은 그림 위에 올라가도 읽히도록 아래쪽을 어둡게 깔아줍니다. */}
             <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/85 to-transparent" />

@@ -26,13 +26,15 @@ export default function SessionGuard() {
   const [idleLeft, setIdleLeft] = useState<number | null>(null);
   const lastActive = useRef(Date.now());
   const skip = SKIP.some((p) => pathname.startsWith(p));
+  // 🎓🎀 배틀이 끝난 뒤에도 놀 수 있는 곳 (12/31) — '게임 끝 90초' 시계를 멈춰 두고, 나가면 처음부터 다시 센다. 무입력 3분은 그대로.
+  const free = pathname.startsWith('/quiz-play') || pathname.startsWith('/deco');
 
   // 🛟 10/3 Jin "게임이 끝났는데 로그아웃이 안 돼": 배틀 화면이 게임 끝을 못 적은 경우(중간에 나감 등)를 위한 그물.
   // 배틀 화면이 아닌 곳에서, 이 아이가 **지금 할 수 있는 게 없으면**(게임 다 씀 · 30분 대기 중) 시계를 켠다.
   // 배틀 화면은 싸우는 도중에 꺼지면 안 되니 거기서는 배틀 화면이 직접 정한다.
   useEffect(() => {
     // 다시 온 화면(/start · /next-game)은 다음 게임을 고르는 곳이라 여기서는 시계를 새로 켜지 않는다 (10/4 Jin 사진)
-    if (skip || pathname.startsWith('/battle') || pathname.startsWith('/start') || pathname.startsWith('/next-game')) return;
+    if (skip || free || pathname.startsWith('/battle') || pathname.startsWith('/start') || pathname.startsWith('/next-game')) return;
     let cancelled = false;
     getCurrentPlayer()
       .then(async (p) => {
@@ -49,7 +51,7 @@ export default function SessionGuard() {
     return () => {
       cancelled = true;
     };
-  }, [skip, pathname]);
+  }, [skip, free, pathname]);
 
   useEffect(() => {
     if (skip) {
@@ -58,7 +60,8 @@ export default function SessionGuard() {
     }
     const tick = () => {
       const at = readGameOverAt();
-      if (!at) {
+      if (at && free) markGameOver();
+      if (!at || free) {
         setLeft(null);
         return;
       }
@@ -74,7 +77,7 @@ export default function SessionGuard() {
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [skip, router, pathname]);
+  }, [skip, free, router, pathname]);
 
   // 💤 자리를 떠난 아이 — 누르거나 화면을 옮기면 시계가 처음부터
   useEffect(() => {
@@ -89,7 +92,7 @@ export default function SessionGuard() {
     const idleMs = pathname.startsWith('/start') || pathname.startsWith('/upload') ? IDLE_MS_WRITING : IDLE_MS;
     events.forEach((e) => window.addEventListener(e, poke, { passive: true, capture: true }));
     const id = window.setInterval(() => {
-      if (!hasStoredPlayer() || readGameOverAt()) {
+      if (!hasStoredPlayer() || (readGameOverAt() && !free)) {
         setIdleLeft(null);
         return;
       }
@@ -114,7 +117,7 @@ export default function SessionGuard() {
       events.forEach((e) => window.removeEventListener(e, poke, { capture: true } as any));
       window.clearInterval(id);
     };
-  }, [skip, pathname, router]);
+  }, [skip, free, pathname, router]);
 
   if (left === null && idleLeft !== null) {
     return (

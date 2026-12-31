@@ -25,6 +25,7 @@ import { tierForVisit } from '@/lib/card';
 import { SITE_URL } from '@/lib/site';
 import { eventFor } from '@/lib/event-config';
 import { cutoutInsect } from '@/lib/cutout';
+import { decoOf } from '@/lib/deco';
 import { openBoothChannel, saveBoothPhoto, kstDay, type BoothMsg } from '@/lib/booth-screen';
 import { chromaKey, KeyStrength } from '@/lib/chroma-key';
 import { drawPhotoBg, photoBg, PhotoBgKey, PHOTO_BGS } from '@/lib/photo-backgrounds';
@@ -251,6 +252,11 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
   const bgCache = useRef(new Map<string, HTMLCanvasElement>());
   const fontRef = useRef('sans-serif');
   const titleFontRef = useRef('sans-serif');
+  // 🎀 아이가 꾸민 스티커 (다른 그림으로 바꿔 끼웠으면 안 붙인다)
+  const deco = decoOf(insect.stats);
+  const [decoOn, setDecoOn] = useState(true);
+  const decoRef = useRef(deco);
+  decoRef.current = decoOn && !override ? deco : null;
   const stateRef = useRef({ layers, front, flip, orient, strength, bg, rot, marks, framed });
   stateRef.current = { layers, front, flip, orient, strength, bg, rot, marks, framed };
 
@@ -420,6 +426,26 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
             roundRect(ctx, r.x, r.y, r.w, r.h, 16 * u);
             ctx.clip();
             ctx.drawImage(fullRef.current, r.x, r.y, r.w, r.h);
+            ctx.restore();
+          }
+        }
+        // 🎀 꾸미기모드 스티커 (12/31 Jin "꾸민 내용과 같이 촬영") — 그림에 붙인 자리 그대로 곤충을 따라다닌다
+        const dc = decoRef.current;
+        if (k === 'insect' && dc) {
+          const b = (cutRef.current && cutBoxRef.current) || { x: 0, y: 0, w: 1, h: 1 };
+          const fw = r.w / b.w;
+          const fh = r.h / b.h;
+          for (const it of dc.items) {
+            ctx.save();
+            ctx.translate(r.x - b.x * fw + (it.x / 100) * fw, r.y - b.y * fh + (it.y / 100) * fh);
+            ctx.rotate(((it.r ?? 0) * Math.PI) / 180);
+            ctx.font = `${(it.s / 100) * fw}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#000';
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.shadowBlur = 8 * u;
+            ctx.fillText(it.e, 0, 0);
             ctx.restore();
           }
         }
@@ -1515,6 +1541,18 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
           ↔️ 거울
         </button>
       </div>
+      {!!deco?.items.length && !override && (
+        <button
+          className={`${btn} ${decoOn ? 'bg-pink-300 text-pink-950' : btnBg}`}
+          aria-pressed={decoOn}
+          onClick={() => {
+            setDecoOn((v) => !v);
+            setTick((t) => t + 1);
+          }}
+        >
+          🎀 꾸민 스티커 {decoOn ? '보이는 중' : '숨김'}
+        </button>
+      )}
       <button className={`${btn} ${btnBg}`} onClick={() => setLayers(DEFAULTS[orient])}>
         ↩️ 자리 처음대로
       </button>

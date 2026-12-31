@@ -14,6 +14,7 @@ import { tierForPlayer } from '@/lib/tiers';
 import { BRAND, GAME_NAME } from '@/lib/brand';
 import { BrandMark } from '@/app/brand-logo';
 import AdminGate from '../admin-gate';
+import { decoOf } from '@/lib/deco';
 import InsectCard, { InsectCardData } from '@/app/card/insect-card';
 import SelphyCard from '@/app/card/selphy-card';
 import PhotoPostcard from './photo-postcard';
@@ -399,6 +400,7 @@ function PosterDesk() {
   const [savingCard, setSavingCard] = useState(false);
   // 셀피(CP1500) 카드 용지 54×86mm 에 맞춘 모양이 기본 (앱 카드 모양은 위아래가 잘린다, 10/2 실측)
   const [cardKind, setCardKind] = useState<'selphy' | 'app'>('selphy');
+  const [decoOn, setDecoOn] = useState(true); // 🎀 꾸민 모습 그대로 / 원래 모습 (12/31)
   async function saveCard() {
     const node = cardRef.current;
     if (!picked || !node) return;
@@ -636,6 +638,20 @@ function PosterDesk() {
                 ))}
               </div>
             )}
+            {mode === 'card' && picked && decoOf(picked.insect.stats) && (
+              <div className="flex gap-2 text-sm">
+                {[true, false].map((on) => (
+                  <button
+                    key={String(on)}
+                    onClick={() => setDecoOn(on)}
+                    aria-pressed={decoOn === on}
+                    className={`flex-1 py-2 rounded-xl ${decoOn === on ? 'bg-pink-300 text-pink-950 font-bold' : 'bg-slate-900'}`}
+                  >
+                    {on ? '🎀 꾸민 모습 그대로' : '원래 모습'}
+                  </button>
+                ))}
+              </div>
+            )}
             {mode === 'photo' ? (
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 📸 <b>초록 화면 앞</b>에서 아이를 찍으면 초록을 지우고 이 곤충이랑 합쳐서 <b>셀피 엽서(100×148mm)</b>로 저장해.
@@ -664,7 +680,7 @@ function PosterDesk() {
           ) : mode === 'card' && cardKind === 'selphy' ? (
             <div className="overflow-x-auto">
               <div ref={cardRef} className="mx-auto" style={{ width: 540 }}>
-                <SelphyCard data={cardData(picked, hiRes?.url, pin)} />
+                <SelphyCard data={cardData(picked, hiRes?.url, pin, decoOn)} />
               </div>
             </div>
           ) : mode === 'card' ? (
@@ -818,7 +834,7 @@ function inFolder(folder: Folder, key: FolderKey): boolean {
   return folder === 'all' || folder === key;
 }
 
-function cardData(picked: Picked, hiResUrl: string | undefined, pin: string | null): InsectCardData {
+function cardData(picked: Picked, hiResUrl: string | undefined, pin: string | null, withDeco = true): InsectCardData {
   return {
     nickname: picked.insect.nickname,
     ownerName: picked.owner?.display_name,
@@ -835,6 +851,7 @@ function cardData(picked: Picked, hiResUrl: string | undefined, pin: string | nu
     qrPin: pin,
     hideLabel: true,
     titles: titlesOf(picked.insect.stats),
+    deco: withDeco ? decoOf(picked.insect.stats) : null,
   };
 }
 

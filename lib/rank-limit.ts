@@ -13,7 +13,7 @@
  */
 import { supabase } from '@/lib/supabaseClient';
 import { normalizeTicket } from '@/lib/ticket';
-import { EVENT_END, SEASON_FROM } from '@/lib/event-config';
+import { ILSAN_EVENT } from '@/lib/event-config';
 
 /** 제한 전체 스위치 — false 면 표시가 있어도 순위를 예전처럼 센다 */
 export const RANK_LIMIT_ON = true;
@@ -27,7 +27,7 @@ export const RANK_LIMIT_TICKETS: { group?: string; tickets: string[] }[] = [];
 
 /**
  * 곤충 이름으로 묶기 (12/27 Jin — 메가스피노 아이, 직원 카톡 캡처의 이름들. 비우면 끔).
- * 이번 행사 기간(SEASON_FROM ~ EVENT_END)에 만든 카드 중 이름이 이 목록과 같은 것(띄어쓰기만 무시)을 찾아
+ * **일산 행사 기간(ILSAN_EVENT)** 에 만든 카드 중 이름이 이 목록과 같은 것(띄어쓰기만 무시)을 찾아
  * 그 카드들의 **종이 번호 전부를 한 아이로** 보고, 그 번호들 카드 중 센 순 최대 4장만 순위에 올린다.
  * ⚠️ 같은 이름을 다른 아이가 지었으면 그 아이도 같이 묶인다 → 직원 전체 순위(/admin/ranking)에 🔒 표시로 확인.
  */
@@ -140,8 +140,8 @@ async function loadGroups() {
         .from('insects')
         .select('player_id, nickname')
         .in('nickname', variants)
-        .gte('created_at', SEASON_FROM)
-        .lte('created_at', EVENT_END);
+        .gte('created_at', ILSAN_EVENT.from) // 🔒 일산 아이라 일산 기간에 고정 (12/31 — 이번 행사를 따라가면 수원으로 바꿀 때 풀림)
+        .lte('created_at', ILSAN_EVENT.to!);
       (data || []).forEach((r: any) => {
         const hit = nameGroups.find((n) => n.key === squash(String(r.nickname || '')));
         if (hit && r.player_id && !players.has(r.player_id)) players.set(r.player_id, hit.group);

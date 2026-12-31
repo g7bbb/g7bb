@@ -30,6 +30,12 @@ export interface PlaySession {
   ladder?: boolean;
   /** 랭커와 연습 게임을 했는지 */
   practice?: boolean;
+  /**
+   * 🎓🎀 이 게임을 배틀 대신 퀴즈모드·꾸미기모드에 썼는지 (12/31 Jin "1만원은 놀이 하나 선택, 시작 전에만 변경 가능").
+   * 없으면 배틀(또는 아직 안 고름). 무제한은 게임을 안 쓰고 셋 다 자유 (`startPlay`).
+   */
+  play?: 'quiz' | 'deco';
+  playDone?: boolean;
   /** 다시 와서 레벨업을 받은 게임인지 (한 게임에 한 번만) */
   leveled?: boolean;
   /** 다시 와서 "새 곤충 만들기" 를 고른 게임인지 */
@@ -66,6 +72,8 @@ export interface SavedLadder {
   extraRound?: boolean;
   /** 이번 게임에서 맞힌 퀴즈 수 (랭킹 점수 보너스, lib/quiz/record.ts quizScoreMultiplier) */
   quizRight?: number;
+  /** 🐣 어린이모드로 시작한 게임 (12/31, lib/play-mode.ts) — quizFlow 없음 */
+  kid?: boolean;
 }
 
 /** 이 게임의 랭킹 도전 판 수 (마지막 퀴즈를 맞추면 한 판 더) */
@@ -219,8 +227,9 @@ export function playStatus(player: Player, now = Date.now()): PlayStatus {
   }
   const canStartNew = left > 0 && cooldownMs === 0;
   // 랭킹 도전을 시작했어도 판이 남았으면 아직 '할 수 있음' (이어하기)
-  const ladderPending = !!last && (!last.ladder || !ladderComplete(last));
-  const practicePending = !!last && !last.practice;
+  // (퀴즈·꾸미기에 쓴 게임은 배틀·연습을 할 수 없다)
+  const ladderPending = !!last && !last.play && (!last.ladder || !ladderComplete(last));
+  const practicePending = !!last && !last.play && !last.practice;
   return {
     tier,
     state,
@@ -268,7 +277,7 @@ export async function claimSlot(playerId: string, slot: Slot, run?: SavedLadder)
   // 판이 남은 랭킹 도전이 있으면 새 게임을 열지 않는다 (이어하기)
   if (slot === 'ladder' && last?.ladder && !ladderComplete(last)) return player;
 
-  if (last && !last[slot]) {
+  if (last && !last.play && !last[slot]) {
     sessions[sessions.length - 1] = { ...last, [slot]: true, ...extra };
   } else if (status.canStartNew) {
     sessions.push({ at: new Date().toISOString(), [slot]: true, ...extra });
@@ -336,6 +345,7 @@ export function gameIsOver(player: Player, now = Date.now()): boolean {
   const last = s.state.sessions[s.state.sessions.length - 1];
   // ⏩ 2만원 이상(연달아)은 게임이 남아 있으면 3판을 다 해도 끝이 아니다 — 바로 다음 게임
   if (s.tier.continuous && s.canStartNew) return false;
+  if (last?.play) return !!last.playDone; // 🎓🎀 하던 퀴즈·꾸미기가 남았으면 아직
   return s.used > 0 && (!s.canLadder || ladderComplete(last));
 }
 
@@ -344,6 +354,71 @@ export function canContinueNow(player: Player, now = Date.now()): boolean {
   const s = playStatus(player, now);
   const last = s.state.sessions[s.state.sessions.length - 1];
   return !!s.tier.continuous && s.canStartNew && !!last && ladderComplete(last);
+}
+
+export type PlayKind = 'battle' | 'quiz' | 'deco';
+export const PLAY_NAME: Record<PlayKind, string> = { battle: '⚔️ 배틀모드', quiz: '🎓 퀴즈모드', deco: '🎀 꾸미기모드' };
+
+/** 무제한(5만·10만원)·테스트 번호 = 세 놀이 다 자유 */
+export function isUnlimited(player: Player): boolean {
+  if (isTestTicket(player.ticket_code)) return true;
+  const t = tierForPlayer(player);
+  return !Number.isFinite(t.games) && !t.perHour;
+}
+
+/**
+ * 지금 이 놀이를 할 수 있는지.
+ * 'free' 무제한 · 'new' 고르면 이번 게임이 이 놀이로 정해짐 · 'on' 이미 이 놀이를 골라서 하는 중 · 'no' 다른 놀이를 골랐거나 다 씀
+ */
+export function playAccess(player: Player, kind: PlayKind, now = Date.now()): 'free' | 'new' | 'on' | 'no' {
+  const s = playStatus(player, now);
+  const last = s.state.sessions[s.state.sessions.length - 1];
+  if (isUnlimited(player)) return 'free';
+  if (kind === 'battle') {
+    if (last && !last.play && last.ladder && !ladderComplete(last)) return 'on';
+    return s.canLadder ? 'new' : s.canPractice && last?.ladder ? 'on' : 'no';
+  }
+  if (last?.play === kind && !last.playDone) return 'on';
+  // 아직 아무 놀이도 안 고른 게임(새 곤충·레벨업만 한 것)이 있거나, 새 게임을 열 수 있으면
+  const open = !!last && !last.play && !last.ladder && !last.practice;
+  return open || s.canStartNew ? 'new' : 'no';
+}
+
+/** 퀴즈모드·꾸미기모드를 **시작** 한다 (= 1만원은 이 놀이로 확정, 게임 하나를 씀). 무제한은 아무것도 안 적는다. */
+export async function startPlay(playerId: string, kind: 'quiz' | 'deco'): Promise<Player> {
+  const player = await freshPlayer(playerId);
+  if (!player) throw new Error('참가 정보를 못 찾았어. 종이 QR 을 다시 찍어줘!');
+  const access = playAccess(player, kind);
+  if (access === 'free' || access === 'on') return player;
+  if (access === 'no') throw new Error(blockedMessage(playStatus(player)));
+  const state = readGameState(player);
+  const sessions = [...state.sessions];
+  const last = sessions[sessions.length - 1];
+  if (last && !last.play && !last.ladder && !last.practice) sessions[sessions.length - 1] = { ...last, play: kind };
+  else sessions.push({ at: new Date().toISOString(), play: kind });
+  return saveGameState(player, { ...state, sessions });
+}
+
+/** 퀴즈·꾸미기를 끝까지 했다. 실패해도 그대로 둔다(다시 들어오면 이어서). */
+export async function finishPlay(playerId: string, kind: 'quiz' | 'deco'): Promise<Player | null> {
+  try {
+    const player = await freshPlayer(playerId);
+    if (!player) return null;
+    const state = readGameState(player);
+    const sessions = [...state.sessions];
+    const last = sessions[sessions.length - 1];
+    if (last?.play !== kind || last.playDone) return player;
+    sessions[sessions.length - 1] = { ...last, playDone: true };
+    return await saveGameState(player, { ...state, sessions });
+  } catch {
+    return null;
+  }
+}
+
+/** 🥇 무제한권 카드 수 한도 (12/31 Jin "카드 20개까지, 다시 만들기 없음") — 한 종이 번호로 만든 카드 전부 */
+export const UNLIMITED_CARD_MAX = 20;
+export function cardLimitReached(player: Player, insectCount: number): boolean {
+  return isUnlimited(player) && !isTestTicket(player.ticket_code) && insectCount >= UNLIMITED_CARD_MAX;
 }
 
 /**
@@ -365,6 +440,9 @@ export async function checkIn(
 /** 다시 온 아이가 이번 게임에서 새 곤충을 만들 수 있는지 */
 export function canMakeNewInsect(player: Player, insectCount: number): boolean {
   if (insectCount === 0) return true; // 첫 방문
+  if (cardLimitReached(player, insectCount)) return false;
+  // 🥇 무제한권은 어떤 놀이를 하든 20장까지 언제든 새 카드 (12/31 Jin)
+  if (isUnlimited(player) && !isTestTicket(player.ticket_code)) return true;
   const last = readGameState(player).sessions.slice(-1)[0];
   return !!last?.newInsect && !last.insectMade;
 }
@@ -506,6 +584,8 @@ export function formatCountdown(ms: number): string {
 }
 
 export function blockedMessage(status: PlayStatus): string {
+  const picked = status.state.sessions[status.state.sessions.length - 1]?.play;
+  if (picked && status.left <= 0) return `이번에는 ${PLAY_NAME[picked]}를 골랐어! 다른 놀이는 다음에 또 하자.`;
   if (status.tier.perHour) {
     if (status.expired) return '🏠 행사가 끝나서 집에서 하기는 마감됐어! 카드·랭킹·뱃지는 계속 볼 수 있어.';
     return `⏳ ${formatCountdown(status.cooldownMs)} 뒤에 다음 게임! (집에서 하기는 1시간에 ${status.tier.perHour}게임)`;

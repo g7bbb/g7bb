@@ -1199,3 +1199,10 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .scroll-hint, .scroll-hint-dot { animation: none; }
 }
+
+/* ⏱ 퀴즈모드 타이밍 미니게임 (12/31) — 1.8배 → 0.2배로 일정하게, 딱 절반에서 1배 (배틀 고리와 같음). linear 여야 한다. */
+@keyframes ring-shrink {
+  from { transform: scale(1.8); }
+  to { transform: scale(0.2); }
+}
+.ring-shrink { animation: ring-shrink 4s linear forwards; }

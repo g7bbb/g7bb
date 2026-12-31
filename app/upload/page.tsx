@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { getCurrentPlayer, rememberInsectName } from '@/lib/session';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { supabase } from '@/lib/supabaseClient';
-import { markQuizLevelsApplied, pendingQuizRewards } from '@/lib/quiz/record';
+import { markQuizLevelsApplied, pendingQuizRewards, readQuizLog } from '@/lib/quiz/record';
 import { Player } from '@/lib/types';
 import { ageStagesFor, bodyPartsFor, calculateStats, defaultBodyParts } from '@/lib/insect-stats';
 import { ENVIRONMENTS } from '@/lib/environments';
@@ -22,7 +22,7 @@ import { COLORS, describeAppearance, moodsFor } from '@/lib/appearance';
 import { shrinkForStorage } from '@/lib/shrink-image';
 import { shrinkPhotoForUpload, readJsonOrExplain } from '@/lib/shrink-photo';
 import { countInsectsForPlayer } from '@/lib/visit-count';
-import { adoptFriendLinks, canMakeNewInsect, linkFriend, markInsectMade, readGameState } from '@/lib/game-state';
+import { UNLIMITED_CARD_MAX, adoptFriendLinks, canMakeNewInsect, cardLimitReached, isUnlimited, linkFriend, markInsectMade, readGameState } from '@/lib/game-state';
 import { normalizeTicket, displayTicket } from '@/lib/ticket';
 import InsectCard from '@/app/card/insect-card';
 import {
@@ -35,6 +35,9 @@ import {
 } from '@/lib/mutations';
 import { AgeStageKey, BodyPart, EnvironmentKey } from '@/lib/types';
 import HowTo from './how-to';
+import KidForm from './kid-form';
+import { ModeToggle } from '@/app/mode-select';
+import { KID_START_LEVELS, playModeOf, savePlayMode, type PlayMode } from '@/lib/play-mode';
 import StatRadar from './stat-radar';
 import StatTypePicker from './stat-type-picker';
 import { STAT_TYPES, StatTypeKey, USE_STAT_TYPES, statTypeOf } from '@/lib/stat-types';
@@ -144,6 +147,8 @@ export default function UploadPage() {
   const [error, setError] = useState('');
 
   const [player, setPlayer] = useState<Player | null>(null);
+  // 🐣🦖 어린이모드 / 보통모드 (12/31 Jin) — 칸(상태)은 둘이 같이 쓰므로 바꿔도 고른 건 그대로
+  const [mode, setMode] = useState<PlayMode>('normal');
   // 친구·가족 번호 (경험치 +10% 버프, lib/game-state.ts linkFriend)
   const [friendInput, setFriendInput] = useState('');
   const [friendMsg, setFriendMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -162,6 +167,7 @@ export default function UploadPage() {
         return;
       }
       setPlayer(p);
+      setMode(playModeOf(p));
       // 📝 아까 쓰던 게 있으면 채운다 (탭이 꺼졌다 다시 열린 경우)
       const d = readDraft<UploadDraft>(`upload:${p.ticket_code}`);
       if (d) {
@@ -273,7 +279,10 @@ export default function UploadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerTicket]);
   const oneShot = exp === true && !(player && isTestTicket(player.ticket_code));
-  const maxAttempts = oneShot ? 1 : MAX_ATTEMPTS;
+  // 🥇 무제한권도 카드마다 그림 한 번만 (12/31 Jin "다시 만들기 없음") — 사진을 새로 골라도 횟수가 다시 안 찬다
+  const unlimited = !!player && isUnlimited(player) && !isTestTicket(player.ticket_code);
+  const single = oneShot || unlimited;
+  const maxAttempts = single ? 1 : MAX_ATTEMPTS;
   const attemptsLeft = maxAttempts - attempts.length;
   // 아직 아무것도 안 만들었거나, 결과를 보다가 "설정 고치기"를 누른 상태
   const showForm = attempts.length === 0 || editing;
@@ -294,6 +303,21 @@ export default function UploadPage() {
     setMutations(defaultMutations(''));
   }
 
+  const kid = mode === 'kid' && exp !== true;
+  // 🐣 어린이모드: 타입·출신지는 앱이 무작위로 골라 준다 (고른 게 없을 때만)
+  useEffect(() => {
+    if (!kid || !draftReady || statType) return;
+    pickStatType(STAT_TYPES[Math.floor(Math.random() * STAT_TYPES.length)].key);
+    setOrigin(ENVIRONMENTS[Math.floor(Math.random() * ENVIRONMENTS.length)].key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kid, draftReady, statType]);
+  function changeMode(m: PlayMode) {
+    setMode(m);
+    setError('');
+    setShowHowTo(false); // 모드를 바꿀 땐 설명을 다시 안 띄운다 (❓ 로 언제든)
+    if (player) void savePlayMode(player.id, m).then((p) => p && setPlayer(p));
+  }
+
   function pickStatType(key: StatTypeKey) {
     const t = STAT_TYPES.find((x) => x.key === key);
     if (!t) return;
@@ -312,8 +336,9 @@ export default function UploadPage() {
     setFile(selected);
     // 그림이 바뀌면 지금까지 만든 결과는 다른 그림의 것이라 쓸모가 없습니다. 횟수도 새로 시작합니다.
     // (체험 모드는 한 번만이라 이미 만들었으면 사진을 바꿔도 다시 안 만든다)
-    if (oneShot && attempts.length) {
-      setError(`체험에서는 ${creature}을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.`);
+    if (single && attempts.length) {
+      setEditing(false);
+      setError(`${unlimited ? '무제한권은 카드마다' : '체험에서는'} 그림을 한 번만 만들 수 있어! 아래 "저장" 을 눌러줘.`);
       return;
     }
     setAttempts([]);
@@ -341,7 +366,7 @@ export default function UploadPage() {
       return;
     }
     if (attempts.length >= maxAttempts) {
-      setError(oneShot ? `체험에서는 ${creature}을 한 번만 만들 수 있어!` : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
+      setError(single ? `${unlimited ? '무제한권은 카드마다' : '체험에서는'} 그림을 한 번만 만들 수 있어!` : `다시 만들기는 ${MAX_ATTEMPTS - 1}번까지야. 만든 것 중에서 골라줘!`);
       return;
     }
     setLoading(true);
@@ -407,6 +432,8 @@ export default function UploadPage() {
       const { data: fresh } = await supabase.from('players').select('survey').eq('id', player.id).maybeSingle();
       const r = pendingQuizRewards(fresh as any);
       quizLevels = Math.min(3, r.levels);
+      // 🐣 어린이모드는 시작 퀴즈가 없으니 첫 곤충이 그만큼 높은 레벨로 태어난다 (퀴즈를 이미 푼 아이는 제외)
+      if (kid && savedCount === 0 && !readQuizLog(fresh as any).some((e) => e.stage === 'start')) quizLevels = KID_START_LEVELS;
       if (r.atk) quizBoost.atk = Math.min(3, r.atk);
       if (r.def) quizBoost.def = Math.min(3, r.def);
     } catch {
@@ -463,13 +490,16 @@ export default function UploadPage() {
   }
 
   if (blocked) {
+    const full = !!player && cardLimitReached(player, savedCount);
     return (
       <main className="max-w-md mx-auto min-h-screen flex flex-col gap-4 justify-center px-6 py-10 text-center" style={{ wordBreak: 'keep-all' }}>
         <p className="text-5xl">{creatureEmoji}</p>
-        <p className="text-lg font-bold">이번 게임의 {creature}은 이미 만들었어!</p>
-        <p className="text-sm text-slate-400">
-          새 {creature}은 30분 뒤에 카드의 QR 로 다시 들어와서 &quot;새로운 {creature}&quot;을 고르면 만들 수 있어.
-        </p>
+        <p className="text-lg font-bold">{full ? `카드 ${UNLIMITED_CARD_MAX}장을 다 만들었어! 대단해!` : `이번 게임의 ${creature}은 이미 만들었어!`}</p>
+        {!full && (
+          <p className="text-sm text-slate-400">
+            새 {creature}은 카드의 QR 로 다시 들어와서 &quot;다시 만들어서 키울래&quot;를 누르면 만들 수 있어.
+          </p>
+        )}
         <button onClick={() => router.push('/battle')} className="bg-emerald-500 text-slate-900 font-bold py-4 rounded-2xl">
           ⚔️ 배틀하러 가기
         </button>
@@ -482,7 +512,7 @@ export default function UploadPage() {
 
   return (
     <main className="max-w-md mx-auto min-h-screen flex flex-col gap-6 px-6 py-10">
-      {showHowTo && <HowTo theme={theme} onClose={() => setShowHowTo(false)} />}
+      {showHowTo && player && !kid && <HowTo theme={theme} onClose={() => setShowHowTo(false)} />}
       {draftRestored && (
         <div className="fixed top-3 inset-x-3 z-[70] mx-auto max-w-md rounded-2xl bg-emerald-500 text-slate-900 font-black px-4 py-3 text-center shadow-xl animate-pop" style={{ wordBreak: 'keep-all' }}>
           📝 아까 쓰던 거 불러왔어! 이어서 하면 돼
@@ -490,16 +520,63 @@ export default function UploadPage() {
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />내 {creature} 만들기</h1>
-        <button
-          onClick={() => setShowHowTo(true)}
-          className="shrink-0 whitespace-nowrap text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
-        >
-          ❓ 설명 보기
-        </button>
+        <h1 className="text-[min(1.5rem,5.8vw)] font-bold whitespace-nowrap"><BrandMark size={32} className="mr-2 -mt-1" />{exp === false && player ? '만들기' : `내 ${creature} 만들기`}</h1>
+        {exp === false && player ? (
+          <ModeToggle mode={mode} onChange={changeMode} />
+        ) : (
+          <button
+            onClick={() => setShowHowTo(true)}
+            className="shrink-0 whitespace-nowrap text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1"
+          >
+            ❓ 설명 보기
+          </button>
+        )}
       </div>
+      {exp === false && player && !kid && showForm && (
+        <div className="-mt-3 flex items-center justify-between gap-2">
+          <button onClick={() => changeMode('kid')} className="whitespace-nowrap text-sm font-bold text-amber-300 underline underline-offset-4">
+            🐣 어려우면 어린이모드로!
+          </button>
+          <button onClick={() => setShowHowTo(true)} className="shrink-0 text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1">
+            ❓ 설명 보기
+          </button>
+        </div>
+      )}
+      {/* 사진 고르는 숨은 칸은 두 모드가 같이 쓴다 */}
+      <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileChange} className="hidden" />
+      <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
 
-      {showForm && (
+      {showForm && kid && player && draftReady && (
+        <>
+          {attempts.length > 0 && (
+            <button onClick={() => setEditing(false)} className="self-start text-sm border border-slate-600 text-slate-300 rounded-full px-3 py-1">
+              ← 만든 {creature} 보러 가기
+            </button>
+          )}
+          <KidForm
+            theme={theme}
+            canChangeTheme={lockedTheme === null}
+            onTheme={chooseTheme}
+            species={species}
+            customSpecies={customSpecies}
+            onKind={(key, custom) => {
+              chooseSpecies(key);
+              setCustomSpecies(custom);
+              setError('');
+            }}
+            color={color}
+            onColor={setColor}
+            previewUrl={previewUrl}
+            onCamera={() => cameraInputRef.current?.click()}
+            onAlbum={() => galleryInputRef.current?.click()}
+            loading={loading}
+            canConvert={attemptsLeft > 0}
+            onConvert={() => void handleConvert()}
+          />
+        </>
+      )}
+
+      {showForm && !kid && (
         <>
           {/* 결과를 본 뒤에 들어온 경우. 만든 그림을 잃지 않고 돌아갈 수 있어야 합니다. */}
           {attempts.length > 0 && (
@@ -868,22 +945,6 @@ export default function UploadPage() {
               </button>
             </div>
 
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <input
-              ref={galleryInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
             {file && <p className="text-xs text-emerald-400">✓ {file.name}</p>}
           </div>
 
@@ -906,7 +967,7 @@ export default function UploadPage() {
           {/* 한도를 다 쓴 뒤 설정만 고치러 들어오면 아무것도 못 하고 갇힙니다. 나가는 길을 알려줍니다. */}
           {attemptsLeft <= 0 && (
             <p className="text-xs text-slate-400 text-center">
-              {oneShot ? '체험에서는 한 번만 만들 수 있어. 이름·설정만 고치고 저장해줘!' : '다시 만들기를 다 썼어. 그림 사진을 다시 찍으면 또 만들 수 있어!'}
+              {single ? '그림은 한 번만 만들 수 있어. 설정만 고치고 저장해줘!' : '다시 만들기를 다 썼어. 그림 사진을 다시 찍으면 또 만들 수 있어!'}
             </p>
           )}
         </>
@@ -983,12 +1044,14 @@ export default function UploadPage() {
             >
               {loading ? '새로 그리는 중... 🐝' : `🔄 마음에 안 들면 다시 만들기 (${attemptsLeft}번 남음)`}
             </button>
-          ) : oneShot ? null : (
+          ) : single ? null : (
             <p className="text-xs text-slate-400 text-center">
               다시 만들기는 여기까지야. 위에서 제일 마음에 드는 걸 골라줘!
             </p>
           )}
 
+          {/* 🐣 어린이모드 + 한 번만(무제한)이면 고칠 게 없다 → 막다른 길이라 숨김 */}
+          {!(kid && single) && (
           <button
             onClick={() => {
               setEditing(true);
@@ -999,13 +1062,14 @@ export default function UploadPage() {
           >
             ✏️ 색깔·종류 고쳐서 만들기
           </button>
+          )}
 
           <button
             onClick={handleSave}
             disabled={saving || loading}
             className="w-full bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-900 font-bold py-4 rounded-2xl text-lg"
           >
-            {saving ? '저장 중...' : `이 ${creature}으로 저장하고 배틀하러 가기`}
+            {saving ? '저장 중...' : exp ? `이 ${creature}으로 저장하기` : `이 ${creature}으로 저장하고 놀러 가기!`}
           </button>
         </div>
       )}

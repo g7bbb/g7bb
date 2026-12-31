@@ -150,7 +150,7 @@ export function useExperienceMode(ticket?: string | null, anyClass = false): boo
 }
 
 /** 체험 모드일 때 아이가 못 들어가는 행사용 화면 */
-export const EVENT_ONLY_PATHS = ['/battle', '/ranking', '/gallery', '/badges', '/tips', '/my-rank', '/next-game', '/guide'];
+export const EVENT_ONLY_PATHS = ['/battle', '/ranking', '/gallery', '/badges', '/tips', '/my-rank', '/next-game', '/guide', '/quiz-play', '/deco'];
 
 /** 큰 화면 글자용: 이 기기 장소(📍 직원 메뉴)의 주제 이름 — 처음엔 사이트 기본, 곧 그 장소 값 (12/13 Jin "그 행사장은 그걸로 통일") */
 export function useRoomCreature(): { creature: string; emoji: string } {

@@ -23,6 +23,8 @@ import QuizPopup from '@/app/quiz/quiz-popup';
 import { QUIZ_EASY, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
+import { ModeSelect, ModeToggle, KidSteps } from '@/app/mode-select';
+import { randomKidName, type PlayMode } from '@/lib/play-mode';
 import { shouldShowFinal } from '@/lib/final-ranking';
 import { gameClosedHere } from '@/lib/game-closed';
 import { isBoothDevice } from '@/lib/booth-device';
@@ -124,6 +126,26 @@ function StartInner() {
   // 📷 앱 안에서 QR 찍기 (qr-scanner.tsx)
   const [scanning, setScanning] = useState(false);
 
+  // 🐣🦖 어린이모드 / 보통모드 (12/31 Jin) — 처음 온 아이에게 먼저 묻는다. 📚 교실(체험용)은 묻지 않고 보통모드.
+  const [mode, setMode] = useState<PlayMode | null>(null);
+  const [modeAsk, setModeAsk] = useState<boolean | null>(null); // null = 교실인지 확인 중
+  useEffect(() => {
+    if (!pinOk || !themeCode) return;
+    let alive = true;
+    fetchExperienceMode(themeCode)
+      .then((exp) => alive && setModeAsk(!exp))
+      .catch(() => alive && setModeAsk(true));
+    return () => {
+      alive = false;
+    };
+  }, [pinOk, themeCode]);
+  const kid = mode === 'kid';
+  function pickMode(m: PlayMode) {
+    setMode(m);
+    setError('');
+    if (m === 'kid' && !nickname.trim()) setNickname(randomKidName());
+  }
+
   // 📝 임시 저장 (lib/draft.ts, 10/3 밤 Jin "중간에 꺼지면 다 날아가") — 번호·비밀번호가 맞은 뒤부터 이 번호 이름으로
   const draftKey = pinOk ? `start:${normalizeTicket(ticket) ?? ''}` : '';
   const [draftLoaded, setDraftLoaded] = useState('');
@@ -137,14 +159,15 @@ function StartInner() {
       if (d.favoriteOther) setFavoriteOther(d.favoriteOther);
       if (d.prize) setPrize(d.prize);
       if (d.collecting) setCollecting(d.collecting);
+      if (d.mode === 'kid' || d.mode === 'normal') setMode(d.mode);
       if (Object.values(d).some(Boolean)) setDraftRestored(true);
     }
     setDraftLoaded(draftKey);
   }, [draftKey, draftLoaded]);
   useEffect(() => {
     if (!draftKey || draftLoaded !== draftKey) return;
-    saveDraft(draftKey, { nickname, insectName, favorite, favoriteOther, prize, collecting });
-  }, [draftKey, draftLoaded, nickname, insectName, favorite, favoriteOther, prize, collecting]);
+    saveDraft(draftKey, { nickname, insectName, favorite, favoriteOther, prize, collecting, mode: mode ?? '' });
+  }, [draftKey, draftLoaded, nickname, insectName, favorite, favoriteOther, prize, collecting, mode]);
 
   /** 번호+비밀번호가 맞은 뒤에만: 이미 온 아이인지 · 직원이 금액을 올려둔 자리인지 본다 */
   function lookup(code: string) {
@@ -283,14 +306,15 @@ function friendlyError(message?: string): string {
     }
 
     const favoriteAnswer = favorite === OTHER_INSECT_KEY ? favoriteOther.trim() : favorite;
-    if (SHOW_FAVORITE_PRIZE ? !favoriteAnswer || !prize || !collecting : !collecting) {
+    if (!kid && (SHOW_FAVORITE_PRIZE ? !favoriteAnswer || !prize || !collecting : !collecting)) {
       setError(SHOW_FAVORITE_PRIZE ? '질문 3개에 모두 답해줘!' : '채집 질문에 답해줘!');
       return;
     }
 
     // 🧠 시작 퀴즈 한 문제를 먼저 (다 맞혀야 하는 건 아님 — 풀면 바로 이어서 저장)
-    const startQuiz = answered ?? quiz;
-    if (!startQuiz) {
+    // 🐣 어린이모드는 퀴즈 없음 — 그 몫은 곤충을 만들 때 레벨로 (lib/play-mode.ts KID_START_LEVELS)
+    const startQuiz = kid ? null : answered ?? quiz;
+    if (!startQuiz && !kid) {
       setError('');
       setQuizBoost(await fetchExperienceMode(code).catch(() => false));
       setQuizQ(pickQuiz(QUIZ_EASY, []));
@@ -315,9 +339,10 @@ function friendlyError(message?: string): string {
 
     const survey = {
       ...(SHOW_FAVORITE_PRIZE ? { favoriteInsect: favoriteAnswer } : {}),
-      wantsCollecting: collecting,
+      ...(collecting ? { wantsCollecting: collecting } : {}),
+      playMode: mode ?? 'normal',
       // 맞췄으면 곤충을 만들 때 레벨 +1 (leveled: false → /upload 가 올려줌)
-      quiz: { log: [{ ...startQuiz, leveled: startQuiz.correct ? false : undefined }] },
+      ...(startQuiz ? { quiz: { log: [{ ...startQuiz, leveled: startQuiz.correct ? false : undefined }] } } : {}),
     };
 
     // 직원이 금액을 먼저 올려둔 번호면 새로 만들지 않고 **그 자리를 채웁니다** (금액 기록을 지키려고).
@@ -406,8 +431,51 @@ function friendlyError(message?: string): string {
     );
   }
 
+  // 🐣🦖 종이 확인 → 모드 고르기 → (어린이: 이름만 / 보통: 지금 화면 그대로)
+  if (pinOk && !checking && modeAsk === null) {
+    return <main className="min-h-screen flex items-center justify-center text-slate-400">잠깐만...</main>;
+  }
+  if (pinOk && !checking && modeAsk && !mode) {
+    return <ModeSelect hello={`✓ ${displayTicket(normalizeTicket(ticket))}번 친구, 어서 와!`} onPick={pickMode} />;
+  }
+  if (pinOk && !checking && kid) {
+    return (
+      <main className="max-w-md mx-auto min-h-[100dvh] px-5 py-6 flex flex-col gap-5" style={{ wordBreak: 'keep-all' }}>
+        <div className="flex justify-end">
+          <ModeToggle mode="kid" onChange={pickMode} />
+        </div>
+        <KidSteps step={1} />
+        <h1 className="card-font-title text-center text-3xl">이름을 골라줘!</h1>
+        <input
+          aria-label="내 이름"
+          className="w-full rounded-3xl bg-white text-slate-900 text-center text-4xl font-black py-9 px-3"
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+        />
+        <button type="button" onClick={() => setNickname(randomKidName(nickname))} className="rounded-2xl bg-emerald-400 text-emerald-950 text-2xl font-black py-5">
+          🎲 다른 이름으로
+        </button>
+        <p className="text-center font-bold text-slate-300">
+          이름이 저절로 나와!
+          <br />
+          직접 쓰고 싶으면 하얀 칸을 눌러줘
+        </p>
+        {error && <p className="text-red-400 text-center">{error}</p>}
+        <div className="flex-1" />
+        <button type="button" onClick={() => void handleSubmit()} disabled={saving} className="rounded-2xl bg-amber-300 text-amber-950 font-black text-2xl py-5 disabled:opacity-50">
+          {saving ? '준비하는 중...' : '다음 →'}
+        </button>
+      </main>
+    );
+  }
+
   return (
     <main className="max-w-md mx-auto min-h-screen px-6 py-8 flex flex-col gap-7">
+      {mode && (
+        <div className="-mb-4 flex justify-end">
+          <ModeToggle mode={mode} onChange={pickMode} />
+        </div>
+      )}
       {scanning && <QrScanner onClose={() => setScanning(false)} />}
       {draftRestored && (
         <p className="rounded-2xl bg-emerald-500 text-slate-900 font-black px-4 py-3 text-center animate-pop" style={{ wordBreak: 'keep-all' }}>

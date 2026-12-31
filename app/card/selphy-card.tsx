@@ -13,6 +13,7 @@ import { useVenueOfTicket } from '@/lib/use-venue';
 import { isDinoSpecies } from '@/lib/species';
 import type { InsectCardData } from './insect-card';
 import { TitleBadges } from './title-badge';
+import DecoLayer from './deco-layer';
 
 // 🖨️ 캐논 셀피(CP1500) 카드 용지(54×86mm)에 딱 맞춘 인쇄용 카드 (2026-10-02 Jin).
 //
@@ -52,7 +53,9 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
   const tier = tierForVisit(data.visit, data.level);
   // 🛝 로라바운스 번호 아이 카드는 왼쪽 위가 '로라바운스 천호점' (12/24, lib/venue.ts)
   const venueKey = useVenueOfTicket(data.ticketCode);
-  const wide = isDinoSpecies(data.species);
+  // 🎀 꾸민 카드도 그림을 통째로 (스티커·테두리가 안 잘리게, 12/31)
+  const wide = isDinoSpecies(data.species) || !!data.deco;
+  const framed = !!data.deco?.frame;
   const src = data.imageSrc ?? `data:${data.mime};base64,${data.image}`;
   const move = baseMoveFor(data.species);
   const move2 = secondMoveFor(data.species, data.level);
@@ -135,10 +138,14 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
                 objectFit: 'contain',
                 display: 'block',
                 // 줄인 그림 테두리가 선처럼 보이지 않게 가장자리 5% 를 흐린 바탕에 스며들게
-                WebkitMaskImage: `${FEATHER_X}, ${FEATHER_Y}`,
-                WebkitMaskComposite: 'source-in',
-                maskImage: `${FEATHER_X}, ${FEATHER_Y}`,
-                maskComposite: 'intersect',
+                ...(framed
+                  ? { borderRadius: SELPHY_W * DINO_SCALE * 0.07 }
+                  : {
+                      WebkitMaskImage: `${FEATHER_X}, ${FEATHER_Y}`,
+                      WebkitMaskComposite: 'source-in',
+                      maskImage: `${FEATHER_X}, ${FEATHER_Y}`,
+                      maskComposite: 'intersect',
+                    }),
               }}
             />
           </>
@@ -160,6 +167,13 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
             background: 'linear-gradient(to top, rgba(0,0,0,0.9), transparent)',
           }}
         />
+
+        {/* 🎀 꾸민 것 (어두운 띠 위에 얹어서 아래쪽 스티커도 밝게) */}
+        {data.deco && (
+          <div style={{ position: 'absolute', top: DINO_TOP, left: (SELPHY_W - SELPHY_W * DINO_SCALE) / 2, width: SELPHY_W * DINO_SCALE, height: SELPHY_W * DINO_SCALE }}>
+            <DecoLayer deco={data.deco} size={SELPHY_W * DINO_SCALE} />
+          </div>
+        )}
 
         {/* 왼쪽 위 — 행사장 이름 (12/6 Jin: 인쇄 카드엔 레벨 대신 "부산 벡스코". 레벨은 앱 카드·포스터에만 — 뽑은 카드는 레벨이 올라도 안 바뀌니까) */}
         <div
@@ -211,7 +225,7 @@ export default function SelphyCard({ data }: { data: InsectCardData }) {
         )}
 
         {/* 왼쪽 아래 — 곤충 이름 */}
-        <div style={{ position: 'absolute', left: SAFE, right: SAFE, bottom: 14 }}>
+        <div style={{ position: 'absolute', left: SAFE, right: SAFE, bottom: framed ? 46 : 14 }} /* 🎀 테두리 안쪽으로 올려야 작은 글씨가 테두리 색에 안 묻힌다 */>
           <div
             ref={nameRef}
             style={{

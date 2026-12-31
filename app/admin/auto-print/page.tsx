@@ -16,6 +16,7 @@ import AdminGate from '../admin-gate';
 import { supabase } from '@/lib/supabaseClient';
 import type { Insect, Player } from '@/lib/types';
 import SelphyCard from '@/app/card/selphy-card';
+import { decoOf } from '@/lib/deco';
 import type { InsectCardData } from '@/app/card/insect-card';
 import { statsForInsect } from '@/lib/insect-stats';
 import { effectiveVisit } from '@/lib/card';
@@ -187,6 +188,7 @@ function AutoPrint() {
         qrOrigin: SITE_URL,
         qrPin: pin,
         hideLabel: true,
+        deco: decoOf(insect.stats),
       });
       // 카드가 그려지고 그림·QR 이 다 뜰 때까지
       await new Promise((r) => setTimeout(r, 150));

@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { ENVIRONMENTS } from '@/lib/environments';
 import { ORIGIN_EFFECTS, MATCHUP_BONUS, weakTo } from '@/lib/origins';
 import { TYPE_MATCHUP_BONUS, readStatType, statTypeOf } from '@/lib/stat-types';
-import { awardBadges, blockedMessage, canContinueNow, finalQuizPending, ladderLimit, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
+import { awardBadges, blockedMessage, canContinueNow, finalQuizPending, ladderLimit, practicedWith, PRACTICE_EDGE, savePracticed, claimSlot, friendXpMultiplier, gameIsOver, hasFriendBuff, ladderToResume, playAccess, playStatus, readGameState, repairLadderRun, saveBadgeCount, saveLadderRun, SavedLadder } from '@/lib/game-state';
 import { BADGES, BadgeMilestone, badgePerks, countBadges, earnedBadges, heldBadges, milestonesCrossed, speciesBeatKey } from '@/lib/badges';
 import { BadgeSnapshot, loadBadgeSnapshot } from '@/lib/badge-state';
 import { PerkChips } from '@/app/badges/perk-chips';
@@ -53,6 +53,9 @@ import { needStartQuiz, quizScoreMultiplier, QUIZ_SCORE_BONUS, readQuizLog, save
 import { RhythmGame, SapGame } from './chance-games';
 import { isDinoSpecies } from '@/lib/species';
 import { CREATURE } from '@/lib/theme';
+import { KID_QUIZ_RIGHT, playModeOf, savePlayMode } from '@/lib/play-mode';
+import { ModeToggle } from '@/app/mode-select';
+import { PlayMoreLinks } from '@/app/play-links';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
 import { applyRankLimit } from '@/lib/rank-limit';
 
@@ -203,6 +206,8 @@ interface LadderState {
   quizFinal?: 'right' | 'wrong';
   extraRound?: boolean;
   quizRight?: number;
+  /** 🐣 어린이모드로 시작한 게임 (퀴즈 없음 · quizRight 는 정해진 응원 보너스, lib/play-mode.ts) */
+  kid?: boolean;
 }
 
 /** 배틀 화면에서 쓰는 효과음 — 시작 버튼을 누를 때 미리 받아둡니다 */
@@ -385,6 +390,8 @@ export default function BattlePage() {
   const myMove = myInsect ? baseMoveFor(myInsect.species) : null;
   // 🥚 12/11 Jin: 공룡이면 🍯 수액 연타 대신 공룡 알 깨우기 (등급·숫자는 같고 그림만 다름)
   const eggGame = isDinoSpecies(myInsect?.species);
+  // 🐣 어린이모드 (12/31 Jin) — 랭킹·선물은 보통모드와 똑같이
+  const kidMode = playModeOf(player) === 'kid';
   // 🦖 12/12 Jin "공룡 모드에선 배틀 화면 글자도 다 공룡으로" — 내 종류가 공룡이면 '공룡', 아니면 '곤충'
   const C = myInsect ? (eggGame ? '공룡' : '곤충') : CREATURE;
 
@@ -404,6 +411,11 @@ export default function BattlePage() {
       }
       // 🛟 이 수정 전에 시작해서 판 수가 안 적힌 랭킹 도전이면 battles 기록으로 되살린다 (lib/game-state.ts)
       p = await repairLadderRun(p);
+      // 🎓🎀 이번 게임을 퀴즈·꾸미기에 쓴 아이는 배틀을 못 한다 → 카드 화면(놀이 고르기)으로 (12/31)
+      if (readGameState(p).sessions.slice(-1)[0]?.play && playAccess(p, 'battle') === 'no') {
+        router.replace('/card');
+        return;
+      }
       setPlayer(p);
       // 🛝 로라바운스 아이도 줄이기 전 속도였다 (12/24) → 12/25 Jin "일산 쪽으로 통일" = LORA_SLOW_PACE false (true 면 다시 느리게)
       const slowTier = !!tierForPlayer(p).slow;
@@ -685,7 +697,7 @@ export default function BattlePage() {
 
   // 🆙 배틀 준비 화면에 처음 온 아이에게 한 번 "레벨업이 중요해!" 팝업 (10/4 Jin, lib/levelup-tips.tsx)
   useEffect(() => {
-    if (phase !== null || !player || !myInsect || levelTipSeen(player.id)) return;
+    if (phase !== null || !player || !myInsect || playModeOf(player) === 'kid' || levelTipSeen(player.id)) return;
     const id = window.setTimeout(() => setLevelIntro(true), 600);
     return () => window.clearTimeout(id);
   }, [phase, player, myInsect]);
@@ -1077,10 +1089,12 @@ export default function BattlePage() {
     const battleIdx =
       !practiceRef.current && !bossRef.current && ladderNowForKind ? ladderNowForKind.used : Math.floor(Math.random() * 3);
     let chanceNo = 0;
+    const kidNow = playModeOf(playerRef.current ?? player) === 'kid';
 
     /** 내 필살기 기회 한 번 (고리 · 리듬 · 수액 중 하나). 누르면 판정을 돌려준다. */
     async function myChance(move: SpecialMove, note: string | null): Promise<TimingTier | null> {
-      const kind = chanceKindFor(battleIdx, chanceNo++, kindOffset.current);
+      // 🐣 어린이모드는 늘 마구 누르기(알 깨우기·수액) — 글을 안 읽어도 되는 게임만 (12/31)
+      const kind: ChanceKind = kidNow ? 'sap' : chanceKindFor(battleIdx, chanceNo++, kindOffset.current);
       setChanceKind(kind);
       setChanceNote(note);
       setChanceMove(move);
@@ -1098,7 +1112,7 @@ export default function BattlePage() {
     }
 
     // 🔄 되받아치기 찬스 — 배틀마다 30% 로 한 번, 상대가 처음 공격할 때 (lib/special-moves.ts)
-    let counterLeft = Math.random() < COUNTER_CHANCE;
+    let counterLeft = !kidNow && Math.random() < COUNTER_CHANCE; // 🐣 빠른 빨간 고리는 어린이모드에 안 나온다
     let reflected = false;
     /** 상대 기술을 그대로 되받아칠 기회. 성공하면 true (그 공격은 안 맞고 상대가 맞는다) */
     async function tryCounter(move: SpecialMove): Promise<boolean> {
@@ -1491,13 +1505,13 @@ export default function BattlePage() {
     const hadBonus = readGameState(player).sessions.some((s) => s.ladderRun?.bonus);
     const { bossAfter, bonus, bonusLevel } = planLadderEvent(tierForPlayer(player), hadBonus);
     // 🧠 quizFlow: 시작 퀴즈 → 1판 → 퀴즈 → 2판 → 보스·보너스 → 3판 → 마지막 퀴즈(맞추면 한 판 더) (12/4 Jin)
-    const run: LadderState = { targets, index: 0, used: 0, log: [], bossAfter, bossDone: false, bonus, bonusLevel, quizFlow: true };
+    const run: LadderState = { targets, index: 0, used: 0, log: [], bossAfter, bossDone: false, bonus, bonusLevel, quizFlow: !kidMode, ...(kidMode ? { kid: true, quizRight: KID_QUIZ_RIGHT } : {}) };
     try {
       const claimed = await claimSlot(player.id, 'ladder', run as SavedLadder);
       playerRef.current = claimed; // 시작 퀴즈를 낼지 이 게임 수로 본다
       setPlayer(claimed);
       // 🏆 처음 온 아이는 시작 퀴즈를 /start 에서 이미 풀었다 → 맞혔으면 이번 게임 점수 보너스에 넣는다
-      if (!needStartQuiz(claimed)) {
+      if (!kidMode && !needStartQuiz(claimed)) {
         const lastStart = [...readQuizLog(claimed)].reverse().find((q) => q.stage === 'start');
         run.quizRight = lastStart?.correct ? 1 : 0;
       }
@@ -2000,7 +2014,7 @@ export default function BattlePage() {
             {/* 🧠 퀴즈를 맞힌 만큼 랭킹 점수가 더 붙었어 (12/4 Jin) */}
             {quizBonus && !practiceRef.current && opponent?.id !== BOSS_ID && (
               <p className="rounded-xl bg-violet-500/20 border border-violet-300/60 px-3 py-1.5 text-sm font-black text-violet-200" style={{ wordBreak: 'keep-all' }}>
-                🎓 퀴즈 {quizBonus.right}개 맞힌 보너스! 랭킹 점수 +{Math.round(QUIZ_SCORE_BONUS * 100 * quizBonus.right)}% (+{quizBonus.points}점)
+                {ladder?.kid ? '🐣 어린이 응원 보너스!' : `🎓 퀴즈 ${quizBonus.right}개 맞힌 보너스!`} 랭킹 점수 +{Math.round(QUIZ_SCORE_BONUS * 100 * quizBonus.right)}% (+{quizBonus.points}점)
               </p>
             )}
             {practiceRef.current && (
@@ -2330,12 +2344,12 @@ export default function BattlePage() {
           </p>
           {/* 11/20: 모양이 동그라미·세모·네모 무작위라 "동그라미" 설명이 틀려서 고침 + 한 줄로 */}
           <p className="text-sm text-amber-200/90 mt-3 leading-relaxed">
-            ⚡ 필살기 미니게임이 판마다 바뀌어!
+            {kidMode ? '⚡ 버튼이 나오면 마구마구 눌러!' : '⚡ 필살기 미니게임이 판마다 바뀌어!'}
             {myMove.kind === 'defense' && ' (수비형은 상대가 공격할 때 떠!)'}
           </p>
           {/* 🎮 11/28 Jin: 고리 · 리듬 · 수액 — 무엇이 나올지 미리 알려준다 */}
           <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-            ⏱ <b>모양이 딱 겹칠 때</b> 누르기 · 🎵 <b>음표가 선에 닿을 때</b> 누르기 · {eggGame ? <>🥚 <b>공룡 알 마구 연타</b></> : <>🍯 <b>수액 마구 연타</b></>}
+            {!kidMode && <>⏱ <b>모양이 딱 겹칠 때</b> 누르기 · 🎵 <b>음표가 선에 닿을 때</b> 누르기 · </>}{eggGame ? <>🥚 <b>공룡 알 마구 연타</b></> : <>🍯 <b>수액 마구 연타</b></>}
           </p>
         </div>
       )}
@@ -2347,13 +2361,29 @@ export default function BattlePage() {
       {/* 기본 방식: 랭킹 3위 → 2위 → 1위 사다리 */}
       <div className="bg-slate-800 rounded-2xl p-4 flex flex-col gap-3 border border-emerald-500/40">
         <div>
-          <p className="font-bold text-emerald-300">🏆 랭킹 도전</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-bold text-emerald-300">🏆 랭킹 도전</p>
+            {player && (
+              <ModeToggle
+                mode={playModeOf(player)}
+                onChange={(m) => {
+                  // 화면은 바로, 저장은 뒤에서. 이미 시작한 게임의 퀴즈 흐름은 그대로 두고 미니게임만 바뀐다.
+                  const next = { ...player, survey: { ...((player.survey as any) ?? {}), playMode: m } } as typeof player;
+                  playerRef.current = next;
+                  setPlayer(next);
+                  void savePlayMode(player.id, m);
+                }}
+              />
+            )}
+          </div>
           <p className="mt-1 text-xl font-black text-amber-300" style={{ wordBreak: 'keep-all' }}>
             {resume && finalQuizPending(resume)
               ? '🔥 마지막 퀴즈가 남았어! 맞추면 한 판 더!'
               : resume
                 ? `🔁 이어서 하자! 남은 판: ${resumeLeft}판`
-                : `⚔️ 이번 게임은 ${LADDER_BATTLES}판 + 퀴즈를 맞추면 한 판 더!`}
+                : kidMode
+                  ? `⚔️ 이번 게임은 ${LADDER_BATTLES}판!`
+                  : `⚔️ 이번 게임은 ${LADDER_BATTLES}판 + 퀴즈를 맞추면 한 판 더!`}
           </p>
           <p className="text-sm text-amber-200 mt-1" style={{ wordBreak: 'keep-all' }}>
             {myBestRank === 1
@@ -2411,7 +2441,7 @@ export default function BattlePage() {
               </p>
             )}
             {/* 🏁 게임을 다 했으면 카드·랭킹·승리 팁으로 바로 (10/4 Jin 사진: "버튼이 있었으면 좋겠어") */}
-            {status && !status.canLadder && !resume && <GameEndLinks onGo={(p) => router.push(p)} />}
+            {status && !status.canLadder && !resume && <GameEndLinks player={player} onGo={(p) => router.push(p)} />}
           </>
         )}
       </div>
@@ -2920,7 +2950,7 @@ function BadgeRecap({
 }
 
 /** 🏁 게임을 다 했을 때 갈 곳 (10/4 Jin: "내 카드·랭킹을 볼 수 있는 버튼 + 승리 팁 버튼") */
-function GameEndLinks({ onGo }: { onGo: (path: string) => void }) {
+function GameEndLinks({ player, onGo }: { player: Player | null; onGo: (path: string) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <button
@@ -2931,6 +2961,7 @@ function GameEndLinks({ onGo }: { onGo: (path: string) => void }) {
         💡 승리 팁 보기
         <span className="block text-sm font-bold">지금 1~5위는 어떤 {CREATURE}? 어떻게 이겨?</span>
       </button>
+      {player && <PlayMoreLinks player={player} onGo={onGo} />}
       <div className="grid grid-cols-3 gap-2">
         <button onClick={() => onGo('/card')} className="bg-slate-700 font-bold py-3 rounded-xl">
           🃏 내 카드

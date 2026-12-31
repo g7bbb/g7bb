@@ -9,6 +9,8 @@ import { PAST_EVENT } from './event-config';
 import { isStaffTicket, isTestTicket } from './ticket';
 import { statsForInsect } from './insect-stats';
 import { loadKidNames } from './kid-names';
+import { applyRankLimit } from './rank-limit';
+import { loadTestPlayerIds } from './test-world';
 
 export interface PastRankRow {
   rank: number;
@@ -29,16 +31,18 @@ export async function loadPastTop10(): Promise<PastRankRow[]> {
       .order('score', { ascending: false })
       .limit(2000);
     if (PAST_EVENT.to) q = q.lt('created_at', PAST_EVENT.to);
-    const [{ data: battles }, { data: players }] = await Promise.all([
+    const [{ data: battles }, { data: players }, others] = await Promise.all([
       q,
       supabase.from('players').select('id, ticket_code').limit(5000),
+      loadTestPlayerIds().catch(() => new Map()), // 🛝 로라바운스 아이도 뺀다 (일산과 같은 때 열렸음, 12/31)
     ]);
     const skip = new Set(
       (players || []).filter((p: any) => isTestTicket(p.ticket_code) || isStaffTicket(p.ticket_code)).map((p: any) => p.id)
     );
     const best = new Map<string, { insect_id: string; score: number }>();
-    (battles || []).forEach((r: any) => {
-      if (skip.has(r.player_id)) return;
+    // 🔒 순위 제한 묶음(최대 4장)은 지난 행사 순위에도 (12/31 — 일산이 '지난 행사'가 돼서)
+    (await applyRankLimit((battles || []) as any[])).forEach((r: any) => {
+      if (skip.has(r.player_id) || others.has(r.player_id)) return;
       const cur = best.get(r.player_id);
       if (!cur || r.score > cur.score) best.set(r.player_id, { insect_id: r.insect_id, score: r.score });
     });

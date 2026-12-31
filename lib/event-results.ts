@@ -1,7 +1,7 @@
 // 🏆 대회별 결과 (12/13 Jin: "첫 대전 대회부터 각 대회 20위까지 + 내 QR 로 내 순위 + 각 대회 선물 링크 — 참가자들에게 링크로 보내서 순위대로 선물")
 // 화면: /results. 순위 기준은 /final 과 같다 — 그 대회 기간 기록(rankingWindow) · 아이별 최고 점수 · 같은 점수 같은 등수 · 테스트 번호(900~) 빠짐.
 import { supabase } from '@/lib/supabaseClient';
-import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, CURRENT_EVENT, EVENT_END, type EventInfo } from '@/lib/event-config';
+import { DAEJEON_EVENT, EVENTS, INCHEON_EVENT, BUSAN_EVENT, SONGDO_EVENT, ILSAN_EVENT, CURRENT_EVENT, EVENT_END, type EventInfo } from '@/lib/event-config';
 import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { applyRankLimit } from '@/lib/rank-limit';
@@ -27,7 +27,10 @@ export const ONLINE_EVENT: EventInfo = {
   from: SONGDO_EVENT.to || EVENT_END,
 };
 /** 온라인 배틀 순위에서 뺄 오프라인 행사 기간 [from, to) */
-export const ONLINE_SKIP: { from: string; to: string }[] = [{ from: CURRENT_EVENT.from, to: EVENT_END }];
+export const ONLINE_SKIP: { from: string; to: string }[] = [
+  { from: ILSAN_EVENT.from, to: ILSAN_EVENT.to! },
+  { from: CURRENT_EVENT.from, to: EVENT_END },
+];
 
 /** 온라인 배틀 화면 설명 (12/15 Jin 말을 다듬음 · 마지막 줄은 Jin 문구 그대로) */
 export const ONLINE_INTRO: string[] = [

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { gameClosedHere } from '@/lib/game-closed';
 import { getCurrentPlayer } from '@/lib/session';
 
-const GAME_PATHS = ['/upload', '/battle', '/next-game'];
+const GAME_PATHS = ['/upload', '/battle', '/next-game', '/quiz-play', '/deco'];
 
 // 🔒 끝난 일산 게임 (12/31 Jin): 이미 로그인돼 있던 폰이 만들기·배틀 주소로 바로 들어와도 순위 화면으로 (lib/game-closed.ts)
 export default function ClosedGuard() {

@@ -9,8 +9,9 @@ import { Insect, Player } from '@/lib/types';
 import { statsForInsect } from '@/lib/insect-stats';
 import { XpGain, addXp, levelProgress, revisitXpRate, xpDisplay } from '@/lib/leveling';
 import { ALLOC_STATS, Alloc, AllocKey, POINTS_PER_LEVELUP, addAlloc, allocPerLabel, allocTotal, applyAlloc, readAlloc } from '@/lib/alloc';
-import { awardBadges, blockedMessage, checkIn, friendXpMultiplier, playStatus, repairLadderRun, waiveCooldown } from '@/lib/game-state';
+import { awardBadges, blockedMessage, checkIn, friendXpMultiplier, playStatus, repairLadderRun, waiveCooldown, canMakeNewInsect, cardLimitReached, UNLIMITED_CARD_MAX } from '@/lib/game-state';
 import PlayStatusCard from '@/app/play-status';
+import { PlayMoreLinks } from '@/app/play-links';
 import { BrandLogo, BrandMark } from '@/app/brand-logo';
 import { playSound, unlockAudio } from '@/lib/sfx';
 import { effectiveVisit, frameUpgrade } from '@/lib/card';
@@ -107,7 +108,10 @@ export default function Returning({ player: initial, onNotMe }: { player: Player
     router.push(path);
   }
 
+  // 🥇 무제한권은 카드 20장까지 (12/31 Jin)
+  const cardFull = insectCount !== null && cardLimitReached(player, insectCount);
   async function chooseNewInsect() {
+    if (cardFull) return;
     unlockAudio(['next']);
     setBusy(true);
     setError('');
@@ -175,7 +179,16 @@ export default function Returning({ player: initial, onNotMe }: { player: Player
     main = <BigButton onClick={() => go('/upload')}>곤충 만들러 가기</BigButton>;
   } else if (status.ladderPending || status.used === 0) {
     // 이미 시작한 게임이 남아 있거나, 곤충만 만들고 첫 게임을 아직 안 한 경우
-    main = <BigButton onClick={() => go('/battle')}>배틀하러 가기</BigButton>;
+    main = (
+      <div className="flex flex-col items-center gap-3">
+        <BigButton onClick={() => go('/battle')}>배틀하러 가기</BigButton>
+        {canMakeNewInsect(player, insectCount) && (
+          <button onClick={() => go('/upload')} className="w-full bg-slate-700 text-slate-100 font-bold py-3 rounded-xl">
+            🎨 새 카드 만들기 ({insectCount}/{UNLIMITED_CARD_MAX}장)
+          </button>
+        )}
+      </div>
+    );
   } else if (status.canStartNew) {
     // 🔁 10/4 Jin: "새로운 곤충을 만들래?" 질문을 없애고 **레벨업 접속** 을 크게, 새로 만들기는 아래 절반 크기로
     main = (
@@ -193,10 +206,10 @@ export default function Returning({ player: initial, onNotMe }: { player: Player
         </button>
         <button
           onClick={chooseNewInsect}
-          disabled={busy}
+          disabled={busy || cardFull}
           className="w-1/2 bg-slate-700 disabled:opacity-50 text-slate-100 font-bold py-2.5 rounded-xl text-sm"
         >
-          🎨 다시 만들어서 키울래
+          {cardFull ? `카드 ${UNLIMITED_CARD_MAX}장을 다 만들었어!` : '🎨 다시 만들어서 키울래'}
         </button>
       </div>
     );
@@ -230,6 +243,8 @@ export default function Returning({ player: initial, onNotMe }: { player: Player
 
       {main}
       {error && <p className="text-sm text-red-400 text-center">{error}</p>}
+
+      {exp === false && !!insectCount && <PlayMoreLinks player={player} onGo={go} />}
 
       {exp === false && <>
       <a href="/tips" onClick={() => rememberPlayer(player.id)} className="text-center bg-sky-400 text-slate-900 font-black py-3 rounded-xl">
