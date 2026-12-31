@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { KAKAO_CHANNEL_URL } from '@/lib/site';
 import { CURRENT_EVENT, EVENT_END, finalRankingCloseAt, type EventInfo } from '@/lib/event-config';
 import { lastEventForPlayer, rankingWindow } from '@/lib/final-ranking';
+import { gameClosedHere } from '@/lib/game-closed';
 import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
 import { loadTestPlayerIds, sameWorld, type World } from '@/lib/test-world';
 import { loadKidNames } from '@/lib/kid-names';
@@ -76,6 +77,18 @@ function FinalInner() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [error, setError] = useState('');
+  // 🔒 끝난 일산 게임은 '들어가기' 버튼 대신 안내 (12/31 Jin). 확인 전에는 버튼을 안 보여준다.
+  const [entry, setEntry] = useState<'checking' | 'open' | 'closed'>('checking');
+  useEffect(() => {
+    if (!ticket) return;
+    let alive = true;
+    gameClosedHere(ticket)
+      .then((c) => alive && setEntry(c ? 'closed' : 'open'))
+      .catch(() => alive && setEntry('open'));
+    return () => {
+      alive = false;
+    };
+  }, [ticket]);
   /** 보여주는 행사 — 대전·인천 아이면 그 행사 (12/5 Jin "자기들의 순위를") */
   const [ev, setEv] = useState<EventInfo>(CURRENT_EVENT);
   const listRef = useRef<HTMLDivElement>(null);
@@ -336,7 +349,10 @@ function FinalInner() {
       )}
 
       <div className="shrink-0 grid gap-2 pb-1">
-        {ticket && (
+        {ticket && entry === 'closed' && (
+          <p className="rounded-2xl bg-slate-800 px-4 py-3 text-center font-bold text-slate-200">🔒 행사가 끝나서 게임은 닫았어. 순위만 볼 수 있어!</p>
+        )}
+        {ticket && entry === 'open' && (
           <a href={enterHref} className="block text-center rounded-2xl bg-emerald-500 text-slate-900 font-black py-3 text-lg">
             🎮 내 곤충으로 들어가기
           </a>

@@ -24,6 +24,7 @@ import { QUIZ_EASY, pickQuiz, type QuizQuestion } from '@/lib/quiz/insect';
 import type { QuizLogEntry } from '@/lib/quiz/record';
 import { tierForPlayer } from '@/lib/tiers';
 import { shouldShowFinal } from '@/lib/final-ranking';
+import { gameClosedHere } from '@/lib/game-closed';
 import { isBoothDevice } from '@/lib/booth-device';
 import { fetchCreateTheme, fetchExperienceMode, fetchRoomTheme } from '@/lib/experience';
 import {
@@ -631,7 +632,7 @@ function StartGate() {
   const router = useRouter();
   const t = params.get('t');
   // 📟 부스 태블릿(직원 메뉴에서 표시한 기기)은 늘 게임으로 — 랭킹은 아이 핸드폰에서 (12/5 Jin)
-  const [ready, setReady] = useState(!t || params.get('go') === '1');
+  const [ready, setReady] = useState(!t);
   useEffect(() => {
     if (ready) return;
     let alive = true;
@@ -644,6 +645,12 @@ function StartGate() {
     (async () => {
       try {
         if (isBoothDevice()) return pass();
+        // 🔒 끝난 일산 게임은 go=1 로 와도 순위만 (12/31 Jin, lib/game-closed.ts GAME_CLOSED_EVENTS)
+        if (await gameClosedHere(t)) {
+          if (alive) router.replace(`/final?t=${encodeURIComponent(t!)}`);
+          return;
+        }
+        if (params.get('go') === '1') return pass();
         if (await fetchExperienceMode(t)) return pass(); // 사이트 전체 체험용 · 또는 📚 도서관 반 번호 안의 종이
         if (await shouldShowFinal(t!)) {
           if (alive && !passed) router.replace(`/final?${params.toString()}`);

@@ -5,6 +5,7 @@ import BgmPlayer from './bgm-player';
 import SessionGuard from './session-guard';
 import FitWideImages from './fit-wide-images';
 import ExperienceGuard from './experience-guard';
+import ClosedGuard from './closed-guard';
 import ScrollHint from './scroll-hint';
 import { CARD_FONT_VARS } from './fonts';
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionGuard />
         <FitWideImages />
         <ExperienceGuard />
+        <ClosedGuard />
         <ScrollHint />
       </body>
     </html>
