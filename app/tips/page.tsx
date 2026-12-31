@@ -13,6 +13,7 @@ import { weakTo } from '@/lib/origins';
 import { ALLOC_STATS } from '@/lib/alloc';
 import { EnvironmentKey, Insect, Player } from '@/lib/types';
 import { BrandMark } from '@/app/brand-logo';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 // 💡 승리 팁 (2026-10-04 Jin: "현재 1~5위의 속성과 능력치를 요점으로 알려주고,
 //    레벨업하고 이 스탯을 올리면 이길 수 있어! 를 알려주면 좋겠어. 승리 팁 버튼을 만들어서 연결되게")
@@ -68,7 +69,7 @@ export default function TipsPage() {
         .order('score', { ascending: false })
         .limit(300);
       const best = new Map<string, { insect_id: string; score: number }>();
-      (data || []).forEach((r: any) => {
+      (await applyRankLimit((data || []) as any[])).forEach((r: any) => {
         if (!sameWorld(r.player_id, testIds, viewerIsTest)) return;
         const cur = best.get(r.player_id);
         if (!cur || r.score > cur.score) best.set(r.player_id, { insect_id: r.insect_id, score: r.score });

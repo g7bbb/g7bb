@@ -19,6 +19,7 @@ import { baseMoveFor } from '@/lib/special-moves';
 import { ORIGIN_EFFECTS } from '@/lib/origins';
 import { ENVIRONMENTS } from '@/lib/environments';
 import PastTop10 from '@/app/past-top10';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 interface RankRow {
   player_id: string;
@@ -142,7 +143,7 @@ export default function RankingPage() {
     // 🧪 테스트 번호(900번대)는 테스트 번호끼리만 순위를 매긴다 (lib/test-world.ts)
     const { data } = await query;
     const best = new Map<string, RankRow>();
-    (data || []).forEach((row: any) => {
+    (await applyRankLimit((data || []) as any[])).forEach((row: any) => {
       if (!sameWorld(row.player_id, testIds, viewerIsTest)) return;
       const nickname = row.insects?.nickname || '이름없음';
       const existing = best.get(row.player_id);

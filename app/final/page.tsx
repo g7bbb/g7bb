@@ -19,6 +19,7 @@ import { displayTicket, isTestTicket, normalizeTicket } from '@/lib/ticket';
 import { loadTestPlayerIds, sameWorld, type World } from '@/lib/test-world';
 import { loadKidNames } from '@/lib/kid-names';
 import { BrandMark } from '@/app/brand-logo';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 // 🏠 12/25 Jin "그것도 빼줘" — 노란 띠 안 '집에서 접속할 수 있어!!' 안내 숨김. 다시 보이려면 true
 const SHOW_HOME_NOTICE = false;
@@ -65,7 +66,7 @@ async function loadFinalBattles(ev: EventInfo) {
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
   }
-  return out;
+  return applyRankLimit(out); // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts)
 }
 
 function FinalInner() {

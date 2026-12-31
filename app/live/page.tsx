@@ -17,6 +17,7 @@ import { CURRENT_EVENT } from '@/lib/event-config';
 import PastTop10 from '@/app/past-top10';
 import TransformShow from '@/app/transform-show';
 import { SHOW_PAIRS } from '@/lib/transform-show';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 // 📺 실시간 전체 랭킹 — 부스 모니터용 (2026-10-03 Jin: "영상 옆에 띄워놓게. 가로 20cm 정도, 길게. 지나가면서 아이들이 보게")
 //
@@ -109,7 +110,7 @@ export default function LivePage() {
         loadTestPlayerIds(),
       ]);
       const best = new Map<string, Row>();
-      (data || []).forEach((r: any) => {
+      (await applyRankLimit((data || []) as any[])).forEach((r: any) => {
         if (!sameWorld(r.player_id, testIds, world)) return;
         const cur = best.get(r.player_id);
         if (!cur || r.score > cur.score) {

@@ -54,6 +54,7 @@ import { RhythmGame, SapGame } from './chance-games';
 import { isDinoSpecies } from '@/lib/species';
 import { CREATURE } from '@/lib/theme';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -463,7 +464,8 @@ export default function BattlePage() {
 
     const best = new Map<string, number>();
     const bestByPlayer = new Map<string, number>();
-    (scores || []).forEach((row: any) => {
+    // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts) — 랭킹 화면과 같은 순위가 되게
+    (await applyRankLimit((scores || []) as any[])).forEach((row: any) => {
       const current = best.get(row.insect_id) ?? 0;
       if (row.score > current) best.set(row.insect_id, row.score);
       if (row.score > (bestByPlayer.get(row.player_id) ?? 0)) bestByPlayer.set(row.player_id, row.score);
