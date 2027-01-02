@@ -13,6 +13,7 @@ import { rankingWindow } from '@/lib/final-ranking';
 import { loadTestPlayerIds } from '@/lib/test-world';
 import { displayTicket } from '@/lib/ticket';
 import { speciesLabel } from '@/lib/species';
+import { applyRankLimit, rankLimitedPlayers } from '@/lib/rank-limit';
 
 interface Row {
   rank: number;
@@ -23,6 +24,8 @@ interface Row {
   level: number;
   kid: string;
   ticket: string;
+  /** 🔒 이름 묶기로 같은 아이로 묶인 줄 (lib/rank-limit.ts RANK_LIMIT_NAMES) */
+  locked?: boolean;
 }
 
 const CHUNK = 150; // .in() 한 번에 넣는 id 수 (주소가 너무 길어지지 않게)
@@ -38,7 +41,7 @@ async function loadBattles(ev: EventInfo) {
     out.push(...((data || []) as any));
     if (!data || data.length < 1000) break;
   }
-  return out;
+  return applyRankLimit(out); // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts)
 }
 
 async function loadInChunks<T>(table: string, cols: string, ids: string[]): Promise<T[]> {
@@ -92,6 +95,7 @@ function RankingInner() {
       ]);
       const insectOf = new Map(insects.map((i) => [i.id, i]));
       const playerOf = new Map(players.map((p) => [p.id, p]));
+      const lockedPlayers = await rankLimitedPlayers().catch(() => new Map<string, string>());
       let prevScore = Number.NaN;
       let prevRank = 0;
       const next: Row[] = ranked.map((r, i) => {
@@ -109,6 +113,7 @@ function RankingInner() {
           level: ins?.level ?? 1,
           kid: pl?.display_name || '',
           ticket: pl?.ticket_code ? displayTicket(pl.ticket_code) : '',
+          locked: lockedPlayers.has(r.player_id),
         };
       });
       setRows(next);
@@ -196,7 +201,14 @@ function RankingInner() {
                 {medal(r.rank) && <div className="text-lg leading-none">{medal(r.rank)}</div>}
               </div>
               <div className="min-w-0 flex-1" style={{ overflowWrap: 'anywhere' }}>
-                <div className="font-bold">🐞 {r.insect}</div>
+                <div className="font-bold">
+                  🐞 {r.insect}
+                  {r.locked && (
+                    <span className="ml-2 align-middle rounded-full border border-rose-400 bg-rose-500/15 px-2 py-0.5 text-[0.7rem] font-bold text-rose-300">
+                      🔒 묶음
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-slate-400">
                   👦 {r.kid || '—'}
                   {r.ticket ? ` · ${r.ticket}번` : ''} · {r.species} · LV.{r.level}

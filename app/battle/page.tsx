@@ -44,7 +44,7 @@ import { loadTestPlayerIds, sameWorld, worldOfPlayer, worldSeasonFrom } from '@/
 import { loadVenueRanges, venueOfTicket } from '@/lib/venue';
 import { BonusKey, bonusInfo, planLadderEvent, readBonus, rollBonus } from '@/lib/bonus-stage';
 import { tierForPlayer } from '@/lib/tiers';
-import { battlePace, setSlowPace, waitMs } from '@/lib/pace';
+import { battlePace, setPace, setSlowPace, waitMs } from '@/lib/pace';
 import { LevelUpIntroPopup, LoseLevelPopup, levelTipSeen, levelUpUpsell, markLevelTipSeen } from '@/lib/levelup-tips';
 import BonusStage from './bonus-stage';
 import QuizPopup from '@/app/quiz/quiz-popup';
@@ -54,6 +54,7 @@ import { RhythmGame, SapGame } from './chance-games';
 import { isDinoSpecies } from '@/lib/species';
 import { CREATURE } from '@/lib/theme';
 import { CHANCE_MISS_TEXT, ChanceKind, chanceKindFor } from '@/lib/chance-games';
+import { applyRankLimit } from '@/lib/rank-limit';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -406,7 +407,9 @@ export default function BattlePage() {
       setPlayer(p);
       // 🛝 로라바운스 아이도 줄이기 전 속도였다 (12/24) → 12/25 Jin "일산 쪽으로 통일" = LORA_SLOW_PACE false (true 면 다시 느리게)
       const slowTier = !!tierForPlayer(p).slow;
-      setSlowPace(slowTier || (LORA_SLOW_PACE && venueOfTicket(p.ticket_code) === 'lora'));
+      // 🐌 12/27 무제한(5만·10만원) = 지금보다 20% 느리게 ('up')
+      const upTier = !!tierForPlayer(p).paceUp;
+      setPace(slowTier || (LORA_SLOW_PACE && venueOfTicket(p.ticket_code) === 'lora') ? 'slow' : upTier ? 'up' : null);
       const code = p.ticket_code;
       if (LORA_SLOW_PACE) void loadVenueRanges().then((r) => window.location.pathname.startsWith('/battle') && setSlowPace(slowTier || venueOfTicket(code, r) === 'lora'));
       loadMyInsect(p.id);
@@ -461,7 +464,8 @@ export default function BattlePage() {
 
     const best = new Map<string, number>();
     const bestByPlayer = new Map<string, number>();
-    (scores || []).forEach((row: any) => {
+    // 🔒 순위 제한 묶음은 최대 4장만 (lib/rank-limit.ts) — 랭킹 화면과 같은 순위가 되게
+    (await applyRankLimit((scores || []) as any[])).forEach((row: any) => {
       const current = best.get(row.insect_id) ?? 0;
       if (row.score > current) best.set(row.insect_id, row.score);
       if (row.score > (bestByPlayer.get(row.player_id) ?? 0)) bestByPlayer.set(row.player_id, row.score);

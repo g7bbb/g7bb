@@ -738,6 +738,13 @@ html, body { overflow-x: clip; }
   animation: show-flash 0.8s ease-out both;
   pointer-events: none;
 }
+/* TV 영상에서 다음 짝으로 바뀔 때 — 0 부터 튀어나오면(pop) 0.2초 빈 화면이 깜빡여서, 흐리게 남은 채로 살짝 커지며 바뀜 */
+.show-swap { animation: show-swap 0.35s ease-out both; }
+@keyframes show-swap {
+  0% { opacity: 0.45; transform: scale(0.94) rotate(-1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-1.5deg); }
+}
+.show-ai-glow { box-shadow: 0 0 14px 4px rgba(253, 224, 71, 0.85), 0 0 40px 12px rgba(245, 158, 11, 0.5); }
 @keyframes show-flash {
   0% { opacity: 0; transform: scale(0.3); }
   35% { opacity: 1; transform: scale(1); }
@@ -1168,6 +1175,11 @@ html, body { overflow-x: clip; }
 [data-pace='slow'] .animate-damage-float { animation-duration: 1.8s; }
 [data-pace='slow'] .animate-special-name { animation-duration: 3s; }
 [data-pace='slow'] .animate-judge-pop { animation-duration: 2s; }
+/* 🐌 무제한 이용권(12/27 Jin "20% 느리게"): <html data-pace="up"> = 지금 길이 × 1.2 */
+[data-pace='up'] .animate-impact-pop { animation-duration: 0.96s; }
+[data-pace='up'] .animate-damage-float { animation-duration: 1.73s; }
+[data-pace='up'] .animate-special-name { animation-duration: 2.88s; }
+[data-pace='up'] .animate-judge-pop { animation-duration: 1.92s; }
 
 /* ⬇️ 아래로 내려봐 화살표 (12/25 Jin) — 반짝 + 살짝 통통 */
 .scroll-hint {

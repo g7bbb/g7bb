@@ -4,12 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import TransformShow from '@/app/transform-show';
 import { SHOW_COMPARE_MS, SHOW_PAIR_MS, SHOW_PAIRS } from '@/lib/transform-show';
 import { supabase } from '@/lib/supabaseClient';
-import { loadWorldMap } from '@/lib/test-world';
+import { filterWorldQuery, loadWorldMap, worldSeasonFrom } from '@/lib/test-world';
+import { loadKidNames } from '@/lib/kid-names';
 import { loadInsectImages } from '@/lib/image-cache';
 import { BRAND } from '@/lib/brand';
 import { useWakeLock } from '@/lib/wake-lock';
 
-// 🛝 로라바운스 천호점 체험 소개 영상 (12/24 Jin "로라바운스에 틀 영상 — 곤충낚시 · 애벌레집 만들기 · 신기한 곤충 전시 ·
+// 🛝 로라바운스 천호점 체험 소개 영상 (12/24 Jin "로라바운스에 틀 영상 — 곤충낚시 · (랜덤) 애벌레집 만들기 · 신기한 곤충 전시 ·
 // 곤충 만지기 · 곤충 AI 배틀 · 27일까지 10위 안에 들면 선물, 반복 재생 / 일단 실시간으로 틀고 나중에 USB 로 받아서")
 //
 // - 인터넷 그림·DB 를 안 쓴다 → 한 번 열리면 인터넷이 끊겨도 계속 돈다. 그림은 우리 public/ 파일뿐.
@@ -17,7 +18,7 @@ import { useWakeLock } from '@/lib/wake-lock';
 //   window.__seek(ms) 로 한 장씩 찍어 MP4 로 만들 수 있다 (USB 용, scratchpad 렌더 스크립트).
 // - 문구·순서·길이는 아래 SCENES 한 곳. 체험 사진이 생기면 photo 칸에 넣으면 그림 대신 사진이 나온다.
 
-type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'transform' | 'compare' | 'poster-draw' | 'poster-prizes' | 'prize';
+type SceneKey = 'intro' | 'fishing' | 'house' | 'exhibit' | 'touch' | 'battle' | 'transform' | 'compare' | 'poster-draw' | 'poster-prizes' | 'prize' | 'ranking';
 type Scene = {
   key: SceneKey;
   ms: number;
@@ -38,7 +39,7 @@ type Scene = {
 const SCENES: Scene[] = [
   { key: 'intro', ms: 5500, emoji: '🐞', title: '곤충본부 곤충 체험', bg: ['#0f3d2e', '#071a14'] },
   { key: 'fishing', ms: 6500, emoji: '🎣', title: '곤충낚시', line: '낚싯대로 곤충을 낚아 올려라!', sub: '5분 동안 몇 마리 낚을 수 있을까?', bg: ['#0b4a7a', '#06223d'] },
-  { key: 'house', ms: 6500, emoji: '🏠', title: '애벌레집 만들기', line: '애벌레가 살 집을 내 손으로 직접!', sub: '어떤 애벌레가 살게 될까?', bg: ['#5a3a12', '#2a1a06'] },
+  { key: 'house', ms: 6500, emoji: '🏠', title: '랜덤 애벌레집 만들기', line: '(왕사슴벌레, 장수풍뎅이, 넓적사슴벌레 등)', sub: '어떤 애벌레가 나올까? 두근두근!', bg: ['#5a3a12', '#2a1a06'] },
   { key: 'exhibit', ms: 6500, emoji: '🔍', title: '신기한 곤충 전시', line: '세상에 이런 곤충이?!', sub: '크기도 색깔도 모양도 다 달라!', bg: ['#4b1f6e', '#1f0b33'] },
   { key: 'touch', ms: 6500, emoji: '🖐️', title: '곤충 만지기', line: '살아있는 곤충을 손 위에 올려봐!', sub: '살살~ 부드럽게 만져 주자', bg: ['#7a2e3e', '#33101a'] },
   { key: 'battle', ms: 9000, emoji: '⚔️', title: '곤충 AI 배틀', line: '내가 그린 곤충이 AI 카드로 변신!', sub: '친구들이 만든 곤충 카드들이야!', bg: ['#1a2a6c', '#0a0f2e'] },
@@ -49,6 +50,8 @@ const SCENES: Scene[] = [
   { key: 'poster-draw', ms: 7000, emoji: '🖍️', title: '', bg: ['#14532d', '#052e16'], part: 'battle', poster: '/promo/lora-poster-draw.webp' },
   { key: 'poster-prizes', ms: 10000, emoji: '🏅', title: '', bg: ['#7c2d12', '#2a0e05'], part: 'battle', poster: '/promo/lora-poster-prizes.webp' },
   { key: 'prize', ms: 7500, emoji: '🎁', title: '랭킹 10위 안에 들면 선물!', bg: ['#7a4a00', '#2e1a00'] },
+  // 12/25 Jin "마지막에 로라바운스 순위 나오게" → 지금 TOP 10 (선물 장면에 딸림 — 진행 칸은 🎁 그대로)
+  { key: 'ranking', ms: 13000, emoji: '🏆', title: '', bg: ['#3b1d6e', '#120826'], part: 'prize' },
 ];
 const LOOP_MS = SCENES.reduce((s, x) => s + x.ms, 0);
 const PRIZE_UNTIL = '12월 27일까지';
@@ -56,7 +59,7 @@ const VENUE = '로라바운스 천호점';
 
 const ALL_TEXT = [
   ...SCENES.flatMap((x) => [x.title, x.line ?? '', x.sub ?? '']),
-  PRIZE_UNTIL, VENUE, '곤충본부 곤충 체험! 오늘 여기서 할 수 있는 것 랭킹 선물 체험 0123456789 VS 내 곤충 카드! 곤충 AI 배틀 랭킹 10위 안에 들면 선물! 지금 바로 도전해 봐! 화면을 누르면 전체 화면 (한 번 더 누르면 원래대로)',
+  PRIZE_UNTIL, VENUE, '지금 랭킹 TOP 10 위 점 아직 기록이 없어 첫 번째 1위가 되어 봐 이름없음 새로 바뀌는 중', '곤충본부 곤충 체험! 오늘 여기서 할 수 있는 것 랭킹 선물 체험 0123456789 VS 내 곤충 카드! 곤충 AI 배틀 랭킹 10위 안에 들면 선물! 지금 바로 도전해 봐! 화면을 누르면 전체 화면 (한 번 더 누르면 원래대로)',
 ].join(' ');
 
 // 미리 받아 둘 그림 (장면이 바뀔 때 빈칸이 안 보이게)
@@ -249,19 +252,176 @@ const SAMPLE_CARDS: WallCard[] = [
 ];
 const WALL_MAX = 18;
 
-/** 최근 곤충 카드 그림 (테스트 번호 빼고). 그림은 기기에 저장(lib/image-cache) → 한 번 받으면 인터넷이 끊겨도 나온다. */
+/** 최근 곤충 카드 그림 — 🛝 로라바운스 아이 것만 (12/25 Jin "여기 로라바운스만"). 그림은 기기에 저장(lib/image-cache) → 한 번 받으면 인터넷이 끊겨도 나온다. */
 async function loadWallCards(): Promise<WallCard[]> {
   try {
-    const [{ data }, worlds] = await Promise.all([
-      supabase.from('insects').select('id, player_id, nickname').order('created_at', { ascending: false }).limit(60),
-      loadWorldMap(),
-    ]);
-    const pick = (data || []).filter((r: any) => worlds.get(r.player_id) !== 'test').slice(0, WALL_MAX);
+    const worlds = await loadWorldMap();
+    // 쿼리에서 로라바운스 번호 아이만 (번호 범위를 아직 안 넣었으면 0장 → 예시 카드)
+    const { data, error } = await filterWorldQuery(supabase.from('insects').select('id, player_id, nickname'), worlds, 'lora')
+      .order('created_at', { ascending: false })
+      .limit(WALL_MAX);
+    if (error) throw error;
+    const pick = data || [];
     const imgs = await loadInsectImages(pick.map((r: any) => r.id));
     return pick.filter((r: any) => imgs.has(r.id)).map((r: any) => ({ id: r.id, name: r.nickname || '곤충', src: imgs.get(r.id) as string }));
   } catch {
     return [];
   }
+}
+
+// ── 🏆 로라바운스 지금 순위 TOP 10 (12/25 Jin) ──────────────────
+// /live?venue=lora 와 같은 기준: 장소 시작(12/25 0시)부터 · 로라바운스 번호 아이만 · 아이별 최고 점수.
+// 실패하면 앞에 받은 순위를 그대로 보여준다(인터넷이 잠깐 끊겨도 영상은 계속).
+type RankRow = { player_id: string; insect_id: string; nickname: string; kid: string; level: number; score: number; src?: string };
+const RANK_SHOW = 10;
+const RANK_REFRESH_MS = 90_000;
+
+async function loadLoraRanking(): Promise<RankRow[] | null> {
+  try {
+    const worlds = await loadWorldMap();
+    let q = supabase
+      .from('battles')
+      .select('player_id, insect_id, score, insects!battles_insect_id_fkey(nickname, level)')
+      .gte('created_at', worldSeasonFrom('lora'));
+    q = filterWorldQuery(q, worlds, 'lora'); // 쿼리에서 로라바운스 아이만 (일산 기록에 밀려 잘리지 않게)
+    const { data, error } = await q.order('score', { ascending: false }).limit(1000);
+    if (error) throw error;
+    const best = new Map<string, RankRow>();
+    (data || []).forEach((r: any) => {
+      const cur = best.get(r.player_id);
+      if (!cur || r.score > cur.score) {
+        best.set(r.player_id, {
+          player_id: r.player_id,
+          insect_id: r.insect_id,
+          nickname: r.insects?.nickname || '이름없음',
+          kid: '',
+          level: r.insects?.level ?? 1,
+          score: Math.round(r.score),
+        });
+      }
+    });
+    const ranked = Array.from(best.values()).sort((a, b) => b.score - a.score).slice(0, RANK_SHOW);
+    const [kids, imgs] = await Promise.all([loadKidNames(ranked.map((r) => r.player_id)), loadInsectImages(ranked.slice(0, 3).map((r) => r.insect_id))]);
+    ranked.forEach((r) => {
+      r.kid = kids.get(r.player_id) || '';
+      r.src = imgs.get(r.insect_id);
+    });
+    return ranked;
+  } catch {
+    return null;
+  }
+}
+
+const MEDAL = ['🥇', '🥈', '🥉'];
+const PODIUM_TONE = ['border-amber-300', 'border-slate-200', 'border-orange-400'];
+
+function RankingScene({ p, rows, wide, ratio }: { p: number; rows: RankRow[]; wide: boolean; ratio: number }) {
+  const top = rows.slice(0, 3);
+  const rest = rows.slice(3);
+  // 시상대 순서 2위 · 1위 · 3위, 3위 → 2위 → 1위 순서로 톡
+  const order = [1, 0, 2].filter((i) => top[i]);
+  const at = (i: number) => 900 + (2 - i) * 450;
+  // 4:3 처럼 덜 넓은 가로 화면은 카드·줄을 조금 작게 (양 끝에 안 붙게)
+  const snug = wide && ratio < 1.55;
+  const cardW = wide ? (snug ? 16 : 20) : 24;
+  return (
+    <div className="flex flex-col items-center text-center px-[4vmin]" style={{ width: '100vw', marginTop: wide ? '2vmin' : 0 }}>
+      <FitLine as="div" className="font-black text-amber-300 card-font-title" style={{ fontSize: '4.6vmin', ...rise(p, 0) }}>
+        🛝 {VENUE}
+      </FitLine>
+      <FitLine as="h2" className="font-black leading-[1.1] text-white card-font tracking-tight drop-shadow-[0_0.6vmin_0_rgba(0,0,0,0.35)]" style={{ fontSize: wide ? '9vmin' : '10vmin', ...rise(p, 250, 6) }}>
+        🏆 지금 랭킹 TOP 10
+      </FitLine>
+      {rows.length === 0 ? (
+        <div className="mt-[6vmin] flex flex-col items-center" style={{ opacity: pop(p, 800, 600) }}>
+          <span style={{ fontSize: '22vmin', transform: `translateY(${-Math.abs(Math.sin(p / 380)) * 3}vmin)` }} className="leading-none">
+            👑
+          </span>
+          <FitLine className="mt-[3vmin] font-black text-amber-200 card-font" style={{ fontSize: '6vmin' }}>
+            아직 기록이 없어!
+          </FitLine>
+          <FitLine className="mt-[1vmin] font-black text-white card-font" style={{ fontSize: '7vmin' }}>
+            첫 번째 1위가 되어 봐! 💪
+          </FitLine>
+        </div>
+      ) : (
+        <div className={`mt-[2.4vmin] flex ${wide ? 'flex-row items-center gap-[5vmin]' : 'flex-col items-center gap-[3vmin]'}`}>
+          {/* 1~3위 카드 */}
+          <div className="flex items-end justify-center gap-[2.4vmin]">
+            {order.map((i) => {
+              const r = top[i];
+              const k = pop(p, at(i), 650);
+              const w = i === 0 ? cardW * 1.2 : cardW;
+              return (
+                <div key={r.player_id} className="flex flex-col items-center" style={{ width: `${w}vmin`, opacity: clamp(k), transform: `scale(${k})`, transformOrigin: 'bottom center' }}>
+                  <span className="leading-none" style={{ fontSize: i === 0 ? '8vmin' : '6vmin', transform: i === 0 ? `translateY(${-Math.abs(Math.sin(p / 420)) * 1.2}vmin)` : undefined }}>
+                    {i === 0 ? '👑' : MEDAL[i]}
+                  </span>
+                  <div
+                    className={`relative mt-[0.6vmin] w-full overflow-hidden rounded-[1.6vmin] border-[0.7vmin] ${PODIUM_TONE[i]} bg-black/40 ${i === 0 ? 'aura-gold' : ''}`}
+                    style={{ height: `${w * 1.25}vmin` }}
+                  >
+                    {r.src ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.src} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="absolute inset-0 flex items-center justify-center" style={{ fontSize: `${w * 0.45}vmin` }}>
+                        🐞
+                      </span>
+                    )}
+                    <span className="absolute left-[0.8vmin] top-[0.8vmin] rounded-full bg-black/70 px-[1.2vmin] py-[0.2vmin] font-black text-white card-font-title" style={{ fontSize: '2.6vmin' }}>
+                      {i + 1}위
+                    </span>
+                  </div>
+                  <div className="mt-[0.8vmin] w-full">
+                    <FitLine className="font-black text-white card-font" style={{ fontSize: i === 0 ? '3.6vmin' : '3vmin' }}>
+                      🐞 {r.nickname}
+                    </FitLine>
+                    {r.kid && r.kid !== r.nickname && (
+                      <FitLine className="font-bold text-slate-200" style={{ fontSize: '2.3vmin' }}>
+                        👦 {r.kid}
+                      </FitLine>
+                    )}
+                    <FitLine className="font-black text-amber-200 card-font" style={{ fontSize: '2.6vmin' }}>
+                      LV.{r.level} · {r.score.toLocaleString()}점
+                    </FitLine>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {/* 4~10위 줄 */}
+          {rest.length > 0 && (
+            <div className="flex flex-col gap-[0.9vmin]" style={{ width: wide ? (snug ? '54vmin' : '58vmin') : '84vmin' }}>
+              {rest.map((r, j) => {
+                const rank = j + 4;
+                return (
+                  <div
+                    key={r.player_id}
+                    className="flex items-center gap-[1.6vmin] rounded-[1.4vmin] bg-white/10 border-[0.3vmin] border-white/25 px-[1.8vmin] py-[0.7vmin]"
+                    style={slideIn(p, 2600 + j * 220)}
+                  >
+                    <span className="w-[6.5vmin] flex-none text-left font-black text-amber-300 card-font-title" style={{ fontSize: '3.4vmin' }}>
+                      {rank}위
+                    </span>
+                    <div className="min-w-0 flex-1 text-left">
+                      <FitLine left className="font-black text-white card-font" style={{ fontSize: '3.2vmin' }}>
+                        🐞 {r.nickname}
+                        {r.kid && r.kid !== r.nickname ? <span className="ml-[1.2vmin] font-bold text-slate-300" style={{ fontSize: '2.3vmin' }}>👦 {r.kid}</span> : null}
+                      </FitLine>
+                    </div>
+                    <span className="flex-none font-black text-amber-200 card-font" style={{ fontSize: '2.8vmin' }}>
+                      LV.{r.level} · {r.score.toLocaleString()}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function WallRow({ cards, p, dir, y, w }: { cards: WallCard[]; p: number; dir: 1 | -1; y: number; w: number }) {
@@ -555,6 +715,7 @@ export default function LoraPromoPage() {
   const [ratio, setRatio] = useState(16 / 9);
   const [hint, setHint] = useState(true);
   const [wallCards, setWallCards] = useState<WallCard[]>(SAMPLE_CARDS);
+  const [ranking, setRanking] = useState<RankRow[]>([]);
 
   useEffect(() => {
     const isRender = new URLSearchParams(window.location.search).get('render') === '1';
@@ -588,8 +749,16 @@ export default function LoraPromoPage() {
         if (real.length) setWallCards(real.length >= 10 ? real : [...real, ...SAMPLE_CARDS].slice(0, 10));
       });
     }
+    // 🏆 로라바운스 순위 — 처음 한 번 + 1분 30초마다 (실패하면 앞 순위 그대로). render=1 은 ?cards=live 일 때만.
+    let rankTimer = 0;
+    if (!isRender || new URLSearchParams(window.location.search).get('cards') === 'live') {
+      const pull = () => void loadLoraRanking().then((r) => r && setRanking(r));
+      pull();
+      if (!isRender) rankTimer = window.setInterval(pull, RANK_REFRESH_MS);
+    }
     const hintTimer = window.setTimeout(() => setHint(false), 8000);
     return () => {
+      window.clearInterval(rankTimer);
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onSize);
       window.clearTimeout(hintTimer);
@@ -667,6 +836,8 @@ export default function LoraPromoPage() {
           <TransformShow key={`c-${loopN}`} pairs={SHOW_PAIRS} only="compare" embedded />
         ) : scene.poster ? (
           <PosterScene key={scene.key} src={scene.poster} p={p} ms={scene.ms} />
+        ) : scene.key === 'ranking' ? (
+          <RankingScene p={p} rows={ranking} wide={wide} ratio={ratio} />
         ) : scene.key === 'prize' ? (
           <PrizeScene p={p} wide={wide} />
         ) : (

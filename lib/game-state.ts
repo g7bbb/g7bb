@@ -19,7 +19,8 @@ import { EVENT_END } from './event-config';
 // 부스에서 아이가 그럴 일은 없다고 보고 받아들인 위험이다.
 // ─────────────────────────────────────────────────────────────
 
-export const COOLDOWN_MS = 30 * 60 * 1000;
+/** 재참여 대기. 12/27 Jin "30분 기다리기 없게해줘" → 0 (모든 참가권 바로 다음 게임). 되돌리려면 30 * 60 * 1000 */
+export const COOLDOWN_MS: number = 0;
 const HOUR_MS = 60 * 60 * 1000;
 
 export interface PlaySession {

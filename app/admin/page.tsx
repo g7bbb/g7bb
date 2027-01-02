@@ -10,6 +10,7 @@ import { ClassRange, LIB_ROOMS, ROOM_LABEL, RoomKey, deviceRoom, saveVenueRanges
 import { LORA, loadVenueRanges, type TicketRange } from '@/lib/venue';
 import VenuePicker from './venue-picker';
 import { isBoothDevice, setBoothDevice } from '@/lib/booth-device';
+import { RANK_LIMIT_MAX, RANK_LIMIT_ON, deviceRankGroup, setDeviceRankLimit } from '@/lib/rank-limit';
 
 // 🧑‍🏫 직원 메뉴 (10/3 Jin: "직원용 화면에서 뒤로가기가 있으면 좋겠어. 주소를 다 못 외우니")
 // 직원 화면 주소를 한곳에 모았다. 각 직원 화면 왼쪽 위 "← 직원 메뉴" 로 여기로 돌아온다.
@@ -37,6 +38,8 @@ const MENU: { href: string; emoji: string; title: string; desc: string }[] = [
   // 12/24 Jin "로라바운스에서 곤충낚시 처음 — 사람 추가하고 시작 누르면 5분, 최대 10명"
   { href: '/admin/fishing', emoji: '🎣', title: '곤충낚시 타이머', desc: '사람 추가(최대 10명) → ▶️ 시작 = 5분 → 끝나면 띵! → ⏹ 종료 · 이 기기에만 저장' },
   // 12/24 Jin "해킹하고 기록 지우는 사람이 많다는데" → 기록을 파일로 받아 두기 (그림 빼고, 읽기만)
+  // 12/25 Jin "글자 들어간 그림 다시 만들게 — 없는 버전을 서버에" (AI 가 지시문을 그림에 글자로 그림)
+  { href: '/admin/clean-text', emoji: '🧽', title: '그림 속 글자 지우기', desc: '오늘 그림 중 글자 들어간 것 찾기 → 글자만 지우기 → 보고 ✅ 저장 (곤충·배경 그대로)' },
   { href: '/admin/backup', emoji: '📦', title: '전체 기록 백업 받기', desc: '아이·곤충 레벨·배틀 점수를 파일 하나로 · 행사 날 아침·점심·끝에 한 번씩' },
   { href: '/admin/tier', emoji: '💰', title: '참가권 올려주기', desc: '1만·10만원 · 30분 대기 풀기 · 종이 비밀번호 보기' },
   { href: '/admin/judge', emoji: '🎨', title: '곤충 사생대회 심사', desc: '1~3등 고르기 (하트는 참고)' },
@@ -161,6 +164,7 @@ export default function AdminHome() {
         <VenuePanel />
         <ModeSwitch />
         <BoothDeviceSwitch />
+        <RankLimitSwitch />
         {MENU.map((m) => (
           <Link key={m.href} href={m.href} className="admin-item bg-slate-800 hover:bg-slate-700 rounded-2xl px-5 py-4 flex items-center gap-4">
             <span className="admin-emoji text-3xl">{m.emoji}</span>
@@ -489,6 +493,34 @@ function VenuePanel() {
         <Link href="/admin/ranking?venue=lora" className="rounded-lg bg-slate-900 border-2 border-pink-400/60 px-2 py-2 text-center font-black text-sm">📋 로라바운스 전체 순위</Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * 🔒 이 기기 순위 제한 (12/27 Jin, 일산) — 한 아이가 이 기기로 카드를 여러 장 만들어 순위를 줄 세우려 할 때.
+ * 켜면 이 기기에서 그 뒤에 만든 곤충은 순위에서 묶음당 센 순으로 최대 RANK_LIMIT_MAX(4)장만 센다. 다른 아이 기록·이미 만든 카드는 그대로 (lib/rank-limit.ts).
+ */
+function RankLimitSwitch() {
+  const [group, setGroup] = useState<string | null | undefined>(undefined);
+  useEffect(() => setGroup(deviceRankGroup()), []);
+  if (group === undefined) return null;
+  const on = !!group;
+  return (
+    <button
+      onClick={() => {
+        if (!on && !window.confirm(`이 기기에서 지금부터 만드는 카드는 순위에 센 순으로 ${RANK_LIMIT_MAX}장까지만 올라가요. 켤까요?`)) return;
+        setGroup(setDeviceRankLimit(!on));
+      }}
+      className={`admin-item rounded-2xl px-5 py-4 text-left border-2 ${on ? 'bg-rose-500/15 border-rose-400' : 'bg-slate-800 border-slate-600'}`}
+    >
+      <span className="admin-title block text-lg font-black">{on ? '🔒 이 기기 순위 제한 켜짐 ✅' : '🔒 이 기기 순위 제한'}</span>
+      <span className="admin-desc block text-sm text-slate-300">
+        {on
+          ? `이 기기에서 만드는 카드는 순위에 센 순으로 ${RANK_LIMIT_MAX}장까지만 올라가요. 누르면 꺼져요 (이미 만든 건 계속 ${RANK_LIMIT_MAX}장까지). 묶음 이름 ${group}`
+          : `한 아이가 이 기기로 카드를 여러 장 만들 때 누르기 → 지금부터 만드는 카드는 순위에 ${RANK_LIMIT_MAX}장까지만 올라가요. 다른 아이 기록은 그대로.`}
+        {!RANK_LIMIT_ON && <span className="block text-amber-300">⚠️ 지금은 전체 스위치가 꺼져 있어 순위에 반영 안 돼요.</span>}
+      </span>
+    </button>
   );
 }
 

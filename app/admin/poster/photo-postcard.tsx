@@ -31,6 +31,9 @@ import { drawPhotoBg, photoBg, PhotoBgKey, PHOTO_BGS } from '@/lib/photo-backgro
 import { readAdminCode } from '@/lib/ticket-pin-client';
 import { CARD_BODY_FAMILY, CARD_TITLE_FAMILY } from '@/app/fonts';
 
+/** 찍기 전 3·2·1 카운트 (초). 0 = 누르면 바로 찍힘 (12/26 Jin) */
+const SHOOT_COUNTDOWN: number = 0;
+
 type Orient = 'portrait' | 'landscape';
 type LayerKey = 'kid' | 'insect';
 interface Layer {
@@ -707,9 +710,10 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
     setTick((t) => t + 1);
   }
 
+  // 🔁 12/26 Jin "사진 찍을 때 카운트 없애달래": 누르면 바로 찍힘. 3·2·1 을 되살리려면 SHOOT_COUNTDOWN 을 3 으로.
   const shoot = useCallback(async () => {
     if (!streamRef.current || count) return;
-    for (let n = 3; n >= 1; n--) {
+    for (let n = SHOOT_COUNTDOWN; n >= 1; n--) {
       setCount(n);
       await new Promise((r) => setTimeout(r, 900));
     }
@@ -1273,7 +1277,7 @@ export default function PhotoPostcard({ insect, owner, visit, order, pin, autoSt
         disabled={!!count}
         className={`bg-rose-500 text-white font-black rounded-xl disabled:opacity-60 ${big ? 'text-3xl py-6' : 'text-lg py-4'}`}
       >
-        📸 찍기 (3·2·1){big ? ' · 스페이스바' : ''}
+        📸 찍기{SHOOT_COUNTDOWN ? ` (${Array.from({ length: SHOOT_COUNTDOWN }, (_, i) => SHOOT_COUNTDOWN - i).join('·')})` : ''}{big ? ' · 스페이스바' : ''}
       </button>
       <div className="grid grid-cols-2 gap-2">
         {devices.length > 1 ? (

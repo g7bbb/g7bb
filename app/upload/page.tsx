@@ -41,6 +41,7 @@ import { STAT_TYPES, StatTypeKey, USE_STAT_TYPES, statTypeOf } from '@/lib/stat-
 import { BrandMark } from '@/app/brand-logo';
 import { fetchCreateSetting, useExperienceMode } from '@/lib/experience';
 import { isTestTicket } from '@/lib/ticket';
+import { deviceRankGroup } from '@/lib/rank-limit';
 
 /**
  * 한 장의 그림으로 AI 이미지를 만들 수 있는 최대 횟수입니다.
@@ -432,6 +433,8 @@ export default function UploadPage() {
           ...(boosted ? { alloc: quizBoost } : {}),
           // ⚔️🛡️🧠🍀 타입 (12/25) — 배틀 상성은 이걸 본다
           ...(USE_STAT_TYPES && statType ? { type: statType } : {}),
+          // 🔒 직원이 이 기기 순위 제한을 켰으면 표시 (12/27, lib/rank-limit.ts) — 순위에서 묶음당 최대 4장만 센다
+          ...(deviceRankGroup() ? { rankGroup: deviceRankGroup() } : {}),
         },
         // 🆙 시작 퀴즈를 맞췄으면 그만큼 레벨을 올린 채로 태어난다 (12/4 Jin "퀴즈를 맞추면 레벨 +1")
         level: 1 + quizLevels,
